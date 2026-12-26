@@ -12,11 +12,8 @@
   <a href="https://discord.gg/ETFn9MzWvG">ImagineArt Discord</a>
 </p>
 
-![A blue vase and a red poppy on yellow, shown as a rough crayon sketch, a painted illustration, and a studio photograph.](docs/images/poppy.jpg)
 
-*Concept art for the proposed canvas. These images were made separately from OpenKrea.*
-
-**Project status: Planning.** [ImagineArt](https://oss.imagine.art) is designing OpenKrea. This repository contains the project outline and visual example. There’s no app or model download yet.
+**Project status: Planning.** [ImagineArt](https://oss.imagine.art) is designing OpenKrea. There's no app or model download yet.
 
 ## One sketch, two finishes
 
