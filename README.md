@@ -13,7 +13,7 @@
 </p>
 
 
-**Project status: Planning.** [ImagineArt](https://oss.imagine.art) is designing OpenKrea. There's no app or model download yet.
+**Project status: Early.** [ImagineArt](https://oss.imagine.art) is building OpenKrea. A sketch canvas runs locally; no model is bundled.
 
 ## One sketch, two finishes
 
@@ -25,6 +25,28 @@ Draw a blue curve for a vase, a green stroke for a stem, and a red circle for a 
 | **Product photograph** | The same silhouette and yellow backdrop | Glazed ceramic, translucent petals, hard afternoon sunlight |
 
 The test for a useful live canvas is simple. Drag the flower to the left. The preview should follow your stroke without turning the vase into a different object.
+
+## Run it
+
+Needs Node 22.12 or newer.
+
+```
+npm install
+npm start
+```
+
+Open http://127.0.0.1:5173. You can draw, erase, move strokes, and watch the preview follow.
+
+The built-in preview is a paint filter, **not an AI model**. Image models come from modules.
+
+## Add a module
+
+- `src/modules/<name>/index.tsx` default-exports `{ id, title, Component?, tools?, generator? }` (see `src/core/types.ts`).
+- `modules/<name>/index.ts` default-exports `{ id, routes }` for code that must run on your machine (see `server/api.ts`).
+
+Both are found by folder, so a new module needs no changes to shared files. The server routes run inside `npm start`, not in a static build.
+
+`npm run check` runs types, tests and the build.
 
 ## Planned workflows
 
