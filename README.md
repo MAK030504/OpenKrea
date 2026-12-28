@@ -27,6 +27,8 @@
 
 [![OpenKrea Home with creative tools and model discovery](docs/screens/preview/home-1440.jpg)](docs/local-screen-check.md)
 
+**Search the screens.** Open [the offline guide](docs/screens/guide.html) from your checkout to compare desktop and phone views. On the packaged site, open `screen-guide/` to jump straight into a screen.
+
 | [Realtime canvas](docs/creative-tools.md#realtime-inputs-and-output) | [Video sequences](docs/creative-tools.md#video-sequences) |
 | --- | --- |
 | ![Painted flowers next to a live print preview](docs/screens/preview/realtime-1440.jpg) | ![Video composition, camera tools and reusable sequence example](docs/screens/preview/video-1440.jpg) |

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Screen guide · OpenKrea</title>
+  <link rel="stylesheet" href="guide.css" />
+  <header>
+    <a id="home" href="../local-screen-check.md">← Screen index</a><small>Desktop and phone views</small>
+  </header>
+  <main>
+    <aside>
+      <div class="controls">
+        <select id="studio" aria-label="Choose a studio">
+          <option value="">All studios</option></select
+        ><input id="query" type="search" aria-label="Search screens" placeholder="Search screens" />
+      </div>
+      <div id="count" class="count" role="status"></div>
+      <div id="list"></div>
+    </aside>
+    <section id="panel">
+      <div class="top">
+        <span class="tag" id="brand"></span>
+        <div class="row">
+          <button id="prev" aria-label="Previous screen">←</button
+          ><button id="next" aria-label="Next screen">→</button>
+        </div>
+      </div>
+      <h1 id="title"></h1>
+      <code id="route"></code>
+      <div class="pair">
+        <figure>
+          <figcaption>Desktop · 1440 px</figcaption>
+          <a target="_blank" rel="noopener"><img id="large" /></a>
+        </figure>
+        <figure>
+          <figcaption>Phone · 390 px</figcaption>
+          <a target="_blank" rel="noopener"><img id="small" /></a>
+        </figure>
+      </div>
+      <div class="row">
+        <a class="open" id="open" target="_blank" rel="noopener">Open this screen ↗</a
+        ><button id="copy">Copy link</button
+        ><a id="github" target="_blank" rel="noreferrer">View on GitHub ↗</a>
+      </div>
+      <p class="note">
+        Select a screenshot for a larger view. In an offline copy, paste the route after your studio’s
+        URL. These captures show the first viewport of each local build. Model choices and project data
+        can change what you see when you open a screen.
+      </p>
+    </section>
+  </main>
+  <script src="guide-data.js"></script>
+  <script src="guide.js"></script>
+</html>
