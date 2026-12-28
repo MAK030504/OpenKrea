@@ -123,6 +123,8 @@ for (const provider of ['comfyui', 'fal', 'replicate', 'imagineart']) {
     await expect(page.locator('#gpu')).toContainText('Test GPU')
     if (provider === 'comfyui') {
       await expect(page.locator('#install')).toBeDisabled()
+      await expect(page.locator('#setupHelp')).toBeHidden()
+      await expect(page.locator('#checkpointChoice')).toBeHidden()
       await page.locator('#consent').check()
       await page.locator('#install').click()
       await expect(page.locator('#checkpoint')).toHaveValue('available.safetensors')

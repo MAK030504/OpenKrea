@@ -181,7 +181,7 @@
         >
         <p id="engineInfo"></p>
         <div id="runner" class="stack" hidden>
-          <p>
+          <p id="setupHelp">
             In your OpenKrea folder, run <code>npm ci --prefix runtime</code> once for model
             downloads, then <code>node runtime/server.mjs</code>. Paste its session token below. It
             stays in memory until you disconnect or reload.
@@ -198,15 +198,15 @@
           <div id="hardware" class="stack" hidden>
             <p id="gpu"></p>
             <div id="localOptions" class="stack">
-              <label>Checkpoint<select id="checkpoint"></select></label>
+              <label id="checkpointChoice">Checkpoint<select id="checkpoint"></select></label>
               <div class="card stack">
                 <strong id="recommended"></strong>
                 <p id="reason"></p>
                 <div id="offer" class="stack">
                   <label
-                    ><input type="checkbox" id="consent" /> I accept the
-                    <a target="_blank" rel="noopener noreferrer" id="terms">model terms</a> and want
-                    to download it.</label
+                    ><input type="checkbox" id="consent" />
+                    <span>I accept the <a target="_blank" rel="noopener noreferrer" id="terms">model terms</a>
+                    and agree to the download.</span></label
                   >
                   <button id="install" disabled>Install model</button>
                 </div>

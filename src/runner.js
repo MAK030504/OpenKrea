@@ -73,6 +73,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $('runner').hidden = browser
     $('localOptions').hidden = !local
     $('hardware').hidden = !status
+    $('setupHelp').hidden = !!status
+    $('checkpointChoice').hidden = !status?.models?.length
     $('disconnect').hidden = !token
     $('token').hidden = !!status
     $('pair').textContent = status ? 'Refresh' : 'Connect'

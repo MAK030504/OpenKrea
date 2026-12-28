@@ -39,9 +39,11 @@ Try **Video → Try example** to edit three shots without an account or model do
 
 ## Start drawing
 
-Use Node.js 22.12 or newer. From the repository root, run
+Use Node.js 22.12 or newer. These commands open the preview pictured above. If you already have this branch, start at `npm ci`.
 
 ```sh
+git clone --branch studio-preview-20261229 --single-branch https://github.com/imagine-art/OpenKrea.git
+cd OpenKrea
 npm ci
 npm run dev
 ```
@@ -72,6 +74,12 @@ The browser keeps one current canvas per origin. Save a project file before clea
 [Image tools and limits](docs/creative-tools.md#image-creation-and-retouching) · [Browser checks](tests/images.spec.js)
 
 ## Use your own GPU
+
+From Realtime canvas, open **Engines** and choose **ComfyUI**. A successful connection shows a suggestion even before you have a checkpoint.
+
+![Example of Rendering engine showing the suggested SDXL model and license](docs/screens/model-picker.png)
+
+*Example with a sample hardware report. A separate live check on a Mac with 24 GB of unified memory also suggested SDXL Base. The check stopped before downloading the weights.*
 
 **OpenKrea automatically checks GPU memory, system RAM, installed checkpoints and free disk space to recommend SDXL or Stable Diffusion 1.5.** You decide whether to install the model. Existing compatible catalog checkpoints take priority.
 
