@@ -5,121 +5,163 @@
   </picture>
 </p>
 
-<h1 align="center">OpenKrea: The Free, Open-Source Alternative to Krea AI</h1>
+<h1 align="center">OpenKrea</h1>
+
+<p align="center">
+  <strong>Draw in the browser, preview live print effects and turn your sketch into an image with your own GPU.</strong>
+</p>
 
 <div align="center">
 
-[![100% Free Forever](https://img.shields.io/badge/Price-%240_Forever-FFFFFF?style=flat-square&labelColor=08080A)](#openkrea-vs-krea-ai-why-pay-9-to-105month)
-[![Open Source Apache-2.0](https://img.shields.io/badge/Open_Source-Apache_2.0-1C7DFF?style=flat-square&labelColor=08080A)](LICENSE)
-[![Local GPU or Any API](https://img.shields.io/badge/Run-Your_GPU_%7C_Any_API_Key-1C7DFF?style=flat-square&labelColor=141418)](#run-unlimited-on-your-own-gpu-or-plug-in-any-api-key)
-[![Building in the Open](https://img.shields.io/badge/Status-Building_v1_in_Public-26262E?style=flat-square&labelColor=08080A)](#get-notified-when-v1-drops)
+[![Apache-2.0](https://img.shields.io/badge/Open_Source-Apache_2.0-1C7DFF?style=flat-square&labelColor=08080A)](LICENSE)
+[![ComfyUI](https://img.shields.io/badge/ComfyUI-Local_GPU-FFFFFF?style=flat-square&labelColor=141418)](#use-your-own-gpu)
 [![Discord](https://img.shields.io/badge/Discord-Join_Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ETFn9MzWvG)
+
+[Start drawing](#start-drawing) · [Pick a local model](#use-your-own-gpu) · [Use an API key](#generate-from-text-with-your-own-api-key) · [GitHub Pages](#github-pages) · [Roadmap](#roadmap)
 
 </div>
 
-<p align="center">
-  <strong>The entire Krea AI creative studio, open-sourced and completely free forever.</strong><br>
-  Draw on a real-time AI canvas, upscale images and video to ultra-crisp 4K, train custom styles and characters (LoRA), generate video and 3D assets, and edit photos with AI. No daily compute-unit caps, no subscriptions, and full commercial freedom.
-</p>
+**OpenKrea is a working, browser-first alternative to Krea’s drawing studio.** The editor runs without an account or API key. It saves your editable canvas in the browser and lets you export a project file or PNG. Browser previews use deterministic filters. Neural 2× enhancement runs in the browser. Generative models and chat use the [local runner](runtime/README.md).
 
-<p align="center">
-  <a href="#the-whole-krea-ai-studio-open-sourced"><strong>Full Platform Vision</strong></a> ·
-  <a href="#live-canvas-example-one-sketch-any-style">Live Canvas Demo</a> ·
-  <a href="#openkrea-vs-krea-ai-why-pay-9-to-105month">Free vs. Paid</a> ·
-  <a href="#get-notified-when-v1-drops">Follow Launch</a> ·
-  <a href="#faq">FAQ</a>
-</p>
+## Inside the studio
 
-<p align="center">
-  <img src="docs/brand/hero-banner.webp" alt="OpenKrea: The entire Krea studio, open-sourced and free. Run on your GPU or any API key. Realtime Canvas, 4K/22K Enhancer, LoRA Training, Video and 3D." width="100%">
-</p>
+[![OpenKrea Home with creative tools and model discovery](docs/screens/preview/home-1440.jpg)](docs/local-screen-check.md)
 
-> [!NOTE]
-> **Building v1 in public:** OpenKrea is actively being designed and built in the open by [ImagineArt](https://oss.imagine.art). There is no app download yet. Click **Watch → Custom → Releases** at the top right to grab v1 on launch day, or [tell us which Krea workflow you want first](https://github.com/imagine-art/OpenKrea/issues/new).
+| [Realtime canvas](docs/creative-tools.md#realtime-inputs-and-output) | [Video sequences](docs/creative-tools.md#video-sequences) |
+| --- | --- |
+| ![Painted flowers next to a live print preview](docs/screens/preview/realtime-1440.jpg) | ![Video composition, camera tools and reusable sequence example](docs/screens/preview/video-1440.jpg) |
+| [Creative agent](docs/creative-tools.md#choosing-a-model-or-creative-brief) | [Brand kit](docs/creative-tools.md#website-and-html-brand-import) |
+| ![Local creative briefs with a template gallery](docs/screens/preview/agent-1440.jpg) | ![Product campaign in square, vertical and landscape formats](docs/screens/preview/ad-studio-1440.jpg) |
 
----
+Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
-## The Whole Krea AI Studio, Open-Sourced
+[Browse all 30 screens on desktop and mobile](docs/local-screen-check.md)
 
-Designers, illustrators, and creative directors love Krea AI because it combines real-time sketching, the best AI upscaler/enhancer on the web, custom LoRA style training, unified image & video generation, 3D objects, and visual workflow nodes in one fast workspace. **OpenKrea is open-sourcing the entire Krea experience so you never hit a compute-unit wall again:**
+## Start drawing
 
-- **Realtime Live Canvas:** Sketch shapes, paint rough colors, drop photos or webcam feeds, and drag objects around while the AI renders photorealistic or painterly artwork live beside your strokes.
-- **AI Enhancer & 4K Upscaler:** Take rough AI images, 3D renders, or low-resolution photos and upscale them with razor-sharp realistic detail, skin/material textures, and clean lighting.
-- **Custom Style & Character Training (LoRA):** Train reusable styles, brand looks, products, or characters from your own image sets without paying for Pro or Max tiers.
-- **Unified Image & Video Studio:** Generate images and videos across open local models (FLUX, SDXL, Wan) or hosted models (Seedance, Kling, Veo, MiniMax, Runway) in one clean sidebar.
-- **AI Edit, Inpaint, Relight & Face Swap:** Remove objects, swap outfits or backgrounds, change lighting, transfer motion, and edit any part of an image with text.
-- **3D Stage & Workflow Nodes:** Place 3D objects onto your canvas and chain generation, upscaling, and video steps into repeatable visual workflows.
+Use Node.js 22.12 or newer. From the repository root, run
 
----
+```sh
+npm ci
+npm run dev
+```
 
-## Live Canvas Example: One Sketch, Any Style
+Open the local URL printed by Vite. Home has a tool gallery and a searchable sidebar. Select **Realtime canvas**. Choose **Examples → Poppies** or **Project → Start blank canvas**. Try these controls on the left canvas and watch the right preview.
 
-<p align="center">
-  <img src="docs/brand/canvas-showcase.webp" alt="OpenKrea: Draw it, Enhance it, Animate it. Realtime Split Canvas and Any Style plus 4K Enhancer with zero compute caps." width="100%">
-</p>
+| Action | Control |
+|---|---|
+| Paint or erase | **B** or **X**, then adjust the brush size and foreground color |
+| Add shapes | **C** for circle, **R** for rectangle, **T** for triangle |
+| Move, resize, recolor or delete | **V** to select, then drag, use the handles, change color or press Delete |
+| Import a photo | **I**, paste or drop a PNG, JPEG or WebP |
+| Explore looks | Choose Riso, Cyanotype, Mono or Original. Adjust Mix or pause the live preview |
+| Save a result | **Use on canvas** adds the preview as a movable layer. **Project** saves or opens editable JSON |
+| Live input | Choose **Draw**, **Camera** or **Share screen**. **Add frame** places the unfiltered still on your drawing and stops capture |
+| Output | Choose 1:1, 3:2 or 2:3. **Preview only** hides the drawing. **Save to Files** and **Enhance** use the visible result |
+| Export | Choose original canvas or preview, then 1024, 2048 or 4096 pixels on the long edge. The original canvas stays square |
 
-Draw a simple blue curve for a vase, a green stroke for a stem, and a red circle for a poppy. The sketch locks the exact composition; your prompt transforms the finish in real time:
+The browser keeps one current canvas per origin. Save a project file before clearing browser storage or changing computers. Add a generated preview to the canvas or download it before leaving. PNG export renders vector layers at the chosen size and resizes raster images conventionally.
 
-| Style Direction | Stays Locked From Your Sketch | Changes Live in the Preview |
-| :--- | :--- | :--- |
-| **`Gouache Poster`** | Exact curve of the vase and angle of the stem | Flat cobalt paint, visible matte brushstrokes, crisp graphic shadow |
-| **`Product Photograph`** | Exact silhouette, stem placement, and sunlit backdrop | Glazed cobalt ceramic, translucent red petals, hard afternoon sunlight |
+## Explore references and change part of an image
 
-Drag the flower to the left, and the live preview follows your stroke immediately without mutating the vase into a different object.
+1. From **Home**, search the gallery by title or select **Search by image** to rank examples and Files by color layout. **Moodboards** lets you collect up to 16 pictures per board, rearrange them, export a PNG or send the sheet to Image.
+2. In **Image**, choose **Image prompt** or drop a reference. Add a second image to adjust the blend. Click the mix thumbnail to download the crop, or choose **Edit mix** for browser adjustments. Styles append visible text to the prompt.
+3. With ComfyUI connected, use the sliders button for a seed and one to four variations. Set the aspect ratio and redraw strength, then generate. Results appear in Image and Files.
+4. From Files choose **Region**. Paint or draw a rectangle and apply Heal, Blur, Pixelate, Tint or Monochrome. **AI redraw** uses local ComfyUI and composites the selected area in the browser. Pick an earlier revision to branch from it. Save your chosen revision before changing tools.
 
----
+[Image tools and limits](docs/creative-tools.md#image-creation-and-retouching) · [Browser checks](tests/images.spec.js)
 
-## OpenKrea vs. Krea AI: Why Pay $9 to $105+/Month?
+## Use your own GPU
 
-| Feature | Krea AI (Paid SaaS) | **OpenKrea (Free & Open Source)** |
-| :--- | :--- | :--- |
-| **Monthly cost** | Free plan caps at 100 daily units; Basic $9/mo, Pro $35/mo, Max $70 to $105+/mo | **$0/month forever** (Apache-2.0 open source) |
-| **Free tier limits** | No video models, no LoRA training, no commercial license on free plan | **Full commercial rights, zero feature paywalls** |
-| **Run locally on your GPU** | Cloud compute units only | **Unlimited real-time canvas & upscaling on your own GPU for $0** |
-| **Bring your own API key** | Locked to Krea compute buckets | **Plug in ImagineArt, fal, Replicate, or any image/video API directly** |
-| **Own & extend the studio** | Closed browser SaaS | **100% open source. Fork, self-host, and add custom models** |
+**OpenKrea automatically checks GPU memory, system RAM, installed checkpoints and free disk space to recommend SDXL or Stable Diffusion 1.5.** You decide whether to install the model. Existing compatible catalog checkpoints take priority.
 
----
+1. Start [ComfyUI](https://github.com/Comfy-Org/ComfyUI) locally. The runner defaults to `http://127.0.0.1:8188`. Set `COMFYUI_DIR` to the folder containing `models/checkpoints` if the runner cannot find it.
+2. In a second terminal at the repository root, install the download dependency once and start the runner.
 
-## Run Unlimited on Your Own GPU, or Plug In Any API Key
+   ```sh
+   npm ci --prefix runtime
+   npm run runner
+   ```
 
-| Mode | How It Works | Cost |
-| :--- | :--- | :--- |
-| **On Your Own Computer / GPU** | Run fast real-time models (FLUX, SDXL Turbo/Lightning, ControlNet, open upscalers) privately on your own NVIDIA or Apple Silicon GPU. | **100% Free & Unlimited** |
-| **With Your Own API Key** | No heavy GPU? Plug in your own key for ImagineArt, fal, Replicate, or any hosted API and pay only raw usage cost. | **Pay only what you use** |
+3. Open **Engines → ComfyUI**, paste the runner’s temporary token and select **Connect**. Review the hardware report and recommendation.
 
----
+   | Checkpoint | Dedicated GPU | Apple Silicon unified memory | Download | Free disk required | Render size |
+   |---|---:|---:|---:|---:|---:|
+   | SDXL Base 1.0 | 8 GB VRAM | 24 GB | 6.94 GB | 8 GB | 1024² |
+   | Stable Diffusion 1.5 | 4 GB VRAM | 16 GB | 4.27 GB | 6 GB | 512² |
 
-## Get Notified When v1 Drops
+   Dedicated GPUs also require at least 8 GB of system RAM for an automatic recommendation. These thresholds are estimates. Other workloads and drivers affect available memory. If disk space is unknown, configure the ComfyUI directory before downloading.
+4. Choose an installed compatible checkpoint, or open the recommended model’s license, accept its terms and click **Install model**. The runner downloads a pinned revision from Hugging Face and verifies the byte count and SHA-256 before placing it in the checkpoint folder. Refresh after installation if the new file is missing.
+5. Select **Use engine**, enter a prompt, set **Redraw** strength and **Seed**, then click **Generate**. **Auto redraw** optionally sends the latest canvas and prompt to local ComfyUI after a pause. It skips superseded edits while a render is running. Speed depends on your GPU.
 
-- Click **Watch → Custom → Releases** at the top of this repo to get alerted when v1 ships.
-- [Open an issue with the canvas feature, enhancer workflow, or local model you want first](https://github.com/imagine-art/OpenKrea/issues/new).
-- Join artists and builders in the [ImagineArt Discord](https://discord.gg/ETFn9MzWvG).
+In **Realtime**, ComfyUI also supports **Text only** and a **New seed** button. For live capture, **Generate** sends one frame to local ComfyUI. Enable **Auto redraw** to send a fresh frame after each completed job. Changing sources disables automatic requests. ComfyUI can retain the frames and generated outputs on disk. Select **Save to Files** to keep a live result in your browser.
 
----
+The local workflow uses standard checkpoint, text encoder and VAE nodes. A custom checkpoint may need a different workflow. See the [runner guide](runtime/README.md) and [model selection rules](runtime/models.mjs).
 
-## FAQ
+## Generate from text with your own API key
 
-**Is OpenKrea really free with no compute-unit limits?**
-Yes. OpenKrea is 100% open source under Apache-2.0. When running on your own GPU there are zero daily caps, zero monthly fees, and full commercial usage rights.
+Set the appropriate environment variable in the terminal that runs `npm run runner`. Restart the runner after changing a key.
 
-**Can OpenKrea replace Krea's Realtime Canvas and AI Enhancer?**
-Yes. Real-time sketch-to-image canvas, 4K detail enhancement/upscaling, custom LoRA style training, and image-to-video workflows are the core features OpenKrea is built around.
+| Provider | Environment variable | Image model |
+|---|---|---|
+| fal | `FAL_KEY` | FLUX.1 Schnell |
+| Replicate | `REPLICATE_API_TOKEN` | FLUX.1 Schnell |
+| ImagineArt | `IMAGINEART_API_KEY` | ImagineArt 1.5 |
 
-**What if I do not have a powerful local GPU?**
-You can connect your own API keys (ImagineArt, fal, Replicate, and others) directly inside OpenKrea with zero monthly subscription or platform markup.
+Choose the provider in **Engines**, paste only the local pairing token, click **Connect** and **Use engine**, then enter a prompt. Cloud requests send text only and require confirmation each time. The canvas stays local. Providers may charge for accepted jobs. Check the provider’s history before retrying a timeout.
 
----
+Keep provider keys in the runner environment. Pair only with a trusted studio page. Stop the runner to revoke the session token.
 
-<p align="center">
-  Part of the <strong><a href="https://oss.imagine.art">ImagineArt Open-Source Ecosystem</a></strong>:
-  <a href="https://github.com/imagine-art/OpenHeyGen">OpenHeyGen</a> ·
-  <a href="https://github.com/imagine-art/OpenHiggsfield">OpenHiggsfield</a> ·
-  <a href="https://github.com/imagine-art/OpenKrea"><strong>OpenKrea</strong></a> ·
-  <a href="https://github.com/imagine-art/OpenFal">OpenFal</a> ·
-  <a href="https://github.com/imagine-art/CreativeWorkshop-for-Agents">CreativeWorkshop</a>
-</p>
+## Use a private Colab notebook
 
-<p align="center">
-  <sub>Licensed under <a href="LICENSE">Apache-2.0</a>. Independent open-source project by ImagineArt, not affiliated with Krea AI. Brand kit in <a href="docs/brand/README.md">docs/brand/</a>.</sub>
-</p>
+In **Image → Colab**, download the [notebook](runtime/Studio-Colab.ipynb) and **Export image job**. The JSON contains the styled prompt, size, seed, redraw strength and your optional blended reference. Keep it private.
+
+1. Open a private copy of the notebook in [Google Colab](https://colab.research.google.com/). Choose a GPU runtime and **SDXL Base 1.0**. Check the hardware and model terms before running step 2.
+2. In step 3 enable `import_openkrea_job` and upload your exported JSON. Download the PNG. Run step 4, then disconnect and delete the runtime.
+3. Return to **Image → Colab → Import result to Files**. Select the PNG. Choose **Variations**, **Edit**, **Region** or **Enhance** on its file card.
+
+This is an interactive workflow with one output per run. The browser has no live connection to Colab. GPU access depends on Colab availability and [usage rules](https://research.google.com/colaboratory/faq.html). Other notebook tasks use their own inputs.
+
+## GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) tests the static client on pull requests. To publish your own copy, choose **Settings → Pages → GitHub Actions**, then manually run **Check browser studio and publish on request** under Actions. It uploads only `dist/`. The client includes the downloadable notebook and the small neural upscaler. The runner, diffusion checkpoints and provider keys stay on your machine.
+
+For a fork, set `STUDIO_ORIGIN` in the runner environment to your trusted Pages origin, such as `https://your-name.github.io`, without a repository path. If your browser blocks loopback access from Pages, use the local Vite URL instead. The browser tools work independently of pairing.
+
+To verify the production build locally, run
+
+```sh
+npx playwright install chromium
+npm test
+npm run preview
+```
+
+The browser suite covers editing, persistence, export, phone layout and simulated runner responses. It uses no paid API calls or model downloads.
+
+## Replacing modules and checking screens
+
+[Desktop and mobile captures](docs/local-screen-check.md) show the static build loaded under a project path. Compare them with the [screen map](docs/screen-map.md) and [GitHub source inventory](docs/reuse-sources.md).
+
+The [tool registry](docs/tool-modules.md) defines how each of the 30 screens loads, accepts media and releases resources. Check the [screen comparisons](docs/browser-review.md) before replacing an editor.
+
+The [runner guide for developers](docs/runner-modules.md) covers adapter versions, tests and rollback. The [public screen inventory](docs/public-screen-inventory.md) records measured layouts, visible controls and unverified destinations.
+
+## Roadmap
+
+[Browse the studio screenshots](docs/browser-review.md) and [module and service guide](docs/creative-tools.md). Use **More** or **Ctrl / Cmd + K** to find a tool.
+
+- **Realtime** captures a webcam or shared screen. **Enhancer** offers tiled neural upscaling and optional prompt-guided ComfyUI details with color matching. **Files** supports named collections and ZIP handoff.
+- **Home** has ten brief templates, a searchable local image gallery and 14 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu to pair a runner.
+- **Node Editor → Templates** includes Local prompt study and Sketch variations. Combine ComfyUI text generation or redraw with browser filters and blending. Choose **Run graph** for local generation. **Save as app** makes a reusable version with editable prompts and fresh image inputs. [See the workflow guide](docs/creative-tools.md#local-generation-in-workflows).
+- **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
+- **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
+
+- **Video Editor** and **Video Enhancer** trim, resize and grade clips in the browser. Save frames and rendered clips to Files. **Ad Studio → Import from website** builds an editable [brand kit](docs/creative-tools.md#website-and-html-brand-import) from a public CORS-enabled site or saved HTML. Review the text, colors and optional logo, then create one ad or export three sizes. **Video Lipsync** and **Video Recast** require a paired provider and explicit permission.
+
+Open work includes shared team accounts, hosted workflow apps, native video training, arbitrary provider nodes and coverage of model-specific controls. Authenticated Krea layouts and live provider jobs remain unverified.
+
+- [Screen map](docs/screen-map.md) and [reuse blueprint](docs/reuse-research.md)
+- [Repository and product sources](docs/reuse-sources.md)
+- [Runtime options and hardware research](docs/runtime-options.md)
+
+OpenKrea is part of [ImagineArt’s open-source ecosystem](https://oss.imagine.art). The project is independent of Krea AI. OpenKrea code is licensed under [Apache-2.0](LICENSE). [Third-party components](public/third-party-notices.txt), model weights and provider services have separate terms. [Brand kit](docs/brand/README.md)

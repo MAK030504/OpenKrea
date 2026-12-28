@@ -1,0 +1,215 @@
+import { ArrowLeft, ArrowRight } from 'lucide'
+import { examples } from './gallery.js'
+import { discover } from './discover.js'
+import { photos } from '../photos.js'
+export function home({
+  screen,
+  $,
+  nav,
+  link,
+  badge,
+  label,
+  ico,
+  state,
+  assets,
+  openTool,
+  openAsset,
+  filesReady,
+  listFiles,
+  signal,
+}) {
+  let cycle = state.cycle || 0
+  const slides = [
+    ['Realtime', 'realtime', 5],
+    ['Camera motion', 'video', 6],
+    ['Ad Studio', 'ads', 14],
+    ['Change region', 'retouch', 2],
+    ['Moodboards', 'moodboards', 6],
+  ]
+  screen.innerHTML =
+    '<div class="welcome"><div class="banner" id="hero"></div><section id="agentSpotlight"></section><div class="shortcuts">' +
+    ['image', 'video', 'apps', 'ads', 'agent', 'realtime']
+      .map((id, i) =>
+        link(
+          id,
+          badge(id) +
+            [
+              'Create images',
+              'Create videos',
+              'Workflow apps',
+              'Make ads',
+              'Creative agent',
+              'Realtime',
+            ][i],
+        ),
+      )
+      .join('') +
+    '</div><section id="spotlight"></section><div id="discovery"></div><h2>Explore images</h2><form class="homeSearch"><input type="search" id="homeGallery" placeholder="Search gallery" aria-label="Search gallery"><button type="button" id="homeVisual">Search by image</button>' +
+    nav('moodboards') +
+    '</form><div id="homeFeed"></div><button id="galleryMore">Browse moodboards →</button><h2>Explore tools</h2><div class="gallery">' +
+    ['image', 'video', 'enhancer', 'edit', 'motion', 'ads', 'realtime', 'nodes']
+      .map((id, i) =>
+        link(
+          id,
+          '<img src="' +
+            photos[[10, 4, 12, 2, 6, 14, 13, 3][i]] +
+            '"><b>' +
+            badge(id) +
+            label(id) +
+            '</b>',
+        ),
+      )
+      .join('') +
+    '</div><h2>Post-production</h2><div class="gallery">' +
+    ['video-editor', 'video-enhancer', 'audio', 'lipsync', 'recast', 'ad-studio', 'vectorize', '3d']
+      .map((id, i) =>
+        link(
+          id,
+          '<img loading="lazy" src="' +
+            photos[[3, 7, 11, 5, 10, 14, 2, 12][i]] +
+            '"><b>' +
+            badge(id) +
+            label(id) +
+            '</b>',
+        ),
+      )
+      .join('') +
+    '</div></div>'
+  discover({ screen, $, ico, openTool, state })
+  const features = [
+    [
+      'Build a video sequence',
+      'Pick keyframes, adjust timing and render a clip locally.',
+      'Try the sequence editor',
+      4,
+      () =>
+        openTool('video', { frames: [photos[0], photos[4], photos[6]], name: 'Across the valley' }),
+    ],
+    [
+      'Turn a website into a campaign',
+      'Review a palette, copy and logo from saved HTML or a public site.',
+      'Import brand kit',
+      14,
+      () => openTool('ad-studio', { importBrand: true }),
+    ],
+    [
+      'Create a reusable workflow',
+      'Combine prompts, redraws and browser effects.',
+      'Explore nodes',
+      9,
+      () => openTool('nodes'),
+    ],
+    [
+      'Edit one region',
+      'Brush over an area and preview a local change.',
+      'Try region editing',
+      5,
+      () => openAsset('retouch', photos[5]),
+    ],
+    [
+      'Upscale an image',
+      'Try the bundled 2× model with a local example.',
+      'Open Enhancer',
+      1,
+      () => openAsset('enhancer', photos[1]),
+    ],
+  ]
+  function feature(index) {
+    state.feature = index
+    const [name, caption, action, i, open] = features[index]
+    const block = $('spotlight')
+    block.style.backgroundImage =
+      'linear-gradient(0deg,#000e,transparent 90%),url("' + photos[i] + '")'
+    block.innerHTML =
+      '<h2>' +
+      name +
+      '</h2><p>' +
+      caption +
+      '</p><div class="row"><button class="primary">' +
+      action +
+      '</button><span class="space"></span><button title="Previous feature">' +
+      ico(ArrowLeft) +
+      '</button><button title="Next feature">' +
+      ico(ArrowRight) +
+      '</button></div>'
+    const [start, prev, next] = block.querySelectorAll('button')
+    start.onclick = open
+    prev.onclick = () => feature((index - 1 + features.length) % features.length)
+    next.onclick = () => feature((index + 1) % features.length)
+  }
+  feature(state.feature || 0)
+  const feed = $('homeFeed'),
+    search = $('homeGallery')
+  const modal = document.createElement('dialog')
+  modal.className = 'galleryDetails'
+  modal.innerHTML =
+    '<div class="row"><h2></h2><span class="space"></span><button aria-label="Close image">×</button></div><img alt=""><div class="row"><button>Use in Image</button><button>Change region</button><button>Make video</button><button>Find similar</button></div>'
+  screen.append(modal)
+  const [close, ...tools] = modal.querySelectorAll('button')
+  close.onclick = () => modal.close()
+  const show = (item) => {
+    modal.querySelector('h2').textContent = item.title
+    modal.querySelector('img').src = item.src
+    tools.forEach(
+      (el, i) =>
+        (el.onclick = () => {
+          modal.close()
+          if (i === 2) openTool('video', { frames: [item.src] })
+          else openAsset(['image', 'retouch', 'video', 'moodboards'][i], item.src)
+        }),
+    )
+    modal.showModal()
+  }
+  function gallery() {
+    if (signal.aborted) return
+    feed.replaceChildren()
+    const term = search.value.trim().toLowerCase()
+    const matches = [...listFiles(), ...examples].filter((item) =>
+      item.title.toLowerCase().includes(term),
+    )
+    for (const item of matches.slice(0, 24)) {
+      const el = document.createElement('button')
+      const image = new Image()
+      image.loading = 'lazy'
+      image.alt = item.title
+      image.src = item.src
+      el.append(image)
+      el.onclick = () => show(item)
+      feed.append(el)
+    }
+    if (!matches.length) feed.textContent = 'No local matches. Try another term.'
+  }
+  filesReady.then(gallery)
+  search.oninput = gallery
+  $('galleryMore').onclick = () => openTool('moodboards', { query: search.value })
+  $('homeGallery').form.onsubmit = (e) => {
+    e.preventDefault()
+    openTool('moodboards', { query: $('homeGallery').value })
+  }
+  $('homeVisual').onclick = () => assets((url) => openAsset('moodboards', url))
+  function slide() {
+    state.cycle = cycle
+    const [title, id, pic] = slides[cycle]
+    $('hero').style.backgroundImage =
+      'linear-gradient(0deg,#0009,transparent 62%), url("' + photos[pic] + '")'
+    $('hero').innerHTML =
+      '<h1>' +
+      title +
+      '</h1>' +
+      link(id, 'Open ' + label(id)) +
+      '<div id="arrows"><button title="Previous">' +
+      ico(ArrowLeft) +
+      '</button><button title="Next">' +
+      ico(ArrowRight) +
+      '</button></div>'
+    $('arrows').firstChild.onclick = () => {
+      cycle = (cycle + slides.length - 1) % slides.length
+      slide()
+    }
+    $('arrows').lastChild.onclick = () => {
+      cycle = (cycle + 1) % slides.length
+      slide()
+    }
+  }
+  slide()
+}

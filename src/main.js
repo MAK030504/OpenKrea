@@ -1,0 +1,574 @@
+import '@fontsource-variable/inter/index.css'
+import './styles.css'
+import './shell.css'
+import { shell } from './shell.js'
+import Konva from 'konva'
+import { createStore, get, set } from 'idb-keyval'
+import {
+  createIcons,
+  FolderOpen,
+  Cpu,
+  Download,
+  Layers,
+  Undo2,
+  Redo2,
+  Trash2,
+  ChevronDown,
+  Sparkles,
+  ArrowLeftToLine,
+  Pause,
+  Play,
+  ImagePlus,
+  Keyboard,
+  MousePointer2,
+  Brush,
+  Eraser,
+  Circle,
+  Triangle,
+  Square,
+  X,
+} from 'lucide'
+import { examples, looks } from './art.js'
+import { fitFrame, printFrame } from './tools/live-frame.js'
+import { setupEngine } from './runner.js'
+
+const $ = (id) => document.getElementById(id)
+const icons = {
+  FolderOpen,
+  Cpu,
+  Download,
+  Layers,
+  Undo2,
+  Redo2,
+  Trash2,
+  ChevronDown,
+  Sparkles,
+  ArrowLeftToLine,
+  Pause,
+  Play,
+  ImagePlus,
+  Keyboard,
+  MousePointer2,
+  Brush,
+  Eraser,
+  Circle,
+  Triangle,
+  Square,
+  X,
+}
+const refreshIcons = () => createIcons({ icons })
+function icon(button, name) {
+  const i = document.createElement('i')
+  i.dataset.lucide = name
+  button.replaceChildren(i)
+}
+let notice
+function toast(message) {
+  $('toast').textContent = message
+  $('toast').hidden = false
+  clearTimeout(notice)
+  notice = setTimeout(() => ($('toast').hidden = true), 4200)
+}
+for (const dialog of document.querySelectorAll('dialog')) {
+  const close = document.createElement('button')
+  close.title = 'Close'
+  close.className = 'close'
+  icon(close, 'x')
+  close.onclick = () => dialog.close()
+  dialog.prepend(close)
+}
+for (const [id, panel] of Object.entries({
+  examples: 'samples',
+  download: 'exportDialog',
+  project: 'projectDialog',
+  help: 'shortcuts',
+})) {
+  $(id).onclick = () => $(panel).showModal()
+}
+const stage = new Konva.Stage({ container: 'drawing', width: 1024, height: 1024 })
+const background = new Konva.Layer({ listening: false }),
+  objects = new Konva.Layer(),
+  handles = new Konva.Layer()
+stage.add(background, objects, handles)
+const paper = new Konva.Rect({ width: 1024, height: 1024 })
+background.add(paper)
+const transform = new Konva.Transformer({
+  borderStroke: '#135df1',
+  anchorStroke: '#135df1',
+  anchorSize: 15,
+})
+handles.add(transform)
+function resize() {
+  const size = $('drawing').clientWidth
+  if (!size) return
+  stage.size({ width: size, height: size })
+  stage.scale({ x: size / 1024, y: size / 1024 })
+}
+new ResizeObserver(resize).observe($('drawing'))
+resize()
+function flatten(size = 1024) {
+  handles.hide()
+  try {
+    // The canvas backing store truncates fractional dimensions. Guard against a one-pixel loss on narrow layouts.
+    return stage.toCanvas({ pixelRatio: (size + 1e-7) / stage.width() })
+  } finally {
+    handles.show()
+  }
+}
+let previewFrame,
+  paused = false,
+  look = 'Riso',
+  output = null,
+  engine = 'browser'
+function paintPreview() {
+  cancelAnimationFrame(previewFrame)
+  if (paused || engine !== 'browser') return
+  const source = $('capture').hidden ? flatten() : $('cameraFeed')
+  printFrame(source, $('preview'), $('liveAspect').value, source.width, look, +$('mix').value / 100)
+}
+function schedule() {
+  if (!previewFrame)
+    previewFrame = requestAnimationFrame(() => {
+      previewFrame = 0
+      paintPreview()
+    })
+}
+$('liveAspect').onchange = schedule
+$('cameraFeed').addEventListener('liveframe', schedule)
+$('cameraFeed').addEventListener('sourcechange', () => {
+  if (paused) $('freeze').click()
+  schedule()
+})
+function showResult(image, title, remember) {
+  if (remember)
+    window.dispatchEvent(new CustomEvent('new-image', { detail: { src: image.src, title } }))
+  output = image
+  const preview = $('preview')
+  preview.width = image.width
+  preview.height = image.height
+  preview.getContext('2d').drawImage(image, 0, 0)
+  $('mode').textContent = 'Generated'
+}
+function changeEngine(next) {
+  engine = next
+  $('freeze').hidden = next !== 'browser'
+  paused = false
+  $('liveAspect').disabled = false
+  icon($('freeze'), 'pause')
+  refreshIcons()
+  $('mode').textContent = next === 'browser' ? 'Live filter' : 'Previous preview'
+  if (next === 'browser') {
+    output = null
+    schedule()
+  }
+}
+function chooseLook(name) {
+  look = name
+  for (const b of $('looks').children) b.setAttribute('aria-pressed', b.textContent === look)
+  schedule()
+}
+for (const [name, colors] of Object.entries(looks)) {
+  const b = document.createElement('button'),
+    chip = document.createElement('span')
+  chip.className = 'chip'
+  chip.style.background = 'linear-gradient(130deg,' + colors[0] + ' 48%,' + colors[1] + ' 48%)'
+  b.append(chip, name)
+  b.onclick = () => {
+    chooseLook(name)
+    commit()
+  }
+  $('looks').append(b)
+}
+$('freeze').onclick = () => {
+  paused = !paused
+  $('liveAspect').disabled = paused
+  $('freeze').title = paused ? 'Resume live preview' : 'Freeze live preview'
+  $('mode').textContent = paused ? 'Frozen' : 'Live filter'
+  icon($('freeze'), paused ? 'play' : 'pause')
+  refreshIcons()
+  schedule()
+}
+const tools = [
+  ['select', 'mouse-pointer-2', 'v'],
+  ['brush', 'brush', 'b'],
+  ['eraser', 'eraser', 'x'],
+  ['circle', 'circle', 'c'],
+  ['rectangle', 'square', 'r'],
+  ['triangle', 'triangle', 't'],
+]
+let current, selected, active, origin
+function select(node) {
+  selected = node
+  transform.nodes(node ? [node] : [])
+  $('remove').disabled = !node
+  const color = node?.fill() || node?.stroke()
+  if (color) $('ink').value = color
+}
+function setTool(tool) {
+  current = tool
+  select(null)
+  for (const child of objects.children) child.draggable(tool === 'select')
+  for (const b of $('toolset').children) b.setAttribute('aria-pressed', b.id === tool)
+  $('drawing').style.cursor = tool === 'select' ? 'default' : 'crosshair'
+}
+for (const [tool, symbol, key] of tools) {
+  const b = document.createElement('button')
+  b.id = tool
+  b.title = tool[0].toUpperCase() + tool.slice(1) + ' (' + key.toUpperCase() + ')'
+  icon(b, symbol)
+  b.onclick = () => setTool(tool)
+  $('toolset').append(b)
+}
+setTool('brush')
+function position() {
+  const p = stage.getPointerPosition()
+  return { x: p.x / stage.scaleX(), y: p.y / stage.scaleY() }
+}
+stage.on('pointerdown', (e) => {
+  if (active || e.evt.button > 0) return
+  if (current === 'select') {
+    if (e.target.getLayer() !== handles) select(e.target === stage ? null : e.target)
+    return
+  }
+  origin = position()
+  const { x, y } = origin,
+    fill = $('ink').value
+  if (current === 'brush' || current === 'eraser') {
+    active = new Konva.Line({
+      points: [x, y, x + 0.01, y],
+      stroke: fill,
+      strokeWidth: +$('size').value,
+      lineCap: 'round',
+      lineJoin: 'round',
+      globalCompositeOperation: current === 'eraser' ? 'destination-out' : 'source-over',
+    })
+  } else if (current === 'circle') active = new Konva.Circle({ x, y, radius: 45, fill })
+  else if (current === 'rectangle') active = new Konva.Rect({ x, y, width: 90, height: 90, fill })
+  else active = new Konva.RegularPolygon({ x, y, sides: 3, radius: 55, fill })
+  objects.add(active)
+  schedule()
+})
+stage.on('pointermove', () => {
+  if (!active) return
+  const { x, y } = position(),
+    dx = x - origin.x,
+    dy = y - origin.y
+  if (active instanceof Konva.Line) active.points([...active.points(), x, y])
+  else if (active instanceof Konva.Rect)
+    active.setAttrs({
+      x: Math.min(origin.x, x),
+      y: Math.min(origin.y, y),
+      width: Math.max(1, Math.abs(dx)),
+      height: Math.max(1, Math.abs(dy)),
+    })
+  else active.radius(Math.max(1, Math.hypot(dx, dy)))
+  schedule()
+})
+function finish() {
+  if (active) {
+    active = null
+    commit()
+  }
+}
+window.addEventListener('pointerup', finish)
+window.addEventListener('pointercancel', finish)
+objects.on('dragmove transform', schedule)
+objects.on('dragend transformend', () => commit())
+$('remove').onclick = () => {
+  if (selected) {
+    selected.destroy()
+    select(null)
+    commit()
+  }
+}
+$('ink').oninput = () => {
+  if (selected && !(selected instanceof Konva.Image)) {
+    if (selected.stroke()) selected.stroke($('ink').value)
+    else selected.fill($('ink').value)
+    schedule()
+  }
+}
+$('paper').oninput = () => {
+  paper.fill($('paper').value)
+  schedule()
+}
+$('mix').oninput = schedule
+for (const id of ['ink', 'paper', 'mix']) $(id).onchange = () => commit()
+$('size').oninput = () => ($('px').value = $('size').value)
+$('size').oninput()
+
+const imageURI = /^data:image\/(png|webp|jpeg);base64,/i
+async function decode(src) {
+  if (!imageURI.test(src)) throw new Error('Unsupported image format')
+  const image = new Image()
+  image.src = src
+  await image.decode()
+  return image
+}
+function describe() {
+  return {
+    format: 'openkrea-1',
+    paper: paper.fill(),
+    look,
+    mix: Number($('mix').value),
+    nodes: objects.children.map((node) => {
+      const { image, draggable, ...attrs } = node.getAttrs()
+      const result = { ...attrs, type: node.getClassName() }
+      if (image) result.src = image.src
+      return result
+    }),
+  }
+}
+async function makeNode(item) {
+  // Project files can only recreate explicit drawing primitives.
+  const { type, fill, stroke, points, data } = item
+  const attrs = {}
+  for (const key of [
+    'x',
+    'y',
+    'scaleX',
+    'scaleY',
+    'rotation',
+    'skewX',
+    'skewY',
+    'radius',
+    'width',
+    'height',
+    'strokeWidth',
+  ]) {
+    if (Number.isFinite(item[key])) attrs[key] = item[key]
+  }
+  if (typeof fill === 'string') attrs.fill = fill
+  if (typeof stroke === 'string') attrs.stroke = stroke
+  switch (type) {
+    case 'Path':
+      return new Konva.Path({ ...attrs, data })
+    case 'Circle':
+      return new Konva.Circle(attrs)
+    case 'Rect':
+      return new Konva.Rect(attrs)
+    case 'RegularPolygon':
+      return new Konva.RegularPolygon({ ...attrs, sides: 3 })
+    case 'Line':
+      return new Konva.Line({
+        ...attrs,
+        points,
+        lineCap: 'round',
+        lineJoin: 'round',
+        globalCompositeOperation:
+          item.globalCompositeOperation === 'destination-out' ? 'destination-out' : 'source-over',
+      })
+    case 'Image':
+      return new Konva.Image({ ...attrs, image: await decode(item.src) })
+    default:
+      throw new Error('Unsupported project layer')
+  }
+}
+let history = [],
+  cursor = -1,
+  store
+try {
+  store = createStore('openkrea-studio', 'project')
+} catch {}
+function persist() {
+  notifyEdit()
+  $('undo').disabled = cursor <= 0
+  $('redo').disabled = cursor >= history.length - 1
+  const unavailable = () => ($('saveState').textContent = 'Export to save')
+  if (!store) return unavailable()
+  set('current', history[cursor], store)
+    .then(() => ($('saveState').textContent = 'Saved locally'))
+    .catch(unavailable)
+}
+function commit() {
+  const doc = describe()
+  history = history.slice(0, cursor + 1)
+  history.push(doc)
+  if (history.length > 50) history.shift()
+  cursor = history.length - 1
+  persist()
+  schedule()
+}
+async function restore(doc, at) {
+  const nodes = await Promise.all(doc.nodes.map(makeNode))
+  select(null)
+  objects.destroyChildren()
+  for (const node of nodes) objects.add(node.draggable(current === 'select'))
+  paper.fill(doc.paper)
+  $('paper').value = doc.paper
+  $('mix').value = doc.mix ?? 90
+  chooseLook(Object.hasOwn(looks, doc.look) ? doc.look : 'Riso')
+  if (at === undefined) commit()
+  else {
+    cursor = at
+    persist()
+  }
+}
+$('undo').onclick = () => restore(history[cursor - 1], cursor - 1)
+$('redo').onclick = () => restore(history[cursor + 1], cursor + 1)
+$('clear').onclick = () => restore({ ...describe(), nodes: [] })
+$('blank').onclick = () => {
+  $('projectDialog').close()
+  restore({ paper: '#ffffff', nodes: [], look: 'Original' })
+}
+for (const example of examples) {
+  const button = document.createElement('button'),
+    thumbnail = document.createElement('canvas')
+  thumbnail.width = thumbnail.height = 128
+  const ctx = thumbnail.getContext('2d')
+  ctx.fillStyle = example.paper
+  ctx.fillRect(0, 0, 128, 128)
+  Promise.all(example.nodes.map(makeNode)).then((nodes) => {
+    const group = new Konva.Group()
+    for (const node of nodes) group.add(node)
+    ctx.drawImage(
+      group.toCanvas({ x: 0, y: 0, width: 1024, height: 1024, pixelRatio: 0.125 }),
+      0,
+      0,
+    )
+    group.destroy()
+  })
+  button.append(thumbnail, example.name)
+  button.onclick = () => {
+    $('samples').close()
+    restore(example)
+  }
+  $('sampleList').append(button)
+}
+async function place(src) {
+  const image = await decode(src)
+  const scale = 1024 / Math.max(image.width, image.height)
+  const width = image.width * scale,
+    height = image.height * scale
+  const node = new Konva.Image({
+    image,
+    x: (1024 - width) / 2,
+    y: (1024 - height) / 2,
+    width,
+    height,
+  })
+  objects.add(node)
+  setTool('select')
+  select(node)
+  commit()
+}
+$('toCanvas').onclick = () => {
+  const frame = $('preview').toDataURL()
+  if ($('live').classList.contains('solo')) $('soloPreview').click()
+  if ($('live').dataset.source !== 'draw') $('drawSource').click()
+  place(frame)
+}
+$('add').onclick = () => $('imageFile').click()
+async function addImage(file) {
+  if (!file) return
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 25 * 1024 ** 2)
+    return toast('Choose a PNG, JPEG or WebP below 25 MB.')
+  const reader = new FileReader()
+  reader.onload = () => place(reader.result).catch(() => toast('Unable to open image.'))
+  reader.readAsDataURL(file)
+}
+$('imageFile').onchange = (e) => {
+  addImage(e.target.files[0])
+  e.target.value = ''
+}
+window.addEventListener('dragover', (e) => e.preventDefault())
+window.addEventListener('drop', (e) => {
+  e.preventDefault()
+  if ($('drawing').clientWidth) addImage(e.dataTransfer.files[0])
+})
+window.addEventListener('paste', (e) => {
+  if ($('drawing').clientWidth && !document.querySelector('dialog[open]'))
+    addImage(e.clipboardData.files[0])
+})
+window.addEventListener('keydown', (e) => {
+  if (
+    !$('drawing').clientWidth ||
+    document.querySelector('dialog[open]') ||
+    e.target.matches('input,select,textarea')
+  )
+    return
+  const key = e.key.toLowerCase()
+  if (e.ctrlKey || e.metaKey) {
+    if (key === 'z') {
+      e.preventDefault()
+      $(e.shiftKey ? 'redo' : 'undo').click()
+    }
+    return
+  }
+  if (key === 'delete' || key === 'backspace') $('remove').click()
+  if (key === 'i') $('add').click()
+  if (key === 'escape') select(null)
+  const tool = tools.find((entry) => entry[2] === key)
+  if (tool) setTool(tool[0])
+})
+function save(blob, name) {
+  if (!blob) return toast('Export failed. Try a smaller size.')
+  const a = document.createElement('a')
+  a.download = 'openkrea-' + name
+  a.href = URL.createObjectURL(blob)
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}
+$('saveProject').onclick = () => {
+  save(new Blob([JSON.stringify(describe())], { type: 'application/json' }), 'project.json')
+  $('projectDialog').close()
+}
+$('openProject').onclick = () => $('projectFile').click()
+$('projectFile').onchange = async (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  e.target.value = ''
+  $('projectDialog').close()
+  try {
+    const doc = JSON.parse(await file.text())
+    if (
+      doc.format !== 'openkrea-1' ||
+      !Array.isArray(doc.nodes) ||
+      !/^#[0-9a-f]{6}$/i.test(doc.paper)
+    )
+      throw Error()
+    await restore(doc)
+  } catch {
+    toast('Unable to open this project file.')
+  }
+}
+function exportSize(edge) {
+  if ($('target').value === 'source') return { width: edge, height: edge }
+  if (engine === 'browser' && !paused && $('capture').hidden) {
+    const [width, height] = $('liveAspect').value.split(':').map(Number)
+    return fitFrame(width, height, edge)
+  }
+  const preview = $('preview')
+  return fitFrame(preview.width, preview.height, edge)
+}
+function exportLabels() {
+  for (const option of $('resolution').options) {
+    const { width, height } = exportSize(+option.value)
+    option.textContent = width + ' × ' + height
+  }
+}
+$('target').onchange = exportLabels
+$('download').addEventListener('click', exportLabels)
+$('savePng').onclick = () => {
+  const size = +$('resolution').value,
+    target = $('target').value
+  const result = document.createElement('canvas')
+  Object.assign(result, exportSize(size))
+  if (target === 'source') result.getContext('2d').drawImage(flatten(size), 0, 0)
+  else if (paused || engine !== 'browser' || !$('capture').hidden)
+    result.getContext('2d').drawImage(output || $('preview'), 0, 0, result.width, result.height)
+  else printFrame(flatten(size), result, $('liveAspect').value, size, look, +$('mix').value / 100)
+  result.toBlob((blob) => save(blob, target + '.png'))
+  $('exportDialog').close()
+}
+const notifyEdit = setupEngine({ $, flatten, toast, decode, showResult, changeEngine })
+refreshIcons()
+async function init() {
+  try {
+    const saved = store && (await get('current', store))
+    await restore(saved || examples[0])
+  } catch {
+    await restore(examples[0])
+  }
+}
+init().then(() => shell({ $, save, toast, flatten, place, resize, runner: notifyEdit }))

@@ -1,0 +1,102 @@
+import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { checkpointDir, install, recommend, catalog } from './models.mjs';
+import { createProviders } from './providers.mjs';
+import { selectModules } from './modules.mjs';
+
+async function body(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw Error('Expected JSON.');
+  let size = 0;
+  const data = [];
+  for await (const chunk of req) {
+    if ((size += chunk.length) > 16 * 1024 * 1024) throw Error('Request exceeds 16 MiB.');
+    data.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(data).toString()); } catch { throw Error('Invalid JSON.'); }
+}
+
+export function runner(token, { modules, env = process.env, ...overrides } = {}) {
+  const selected = selectModules(modules);
+  const deps = {
+    hardware: selected.hardware.detect, checkpointDir,
+    ...createProviders(selected, env),
+    install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
+    ...overrides
+  };
+  const state = { installing: false, progress: 0 };
+  let busy = false;
+  async function status() {
+    const [directory, { comfy, devices, models }] = await Promise.all([deps.checkpointDir(), deps.inventory()]);
+    const hw = await deps.hardware(devices, directory);
+    const providers = deps.configured();
+    if (comfy) providers.unshift('comfyui');
+    const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state };
+    return { directory, result };
+  }
+  return createServer(async (req, res) => {
+    const reply = (code, obj) => {
+      res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(obj));
+    };
+    const origin = req.headers.origin;
+    const port = req.socket.localPort;
+    if (![ '127.0.0.1:' + port, 'localhost:' + port ].includes(req.headers.host)) return reply(403, { error: 'Use the loopback address.' });
+    if (origin) {
+      const allowed = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+        || origin === 'https://imagine-art.github.io' || (origin !== 'null' && origin === env.STUDIO_ORIGIN);
+      if (!allowed) return reply(403, { error: 'Unrecognized studio origin.' });
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'authorization,content-type');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    }
+    if (req.method === 'OPTIONS') return reply(204);
+    if (!token || req.headers.authorization !== 'Bearer ' + token) return reply(401, { error: 'Enter the pairing token printed by the local runner.' });
+    try {
+      if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
+      if (req.method !== 'POST' || !['/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
+      const input = await body(req);
+      if (req.url === '/score') return reply(200, await selected.score.run(input, env));
+      if (req.url === '/media') return reply(200, await selected.media.run(input, env));
+      if (req.url === '/agent') return reply(200, await selected.agent.run(input));
+      if (req.url === '/install') {
+        if (input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
+        const { directory, result } = await status();
+        const model = catalog.find(m => m.id === input.id);
+        if (state.installing || busy) return reply(409, { error: 'Wait for the current job to finish.' });
+        if (!directory || result.diskGB === null) return reply(409, { error: 'Set COMFYUI_DIR to the ComfyUI folder containing models/checkpoints and restart the runner.' });
+        if (!model || model.id !== result.recommendation?.id || result.recommendation.installed) return reply(409, { error: 'Refresh the device check before installing.' });
+        Object.assign(state, { installing: true, progress: 0, error: undefined });
+        void deps.install(model, directory, n => { state.progress = n; })
+          .catch(e => { state.error = e.message; })
+          .finally(() => { state.installing = false; });
+        return reply(202, state);
+      }
+      if (input.provider === 'comfyui') {
+        const { result } = await status();
+        input.model ||= result.recommendation?.installed ? result.recommendation.name : result.models[0];
+        if (!result.comfy || !result.models.includes(input.model)) return reply(409, { error: 'Start ComfyUI and select an installed checkpoint.' });
+      }
+      if (busy || state.installing) return reply(409, { error: 'Wait for the current job to finish.' });
+      busy = true;
+      try { return reply(200, { image: await deps.generate(input) }); }
+      finally { busy = false; }
+    } catch (e) { return reply(400, { error: e.message || 'Request failed.' }); }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const token = randomBytes(24).toString('base64url');
+  const server = runner(token);
+  server.on('error', err => {
+    console.error(err.code === 'EADDRINUSE' ? 'Port 8789 in use. Pair with the running studio runner or stop it first.' : err.message);
+    process.exitCode = 1;
+  });
+  server.listen(8789, '127.0.0.1', () => {
+    console.log('Local image runner · http://127.0.0.1:8789');
+    console.log('Paste this private pairing token only into your trusted studio. Ctrl+C revokes it.');
+    console.log(token);
+  });
+}

@@ -1,0 +1,356 @@
+import { get, set, update } from 'idb-keyval'
+import { loadImage } from './references.js'
+import { cameras, shot, drawSequence, dimensions, encodeSequence, locate } from './shot-render.js'
+import './sequence.css'
+const project = 'video-sequence-v1'
+const options = (items) => items.map((item) => '<option>' + item + '</option>').join('')
+export async function sequence({
+  screen,
+  signal,
+  db,
+  openTool,
+  openVideo,
+  upload,
+  assets,
+  keep,
+  save,
+  toast,
+  state,
+  routeData,
+}) {
+  const data = routeData.restore
+    ? await get(project, db)
+    : routeData.resume
+      ? state.sequence
+      : {
+          name: routeData.name || 'Untitled sequence',
+          ratio: '16:9',
+          edge: 720,
+          format: 'webm',
+          shots: routeData.frames.map((src, i) => shot(src, Object.keys(cameras)[i % 6])),
+        }
+  if (signal.aborted) return
+  if (!data?.shots?.length) {
+    toast('Save a sequence first.')
+    return openTool('video')
+  }
+  const { shots } = data
+  state.sequence = data
+  const images = new Map()
+  screen.innerHTML = '<div class="sequence"><p>Opening shots…</p></div>'
+  try {
+    for (const item of shots) {
+      if (!images.has(item.src)) images.set(item.src, await loadImage(item.src))
+      if (signal.aborted) return
+    }
+  } catch {
+    toast('Could not open one of the pictures.')
+    return openTool('video')
+  }
+  screen.innerHTML = `<div class="sequence">
+    <div class="seqTools"><button data-back>← Video</button><input aria-label="Sequence name" maxlength="60"><button data-store>Save project</button>
+      <select aria-label="Frame ratio">${options(['16:9', '9:16', '1:1'])}</select>
+      <select aria-label="Resolution"><option value="360">360p</option><option value="720">720p</option><option value="1080">1080p</option></select>
+      <select aria-label="Format"><option value="webm">WebM</option><option value="mp4">MP4</option></select>
+      <button data-render class="primary">Render video</button></div>
+    <div class="seqMain">
+     <div class="seqLeft">
+      <div class="seqStage"><canvas aria-label="Sequence preview"></canvas></div>
+      <div class="seqTransport"><button data-play>Play</button><input aria-label="Sequence time" type="range" min="0" step="0.01"><output></output><button data-still>Save frame</button></div>
+      <div class="seqStrip" aria-label="Shots"></div>
+      <div class="seqTools"><button data-add>+ Add shot</button><button data-upload>Upload</button><button data-duplicate>Duplicate</button><button data-earlier>Earlier</button><button data-later>Later</button><button data-delete>Remove</button></div>
+     </div>
+     <section class="seqProps">
+      <h2></h2>
+      <label>Camera<select data-move>${options([...Object.keys(cameras), 'Custom'])}</select></label>
+      <label>Duration<select data-time>${options([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])}</select> s</label>
+      <label>Transition<select data-join>${options(['Cut', 'Dissolve', 'Wipe'])}</select></label>
+      <label>Caption<input maxlength="65" data-caption placeholder="Optional"></label>
+      <button data-replace>Replace image</button>
+      <div class="seqEnds"><button>Start</button><button>End</button></div>
+      ${['Zoom', 'Horizontal', 'Vertical'].map((name, i) => '<label>' + name + '<input type="range" min="' + (i ? 0 : 100) + '" max="' + (i ? 100 : 225) + '" aria-label="' + name + '"><output></output></label>').join('')}
+      <button data-reset>Reset camera</button>
+      <button data-wan>Draft AI video ↗</button>
+      <small>Camera moves crop a still image. AI video opens a separate, paid Wan form for this shot.</small>
+     </section>
+    </div>
+    <div class="seqFoot"><span role="status"></span><button hidden data-stop>Cancel render</button><div hidden class="seqReady"><button data-get>Download</button><button data-keep>Save video</button><button data-edit>Edit clip</button></div></div>
+  </div>`
+  const $ = (s) => screen.querySelector(s),
+    btn = (name) => $('[data-' + name + ']')
+  const canvas = $('canvas'),
+    seek = $('.seqTransport input'),
+    toolbar = $('.seqTools'),
+    main = $('.seqMain')
+  const note = (text) => {
+    if (!signal.aborted) $('[role=status]').textContent = text
+  }
+  const ranges = [...screen.querySelectorAll('.seqProps input[type=range]')]
+  const ends = [...screen.querySelectorAll('.seqEnds button')]
+  const current = () => shots[selected]
+  const offset = () => shots.slice(0, selected).reduce((sum, s) => sum + s.seconds, 0)
+  const total = () => shots.reduce((sum, s) => sum + s.seconds, 0)
+  let selected = 0,
+    end = 0,
+    raf,
+    job,
+    result
+  function stop() {
+    cancelAnimationFrame(raf)
+    raf = 0
+    btn('play').textContent = 'Play'
+  }
+  function tick(t, isolated = false) {
+    seek.value = t
+    $('.seqTransport output').textContent = t.toFixed(1) + ' / ' + total() + ' s'
+    const i = isolated ? selected : locate(shots, t).index
+    for (const [k, b] of [...$('.seqStrip').children].entries())
+      b.classList.toggle('playing', k === i)
+    if (isolated) drawSequence(canvas, [current()], images, t - offset())
+    else drawSequence(canvas, shots, images, t)
+  }
+  function change() {
+    stop()
+    result = null
+    $('.seqReady').hidden = true
+    const [w, h] = dimensions(data.ratio, data.edge)
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    seek.max = total()
+    note(w + ' × ' + h + ' · 24 fps · ' + total() + ' s · Silent video')
+  }
+  function camera() {
+    ends.forEach((b, i) => b.setAttribute('aria-pressed', i === end))
+    btn('move').value = current().move
+    ranges.forEach((r, i) => {
+      r.value = current().camera[cameraIndex(i)]
+      r.nextElementSibling.textContent = r.value + '%'
+    })
+  }
+  const cameraIndex = (i) => (i === 0 ? end : 1 + i + end * 2)
+  function selectShot(i) {
+    selected = i
+    end = 0
+    stop()
+    $('.seqProps h2').textContent = 'Shot ' + (i + 1) + ' of ' + shots.length
+    btn('caption').value = current().caption
+    btn('join').value = current().transition
+    btn('time').value = current().seconds
+    btn('join').disabled = btn('later').disabled = i === shots.length - 1
+    btn('earlier').disabled = i === 0
+    btn('delete').disabled = shots.length === 1
+    for (const [k, b] of [...$('.seqStrip').children].entries())
+      b.setAttribute('aria-pressed', k === i)
+    camera()
+    tick(offset())
+  }
+  function refresh(i) {
+    change()
+    const strip = $('.seqStrip')
+    strip.replaceChildren()
+    shots.forEach((s, index) => {
+      const b = document.createElement('button')
+      b.innerHTML = '<img alt=""><span>' + (index + 1) + ' · ' + s.seconds + ' s</span>'
+      b.firstElementChild.src = s.src
+      b.onclick = () => selectShot(index)
+      strip.append(b)
+    })
+    selectShot(i)
+    const active = strip.children[i]
+    strip.scrollLeft = active.offsetLeft - strip.offsetLeft - 10
+    for (const key of ['add', 'upload', 'duplicate']) btn(key).disabled = shots.length >= 16
+  }
+  const name = $('[aria-label="Sequence name"]')
+  name.value = data.name
+  name.oninput = () => {
+    data.name = name.value
+  }
+  for (const [i, el] of [...toolbar.querySelectorAll('select')].entries()) {
+    const key = ['ratio', 'edge', 'format'][i]
+    el.value = data[key]
+    el.onchange = () => {
+      data[key] = i === 1 ? +el.value : el.value
+      refresh(selected)
+    }
+  }
+  ends.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        stop()
+        end = i
+        camera()
+        tick(offset() + end * current().seconds, true)
+      }),
+  )
+  ranges.forEach(
+    (r, i) =>
+      (r.oninput = () => {
+        current().camera[cameraIndex(i)] = +r.value
+        current().move = 'Custom'
+        change()
+        camera()
+        tick(offset() + end * current().seconds, true)
+      }),
+  )
+  btn('move').onchange = () => {
+    const next = btn('move').value
+    current().move = next
+    if (cameras[next]) current().camera = [...cameras[next]]
+    change()
+    camera()
+    tick(offset() + current().seconds / 2, true)
+  }
+  btn('reset').onclick = () => {
+    btn('move').value = 'Still'
+    btn('move').onchange()
+  }
+  btn('time').onchange = () => {
+    current().seconds = +btn('time').value
+    refresh(selected)
+  }
+  btn('join').onchange = () => {
+    current().transition = btn('join').value
+    change()
+    tick(offset() + current().seconds - 0.25)
+  }
+  btn('caption').oninput = () => {
+    current().caption = btn('caption').value
+    change()
+    tick(offset())
+  }
+  btn('duplicate').onclick = () => {
+    shots.splice(selected + 1, 0, structuredClone(current()))
+    refresh(selected + 1)
+  }
+  btn('delete').onclick = () => {
+    shots.splice(selected, 1)
+    refresh(Math.min(shots.length - 1, selected))
+  }
+  function move(by) {
+    shots.splice(selected + by, 0, shots.splice(selected, 1)[0])
+    refresh(selected + by)
+  }
+  btn('earlier').onclick = () => move(-1)
+  btn('later').onclick = () => move(1)
+  function pick(method, replace = false) {
+    stop()
+    method(async (src) => {
+      try {
+        const img = await loadImage(src)
+        if (signal.aborted || job) return
+        images.set(src, img)
+        if (replace) current().src = src
+        else if (shots.length < 16) shots.push(shot(src))
+        refresh(replace ? selected : shots.length - 1)
+      } catch {
+        toast('Could not open image.')
+      }
+    })
+  }
+  btn('replace').onclick = () => pick(assets, true)
+  btn('add').onclick = () => pick(assets)
+  btn('upload').onclick = () => pick(upload)
+  btn('play').onclick = () => {
+    if (raf) return stop()
+    const start = performance.now() - 1000 * (+seek.value === total() ? 0 : +seek.value)
+    btn('play').textContent = 'Pause'
+    function loop(now) {
+      const t = Math.min(total(), Math.max(0, (now - start) / 1000))
+      tick(t)
+      if (t === total()) stop()
+      else raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+  }
+  seek.oninput = () => {
+    stop()
+    tick(+seek.value)
+  }
+  btn('back').onclick = () => openTool('video')
+  btn('store').onclick = async () => {
+    try {
+      await set(project, data, db)
+      note('Project saved in this browser.')
+    } catch {
+      note('Storage full. Make a smaller project.')
+    }
+  }
+  btn('still').onclick = () => {
+    keep(canvas.toDataURL(), 'Sequence frame')
+    note('Frame saved in Files.')
+  }
+  btn('wan').onclick = () => {
+    const s = current()
+    openTool('animate', {
+      frame: s.src,
+      compose: true,
+      ratio: data.ratio,
+      seconds: s.seconds,
+      prompt: [s.caption, s.move === 'Custom' ? '' : s.move + ' camera'].filter(Boolean).join(', '),
+    })
+  }
+  btn('render').onclick = async () => {
+    if (job) return
+    stop()
+    if (total() > 90) return note('Shorten the sequence to 90 seconds to render.')
+    job = new AbortController()
+    main.inert = toolbar.inert = true
+    btn('stop').hidden = false
+    $('.seqReady').hidden = true
+    note('Preparing video…')
+    try {
+      const render = await encodeSequence({
+        canvas,
+        shots,
+        images,
+        total: total(),
+        format: data.format,
+        signal: job.signal,
+        progress: (n) => note('Rendering ' + n + '%'),
+      })
+      if (signal.aborted || job.signal.aborted) return
+      result = {
+        name: (data.name.trim() || 'Sequence') + '.' + data.format,
+        blob: render,
+        id: crypto.randomUUID(),
+      }
+      $('.seqReady').hidden = false
+      btn('keep').disabled = false
+      note('Ready · ' + (render.size / 1e6).toFixed(2) + ' MB')
+    } catch (e) {
+      note(job.signal.aborted ? 'Render cancelled.' : e.message + ' Try WebM or a smaller frame.')
+    } finally {
+      job = null
+      if (!signal.aborted) {
+        main.inert = toolbar.inert = false
+        btn('stop').hidden = true
+        tick(+seek.value)
+      }
+    }
+  }
+  btn('stop').onclick = () => job?.abort()
+  btn('get').onclick = () => save(result.blob, result.name)
+  btn('edit').onclick = () => openVideo(result.blob)
+  btn('keep').onclick = async () => {
+    const item = result
+    btn('keep').disabled = true
+    try {
+      await update('video-library-v1', (list = []) => [item, ...list], db)
+      if (result === item) note('Saved in Files → Videos.')
+    } catch {
+      if (!signal.aborted) btn('keep').disabled = false
+      note('Storage full. Download the clip instead.')
+    }
+  }
+  signal.addEventListener(
+    'abort',
+    () => {
+      cancelAnimationFrame(raf)
+      job?.abort()
+    },
+    { once: true },
+  )
+  refresh(0)
+}

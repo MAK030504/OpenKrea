@@ -1,0 +1,122 @@
+import { portableGraph, renderGraph } from '../src/tools/pipeline.js'
+import { dimensions, promptWithStyle } from '../src/tools/references.js'
+import { interpolate } from '../src/tools/region.js'
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRegistry } from '../src/tools/registry.js'
+import { builtinTools } from '../src/tools/index.js'
+
+test('all studio tools register and unknown hashes resolve to home', () => {
+  const tools = createRegistry(builtinTools)
+  assert.equal(tools.ids.length, 30)
+  assert.equal(tools.resolve('__proto__').id, 'home')
+  assert.equal(tools.resolve('nodes').projectMenu, true)
+  assert.equal(tools.resolve('edit').acceptsAsset, true)
+})
+
+test('one editor can be replaced independently, inheriting only navigation metadata', async () => {
+  const tools = createRegistry(builtinTools, {
+    video: { contract: 1, version: '2.3.0', mount: ({ id, src }) => [id, src] },
+  })
+  assert.deepEqual(await tools.mount('video', { src: 'fixture' }), ['video', 'fixture'])
+  assert.equal(tools.resolve('video').label, 'Video')
+  assert.equal(tools.resolve('video').acceptsAsset, undefined)
+  assert.equal(tools.resolve('motion').mount, builtinTools.motion.mount)
+  assert.equal(builtinTools.video.version, '1.1.0')
+})
+
+test('changing tools or remounting the same tool aborts prior work once', () => {
+  let stopped = 0
+  const tools = createRegistry(builtinTools, {
+    realtime: { contract: 1, version: '1.0.0', mount: () => {} },
+    image: {
+      contract: 1,
+      version: '1.0.2',
+      mount: ({ signal }) => {
+        signal.addEventListener('abort', () => stopped++)
+      },
+    },
+  })
+  tools.mount('image')
+  tools.mount('image')
+  assert.equal(stopped, 1)
+  tools.mount('realtime', { resize: () => {} })
+  tools.dispose()
+  assert.equal(stopped, 2)
+})
+
+test('unsupported contracts, invalid versions and incomplete tools fail before mounting', () => {
+  for (const invalid of [{ contract: 2 }, { version: 'latest' }, { mount: null }])
+    assert.throws(
+      () => createRegistry(builtinTools, { home: { ...builtinTools.home, ...invalid } }),
+      /Invalid tool home/,
+    )
+})
+
+test('reference crops respect 8-pixel multiples and the selected checkpoint budget', () => {
+  assert.deepEqual(dimensions('16:9', 512), { width: 512, height: 288 })
+  assert.deepEqual(dimensions('2:3', 1024), { width: 680, height: 1024 })
+  assert.equal(promptWithStyle(' No clouds ', 'No style'), 'No clouds')
+  assert.throws(() => promptWithStyle(' ', 'Ink'), /prompt/)
+  assert.throws(() => promptWithStyle('x'.repeat(2000), 'Ink'), /Shorten/)
+})
+
+test('edge interpolation heals a plain gradient and leaves unselected pixels alone', () => {
+  const pixels = new Uint8ClampedArray([5, 10, 50, 255, 250, 250, 250, 255, 15, 30, 70, 255])
+  const mask = new Uint8ClampedArray(12)
+  mask[7] = 255
+  const result = interpolate(pixels, mask, 3, 1)
+  assert.deepEqual([...result], [5, 10, 50, 255, 10, 20, 60, 255, 15, 30, 70, 255])
+  assert.throws(() => interpolate(pixels, mask.fill(255), 3, 1), /background/)
+})
+
+const localTextGraph = () => [
+  { id: 1, x: 0, y: 0, type: 'generate', parents: [], value: 'Soft light', seed: 42 },
+  { id: 2, x: 250, y: 0, type: 'redraw', parents: [[1]], value: 'Ink wash', seed: 7, strength: 40 },
+  { id: 3, x: 500, y: 0, type: 'output', parents: [[2]] },
+]
+
+test('portable local nodes retain bounded settings and strip private images and runner details', () => {
+  const graph = localTextGraph()
+  Object.assign(graph[0], { image: 'private', provider: 'other', model: 'other', token: 'private' })
+  assert.deepEqual(portableGraph(graph), localTextGraph())
+  assert.throws(() => portableGraph([...graph, { ...graph[0], id: 4 }]), /Connect node/)
+  for (const update of [
+    { seed: -1 },
+    { seed: 1.2 },
+    { value: ' ' },
+    { value: 'a'.repeat(1201) },
+    { strength: 0 },
+    { strength: 101 },
+    { type: ['print'] },
+  ]) {
+    const item = localTextGraph()
+    Object.assign(item[1], update)
+    assert.throws(() => portableGraph(item))
+  }
+})
+test('opening a local graph, invalid inputs and a route change cannot queue GPU work', async () => {
+  const entries = localTextGraph()
+  let calls = 0
+  const runner = {
+    checkpoint: () => 'local',
+    mode: () => 'comfyui',
+    localSize: () => 512,
+    local: () => calls++,
+  }
+  const controller = new AbortController()
+  const context = { entries, sources: new Map(), runner, signal: controller.signal, note: () => {} }
+  await assert.rejects(renderGraph(context), /Run graph/)
+  await assert.rejects(
+    renderGraph({
+      ...context,
+      allowGPU: true,
+      entries: [...entries, { type: 'input', id: 4, x: 10, y: 20, parents: [] }],
+    }),
+    /Choose an image/,
+  )
+  controller.abort()
+  await assert.rejects(renderGraph({ ...context, allowGPU: true }), { name: 'AbortError' })
+  assert.equal(calls, 0)
+})

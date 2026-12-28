@@ -1,0 +1,103 @@
+# OpenKrea browser review
+
+28 December 2026 · Chromium · 1380 × 850 CSS pixels · signed out
+
+Opened each public destination and compared the captured desktop view with its local route. Click a screen for its OpenKrea capture. The public site only rendered part of several destinations. There was no access to authenticated workspaces, a Krea account or private assets. This is a visual and interaction review, not a pixel-perfect certification.
+
+| OpenKrea capture | Public route | Checked layout and remaining differences |
+|---|---|---|
+| [Home](screens/home.jpg) | [Krea](https://www.krea.ai/) | 52 px rail, 288 px menu, 1032 px desk. First panel at x388, y104 with a centered 178 × 48 action near the bottom. Local photography, tool shortcuts and gallery replace offer and sales content. |
+| [Image](screens/image.jpg) | [Image](https://www.krea.ai/image) | Model selector at upper left. Public feed incomplete. Local composer uses the paired runner, generated files and provider-specific consent. |
+| [Video](screens/video.jpg) | [Video](https://www.krea.ai/video) | Reference showed the model selector and sidebar. Local source card starts camera motion on a still. Separate hosted Wan forms support prompts, starting images, duration and resolution. Local video editing is available through Video Editor. |
+| [Enhancer](screens/enhancer.jpg) | [Enhancer](https://www.krea.ai/enhancer) | Centered 384 × 536 card at x664, y157, 216 px image, two 56 px actions. Local color, sharpen and scaling with comparison wipe. The neural option uses a bundled 2× model. |
+| [Ad Studio](screens/ads.jpg) | [Ad Studio](https://www.krea.ai/ad-studio) | Public shell visible. Local photo, copy, crop and brand-color controls. The adjacent Brand kit route takes supplied media. See the website import follow-up below. Product catalog import remains open. |
+| [Node Editor](screens/nodes.jpg) | [Nodes](https://www.krea.ai/nodes) | Separate overview menu, 24 px inset and 412 px banner. Linear filter chains and named freeform graphs. Tabs open saved projects, reusable apps and templates. Shared projects remain open. |
+| [Edit](screens/edit.jpg) | [Edit](https://www.krea.ai/edit) | Public route blank. Local crop, tonal adjustments, export and handoff to Realtime. |
+| [Motion](screens/motion.jpg) | [Motion](https://www.krea.ai/motion) | Public route blank. Local camera and title animation, recording and PNG export. |
+| [Realtime](screens/realtime.jpg) | [Realtime](https://www.krea.ai/realtime) | Public route blank. Used the [guide](https://www.krea.ai/docs/user-guide/features/realtime) for the split canvas, controls and shortcuts. |
+| [Files](screens/files.jpg) | [Files](https://www.krea.ai/files) | Reference redirected to sign-in. Local IndexedDB, favorites, collections, export and handoff to other tools. |
+
+The desktop navigation uses a charcoal rail (#252525), near-black tool menu (#181818), highlighted rows (#262626), dark workspace (#101010) and rounded colorful tool icons. The local footer prioritizes Files, canvas and runtime setup. Captures show the default state. The [route tests](../tests/routes.spec.js) exercise edit handoffs, saved workflows and recording. The [studio tests](../tests/studio.spec.js) cover drawing, project storage, a mobile width and mocked provider interactions. See the [screen map](screen-map.md) for the larger unimplemented target.
+
+## Additional local captures
+
+The following screenshots show the implemented desktop views. [Module details and remaining limits](creative-tools.md) describe their behavior. Private competitor screens were unavailable.
+
+- [Freeform graph](screens/graph.jpg)
+- [3D relief](screens/3d.jpg)
+- [Audio](screens/audio.jpg)
+- [Vectorize](screens/vectorize.jpg)
+- [Creative agent](screens/agent.jpg)
+- [Text to video](screens/film.jpg)
+- [Image to video](screens/animate.jpg)
+- [Train LoRA](screens/train.jpg)
+- [LoRA generation](screens/style.jpg)
+- [Background removal](screens/remove.jpg)
+- [Image to 3D](screens/mesh.jpg)
+- [Speech](screens/speech.jpg)
+
+
+## Follow-up signed-out review
+
+The desktop reference was inspected again at 1440 × 900. OpenKrea captures below use 1380 × 850. These screens and Home, Video and Nodes were also checked for horizontal overflow at 390 × 850. No sign-in, paid request or public deployment was used.
+
+| Local route and capture | Public comparison and differences |
+| --- | --- |
+| [#ad-studio](screens/ad-studio.jpg) | [Ad Studio](https://www.krea.ai/ad-studio) offered a website-based kit and manual setup. OpenKrea uses a supplied logo and product photo for private local palette extraction and three PNG campaign exports. |
+| [#nodes](screens/nodes.jpg), [#graph](screens/graph.jpg), [#apps](screens/apps.jpg) | [Nodes](https://www.krea.ai/nodes) showed a separate project sidebar, banner and four tabs. OpenKrea follows that structure. Projects and versioned apps are local. The public /apps route redirected home during the check. |
+| [#video-editor](screens/video-editor.jpg), [#video-enhancer](screens/video-enhancer.jpg) | [Video](https://www.krea.ai/video) showed its model selector and [Enhancer](https://www.krea.ai/enhancer) offered clip upload. OpenKrea separates local editing from model generation. The local video enhancer uses browser interpolation and color controls. |
+| [#lipsync](screens/lipsync.jpg), [#recast](screens/recast.jpg) | [Lipsync](https://www.krea.ai/lipsync) displayed a model selector. OpenKrea uses a different provider. Recast exposes a single reference through the paired runner. No paid output was compared. |
+| [#home](screens/home.jpg) | The [public home](https://www.krea.ai/) had a two-rail layout, sales offer and integration promotions. OpenKrea uses local tools and working shortcuts in that space. Secondary destinations appear above More while active. |
+
+The signed-out Files destination redirected to login, while Edit, Motion and Realtime did not expose usable controls in the public capture. These routes retain local implementations. The browser suite exercises rendered clip dimensions, trimming, Files handoff, app versions, sanitized app exports, campaign ZIPs, brand persistence and permission reset. See [the extended tests](../tests/extended.spec.js).
+
+## Image workflows and gallery
+
+29 December 2026 · Chromium · 1380 × 850, 390 × 850 and 320 × 850 CSS pixels. The production client ran under a local `/OpenKrea/` project path. The checks covered Home, Edit, Image, Moodboards and Change region, including the expanded composer. No horizontal overflow was observed. The notebook link downloaded a valid version 4 notebook at all three widths.
+
+| Local capture | Public reference and scope |
+| --- | --- |
+| [Image composer](screens/image-references.jpg) | [Krea Image guide](https://www.krea.ai/docs/user-guide/features/krea-image) shows a model picker, references, prompt controls and variations. OpenKrea adds local aspect, seed and redraw controls to the signed-out shell. Two centered crops blend into one image prompt. Style presets extend the text. There is no independent style encoder or identity conditioning. |
+| [Change region](screens/retouch.jpg) | [Krea Edit guide](https://www.krea.ai/docs/user-guide/features/edit) describes region changes and masked selections. OpenKrea provides a brush, rectangle, eraser, browser effects and a revision strip. AI redraw composites a local image-to-image output with the mask. Segmentation and dedicated inpainting remain open. |
+| [Home](screens/home.jpg) and [Moodboards](screens/moodboards.jpg) | [Krea Home](https://www.krea.ai/) exposes gallery search, image matching and board views. OpenKrea searches local files and bundled examples. Similarity measures sampled colors. Boards are private to this browser and can be exchanged as flattened PNG sheets. |
+
+The [image tests](../tests/images.spec.js) exercise browser controls and run simulated generation through the local API. The [notebook tests](../tests/colab_test.py) validate the SDXL graph and reject malformed inputs without executing model downloads. These checks cover behavior and layout. They provide no comparison of paid model quality, private workspaces or actual GPU throughput.
+
+## Realtime input review
+
+The [public Realtime guide](https://www.krea.ai/docs/user-guide/features/realtime) describes four draw modes, a preview toggle, seed changes and three output ratios. [OpenKrea Realtime](screens/realtime.jpg) exposes these controls when a compatible local checkpoint is selected. Browser-only mode keeps live filters and camera or display capture. The paired implementation redraws sequential still frames. Model-specific sliders, coherent live video and authenticated layout comparison remain open.
+
+Checked the production route under `/OpenKrea/` at widths of 1380, 1024, 768, 390 and 320 CSS pixels. The desktop canvas and preview sit side by side. Phones stack the surfaces and wrap the controls. [Browser tests](../tests/realtime.spec.js) cover synthetic sources and verify the downloaded aspect ratio.
+
+## Navigation, model discovery and local nodes
+
+29 December 2026 · Signed-out Chrome at 1440 × 900 and 390 × 844. Public media downloads were blocked for this layout check. The [production previews](local-screen-check.md) show the local build. Screens in the earlier reviews record prior passes.
+
+| Public reference | What changed in OpenKrea | Remaining differences |
+| --- | --- | --- |
+| [Home](https://www.krea.ai/) | Desktop retains the two sidebars and adds an orange agent panel, template carousel, model search and provider filters. At 390 px the Home card measures 358 × 384 px. A 48 px bottom bar and a top-left drawer replace the narrow vertical rail. | The pictures and prompts are local examples. The catalog covers 14 working choices. Sales, accounts, the wider public gallery and hosted agent integrations remain outside the local app. |
+| [Nodes](https://www.krea.ai/nodes) and [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) | Dedicated project sidebar, recent projects, four tabs and seven starters. The freeform editor supports ComfyUI generation and redraw in graphs and reusable apps. | Local projects and JSON exchange. No shared project service, hosted app publication, video nodes or arbitrary provider execution. |
+| [Train](https://www.krea.ai/train) | Dedicated LoRA navigation, setup guidance and direct reuse of completed weights and trigger words. | Dataset preparation runs locally. Actual training requires a configured fal key and review. No hosted team catalog. |
+| [Video](https://www.krea.ai/video) | The upper-left model selector offers local still animation, two Wan routes, Lipsync and Recast. | Each model has a dedicated form. Paid outputs and provider-specific quality were not compared. |
+
+[Workflow tests](../tests/workflows.spec.js) exercise the mobile drawer and bottom bar, installed checkpoint selection, agent-to-video handoff, training permissions and weights reuse, graph caching and editable app inputs. They simulate GPU, Ollama and provider responses. They do not benchmark inference or confirm availability of a paid endpoint.
+
+
+## Website import follow-up
+
+The [Ad Studio](https://www.krea.ai/ad-studio) comparison identified a website-based brand setup. Both [Ad Studio](screens/preview/ads-1440.jpg) and [Brand kit](screens/preview/ad-studio-390.jpg) now open the same review dialog. It accepts CORS-enabled HTML or a saved page. A separate action retrieves a chosen logo. [Import instructions and limitations](creative-tools.md#website-and-html-brand-import) cover access, supported files and browser storage.
+
+A separate production check imported a saved HTML page at 390 px under a local `/OpenKrea/` path and verified the resulting brand and accent. The [production browser tests](../tests/brand.spec.js) simulated an authorized CORS response, blocked website access and a separate logo response. They checked that importing a saved page containing scripts, an iframe and external resources made zero off-site requests. They also covered mobile dialog sizing, editable colors, persistence, a single-image ad and Files. Public sites with dynamic rendering or redirects may require local HTML and manual asset uploads.
+
+## Current signed-out and production comparison
+
+29 December 2026 · Chrome at 1440 × 900 and 390 × 844. Public media downloads were blocked for the structural comparison. The [production screenshot index](local-screen-check.md) covers all 30 local routes. The fresh public Image, Nodes and Realtime page loads timed out. Their earlier observations remain separate from this check.
+
+| Public reference | Production behavior and scope |
+| --- | --- |
+| [Home](https://www.krea.ai/) | First panel at x388, y104 and 996 × 585 px on desktop, x16, y152 and 358 × 384 px on mobile. The secondary desktop panel opens Ollama briefs. The phone layout shows two-column shortcuts before the feature carousel. The gallery searches Files and 16 bundled examples. No hosted community feed or proprietary promotion assets. |
+| [Video](https://www.krea.ai/video) and [video guide](https://www.krea.ai/docs/user-guide/features/video) | The page exposed a model control. OpenKrea centers it in the mobile header, adds a draft composer and opens a multi-shot editor on demand. [Camera movement](https://www.krea.ai/docs/user-guide/features/seedance-studio) uses local 2D crop keyframes. No native generative extension or multi-shot provider pipeline. |
+| [Agent](https://www.krea.ai/agent) | Dedicated sidebar with local chats, a centered prompt, category filters and a grid of editable template briefs. Ollama receives text only. No managed bot execution, voice input or team chat. |
+| [Enhancer](https://www.krea.ai/enhancer) | The model picker links the browser RDN model, video and prompt-guided ComfyUI detail layers. Resemblance controls the blend. Match color uses the source hue and saturation. Inference stays within the selected checkpoint budget and final image output is capped at a 4096 px long edge. |
+
+The [sequence tests](../tests/sequence.spec.js) encoded a real two-second 360 × 640 WebM, inspected its track, saved it, reopened it and checked a mobile board-to-shot handoff. [Workflow tests](../tests/workflows.spec.js) verified the gallery, contextual menus, isolated agent conversations and detail-layer controls with simulated service replies. MP4 support depends on the browser. Actual GPU quality, latency, hosted availability and signed-in layouts remain unverified.

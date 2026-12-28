@@ -1,0 +1,207 @@
+import { render, looks } from '../art.js'
+import { option } from './controls.js'
+import { liveFrame } from './live-frame.js'
+
+const promptFields = `<label>Prompt<textarea aria-label="Prompt" maxlength="1200" rows="3" placeholder="Describe the image"></textarea></label>
+  <label>Seed<input name="seed" type="number" min="0" max="2147483647" value="1" required></label>`
+export const modules = {
+  generate: { label: 'Text to image', inputs: 0, local: true, fields: promptFields },
+  redraw: {
+    label: 'AI redraw',
+    inputs: 1,
+    local: true,
+    fields:
+      promptFields +
+      '<label>Redraw <input name="strength" type="range" min="5" max="100" value="60"></label>',
+  },
+  input: { label: 'Image input', inputs: 0, fields: '<button>Choose asset</button>' },
+  print: { label: 'Print filter', inputs: 1, fields: option('', 'Look', Object.keys(looks)) },
+  invert: { label: 'Invert', inputs: 1, fields: '' },
+  blend: {
+    label: 'Blend',
+    inputs: 2,
+    fields: '<label>Mix<input type="range" aria-label="Mix" min="0" max="100" value="50"></label>',
+  },
+  tone: {
+    label: 'Brightness',
+    inputs: 1,
+    fields: '<label>Brightness<input type="range" min="0" max="200" value="115"></label>',
+  },
+  blur: {
+    label: 'Blur',
+    inputs: 1,
+    fields: '<label>Blur<input type="range" min="0" max="40" value="4"></label>',
+  },
+  saturation: {
+    label: 'Saturation',
+    inputs: 1,
+    fields: '<label>Saturation<input type="range" min="0" max="200" value="125"></label>',
+  },
+  output: { label: 'Image output', inputs: 1, fields: '<button>Save image</button>' },
+}
+
+export function order(nodes) {
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const result = [],
+    visiting = new Set(),
+    finished = new Set()
+  function visit(node) {
+    if (finished.has(node)) return
+    if (visiting.has(node))
+      throw Error('Cycle at ' + node.type + ' #' + node.id + '. Remove a wire.')
+    if (node.parents.length !== modules[node.type].inputs)
+      throw Error('Missing port on ' + node.type + ' #' + node.id)
+    visiting.add(node)
+    for (const [i, ids] of node.parents.entries()) {
+      if (ids.length !== 1 || !byId.has(ids[0]))
+        throw Error(node.type + ' #' + node.id + ' needs one wire on input ' + (i + 1) + '.')
+      visit(byId.get(ids[0]))
+    }
+    visiting.delete(node)
+    finished.add(node)
+    result.push(node)
+  }
+  if (!nodes.some((n) => n.type === 'output')) throw Error('Add an image output.')
+  nodes.filter((n) => n.type === 'output').forEach(visit)
+  const unused = nodes.find((n) => modules[n.type].local && !finished.has(n))
+  if (unused) throw Error('Connect node #' + unused.id + ' to an image output.')
+  nodes.forEach(visit)
+  return result
+}
+
+export function processNode(n, inputs, source) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1024
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (n.type === 'print') render(inputs[0], canvas, n.value, 0.82)
+  else {
+    if (n.type === 'tone') ctx.filter = 'brightness(' + Number(n.value) + '%)'
+    if (n.type === 'blur') ctx.filter = 'blur(' + Number(n.value) + 'px)'
+    if (n.type === 'saturation') ctx.filter = 'saturate(' + Number(n.value) + '%)'
+    if (n.type === 'invert') ctx.filter = 'invert(100%)'
+    ctx.drawImage(source || inputs[0], 0, 0, 1024, 1024)
+    if (n.type === 'blend') {
+      ctx.globalAlpha = n.value / 100
+      ctx.drawImage(inputs[1], 0, 0)
+    }
+  }
+
+  return canvas
+}
+
+export function portableGraph(nodes) {
+  if (!Array.isArray(nodes) || nodes.length < 2 || nodes.length > 24)
+    throw Error('A workflow needs 2–24 nodes.')
+  const ids = new Set()
+  const entries = nodes.map((n) => {
+    if (
+      !Number.isSafeInteger(n.id) ||
+      n.id <= 0 ||
+      ids.has(n.id) ||
+      typeof n.type !== 'string' ||
+      !Object.hasOwn(modules, n.type) ||
+      !Array.isArray(n.parents) ||
+      n.parents.some((p) => !Array.isArray(p) || p.length !== 1 || !Number.isSafeInteger(p[0]))
+    )
+      throw Error('Invalid node or port.')
+    ids.add(n.id)
+    if (![n.x, n.y].every((x) => Number.isFinite(x) && Math.abs(x) < 100000))
+      throw Error('Invalid position.')
+    const node = { id: n.id, x: n.x, y: n.y, type: n.type, parents: n.parents.map((p) => [...p]) }
+    if (modules[n.type].local) {
+      if (typeof n.value !== 'string' || !n.value.trim() || n.value.length > 1200)
+        throw Error('Enter a prompt up to 1200 characters for node #' + n.id + '.')
+      if (!Number.isInteger(n.seed) || n.seed < 0 || n.seed > 2147483647)
+        throw Error('Choose an integer seed from 0 to 2147483647.')
+      node.value = n.value
+      node.seed = n.seed
+      if (n.type === 'redraw') {
+        if (!Number.isInteger(n.strength) || n.strength < 5 || n.strength > 100)
+          throw Error('Choose a redraw strength from 5 to 100.')
+        node.strength = n.strength
+      }
+    } else if (n.type === 'print') {
+      if (typeof n.value !== 'string' || !Object.hasOwn(looks, n.value))
+        throw Error('Unknown print style.')
+      node.value = n.value
+    } else if (['blend', 'tone', 'blur', 'saturation'].includes(n.type)) {
+      const max = { blend: 100, tone: 200, blur: 40, saturation: 200 }[n.type]
+      if (!Number.isFinite(+n.value) || +n.value < 0 || +n.value > max)
+        throw Error('Invalid adjustment.')
+      node.value = String(+n.value)
+    }
+    return node
+  })
+  order(entries)
+  return entries
+}
+
+export const projectsKey = 'workflow-projects-v1'
+export const releaseKey = 'workflow-apps-v1'
+
+export function localFields(el, n) {
+  el.querySelector('textarea').value = n.value || ''
+  el.querySelector('[name=seed]').value = n.seed ?? 1
+  if (n.type === 'redraw') el.querySelector('[name=strength]').value = n.strength ?? 60
+}
+
+export function readLocal(el) {
+  return {
+    value: el.querySelector('textarea').value,
+    seed: el.querySelector('[name=seed]').valueAsNumber,
+    strength: el.querySelector('[name=strength]')?.valueAsNumber,
+  }
+}
+
+// Validate every input before queuing the first job. Only explicit Run actions may
+// dispatch local requests. Browser effects can recompute from a cached generation.
+export async function renderGraph({
+  entries,
+  sources,
+  runner,
+  cache = new Map(),
+  signal,
+  allowGPU = false,
+  note,
+  onUpdate,
+}) {
+  const sorted = order(portableGraph(entries))
+  if (sorted.some((n) => n.type === 'input' && !sources.has(n.id)))
+    throw Error('Choose an image for each input first.')
+  const checkpoint = runner.checkpoint()
+  for (const n of sorted) {
+    signal.throwIfAborted()
+    const inputs = n.parents.map(([id]) => cache.get(id).canvas)
+    const source = sources.get(n.id)
+    const local = modules[n.type].local
+    const key = JSON.stringify([n.type, n.value, n.seed, n.strength, local && checkpoint])
+    const previous = cache.get(n.id)
+    if (
+      previous?.key === key &&
+      previous.source === source &&
+      inputs.every((v, i) => previous.inputs[i] === v)
+    )
+      continue
+    let generated
+    if (local) {
+      if (!allowGPU) throw Error('Run graph to render with local ComfyUI.')
+      if (runner.mode() !== 'comfyui' || !checkpoint || checkpoint !== runner.checkpoint()) {
+        runner.pair('comfyui')
+        throw Error('Choose a local ComfyUI checkpoint, then run again.')
+      }
+      note('Rendering ' + modules[n.type].label + ' #' + n.id + ' · ' + checkpoint)
+      const edge = runner.localSize()
+      const request = { width: edge, height: edge, seed: n.seed, prompt: n.value.trim() }
+      if (n.type === 'redraw') {
+        request.image = liveFrame(inputs[0], request).toDataURL()
+        request.strength = n.strength / 100
+      }
+      generated = await runner.local(request)
+      signal.throwIfAborted()
+    }
+    const canvas = processNode(n, inputs, generated || source)
+    cache.set(n.id, { key, inputs, source, canvas })
+    onUpdate?.(n.id, canvas)
+  }
+  return sorted.filter((n) => n.type === 'output').map((n) => cache.get(n.id).canvas)
+}

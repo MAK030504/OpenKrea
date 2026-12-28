@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="./docs/brand/logo-on-dark.svg" />
+    <title>Realtime · OpenKrea</title>
+  </head>
+  <body>
+    <nav id="rail"></nav>
+    <aside id="sidebar"></aside>
+    <div id="desk">
+      <div id="screens"></div>
+      <div id="live" data-source="draw">
+        <header>
+          <img src="./docs/brand/logo-on-dark.svg" alt="OpenKrea" />
+          <span class="crumb">/</span><b>Realtime</b>
+          <span class="space"></span>
+          <small id="saveState" role="status"></small>
+          <button id="project" title="Open or save a project">
+            <i data-lucide="folder-open"></i><span>Project</span>
+          </button>
+          <button id="connect"><i data-lucide="cpu"></i><span>Engines</span></button>
+          <button id="download" class="primary"><i data-lucide="download"></i>Export</button>
+        </header>
+        <main>
+          <div class="panes">
+            <section>
+              <div id="capture" hidden>
+                <div class="bar">
+                  <b id="captureSource">Camera</b><span class="space"></span>
+                  <button id="useFrame" title="Add the current frame to the drawing">
+                    Add frame
+                  </button>
+                  <button id="stopCapture">Stop</button>
+                </div>
+                <canvas
+                  id="cameraFeed"
+                  class="art"
+                  width="640"
+                  height="640"
+                  aria-label="Live input"
+                ></canvas>
+              </div>
+              <div class="bar">
+                <b><i data-lucide="layers"></i> Canvas</b><span class="space"></span>
+                <button id="undo" title="Undo (Ctrl / Cmd Z)"><i data-lucide="undo-2"></i></button>
+                <button id="redo" title="Redo (Ctrl / Cmd Shift Z)">
+                  <i data-lucide="redo-2"></i>
+                </button>
+                <button id="clear" title="Clear canvas"><i data-lucide="trash-2"></i></button>
+                <button id="examples">Examples <i data-lucide="chevron-down"></i></button>
+              </div>
+              <div class="art" id="drawing" aria-label="Editable drawing canvas"></div>
+            </section>
+            <section>
+              <div class="bar">
+                <b><i data-lucide="sparkles"></i> Preview</b><span id="mode">Live filter</span
+                ><span class="space"></span>
+                <button id="toCanvas" title="Add preview as a movable image">
+                  <i data-lucide="arrow-left-to-line"></i>Use on canvas
+                </button>
+                <button id="freeze" title="Freeze live preview"><i data-lucide="pause"></i></button>
+              </div>
+              <canvas
+                class="art"
+                id="preview"
+                width="1024"
+                height="1024"
+                aria-label="Preview output"
+              ></canvas>
+            </section>
+          </div>
+          <div class="row cameraTools" role="group" aria-label="Realtime inputs">
+            <button id="drawSource" aria-pressed="true">Draw</button>
+            <button id="webcam" aria-pressed="false">Camera</button>
+            <button id="shareScreen" aria-pressed="false">Share screen</button>
+            <button id="textSource" aria-pressed="false">Text only</button>
+            <select id="liveAspect" aria-label="Preview aspect ratio">
+              <option>1:1</option>
+              <option>3:2</option>
+              <option>2:3</option>
+            </select>
+            <button id="soloPreview" aria-pressed="false" title="Toggle preview only">
+              Preview only
+            </button>
+            <button id="saveLive">Save to Files</button>
+            <button id="enhanceLive">Enhance</button>
+          </div>
+          <small id="captureNote" hidden></small>
+          <div class="dock">
+            <div class="tools" role="group" aria-label="Drawing tools">
+              <div id="toolset"></div>
+              <button id="add" title="Add image (I)"><i data-lucide="image-plus"></i></button>
+              <span class="divider"></span>
+              <label class="color" title="Foreground"
+                ><input id="ink" type="color" value="#203fb7" aria-label="Ink color"
+              /></label>
+              <label class="color bg" title="Background"
+                ><input id="paper" type="color" value="#f8e9c5" aria-label="Background color"
+              /></label>
+              <label id="brush"
+                >Size <input id="size" type="range" min="2" max="160" value="26" /><output
+                  id="px"
+                ></output
+              ></label>
+              <button id="remove" title="Delete selected object">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+            <div class="studio">
+              <div class="form" id="filters">
+                <span class="hint">Live look</span>
+                <div class="choices" id="looks"></div>
+                <label class="amount"
+                  >Mix<input id="mix" type="range" min="0" max="100" value="90"
+                /></label>
+              </div>
+              <div id="generation" hidden>
+                <textarea
+                  id="prompt"
+                  rows="2"
+                  maxlength="2000"
+                  placeholder="Describe what you want to generate"
+                  aria-label="Prompt"
+                ></textarea>
+                <div class="form">
+                  <label id="strengthWrap"
+                    >Redraw <input type="range" id="strength" min="5" max="100" value="60"
+                  /></label>
+                  <label id="seedWrap"
+                    >Seed <input type="number" id="seed" min="0" max="2147483647" value="42"
+                  /></label>
+                  <button id="shuffleSeed" title="Shuffle seed">New seed</button>
+                  <label id="autoWrap" title="Redraw after canvas edits or prompt changes"
+                    ><input type="checkbox" id="auto" />Auto redraw</label
+                  >
+                  <small id="sourceNote"></small>
+                  <button id="generate" class="primary">
+                    <i data-lucide="sparkles"></i>Generate
+                  </button>
+                </div>
+              </div>
+              <div class="form footer">
+                <button id="engine">
+                  <i data-lucide="cpu"></i><span>Browser filters</span
+                  ><i data-lucide="chevron-down"></i>
+                </button>
+                <small id="advice"
+                  >Draw or drop an image to start. Filters run on your device.</small
+                >
+                <span class="space"></span>
+                <button id="help" title="Keyboard shortcuts"><i data-lucide="keyboard"></i></button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <input type="file" id="upload" hidden accept="image/jpeg,image/png,image/webp" />
+    <dialog id="finder">
+      <h2>Search OpenKrea</h2>
+      <input id="query" type="search" placeholder="Find tools or files" />
+      <div id="matches"></div>
+    </dialog>
+    <dialog id="assets">
+      <h2>Select asset</h2>
+      <div id="assetGrid"></div>
+    </dialog>
+    <dialog id="settings">
+      <h2>Rendering engine</h2>
+      <div class="stack">
+        <label
+          >Run with<select id="provider">
+            <option value="browser">Browser filters</option>
+            <option value="comfyui">ComfyUI · Local GPU</option>
+            <option value="fal">fal · Cloud</option>
+            <option value="replicate">Replicate · Cloud</option>
+            <option value="imagineart">ImagineArt · Cloud</option>
+          </select></label
+        >
+        <p id="engineInfo"></p>
+        <div id="runner" class="stack" hidden>
+          <p>
+            In your OpenKrea folder, run <code>npm ci --prefix runtime</code> once for model
+            downloads, then <code>node runtime/server.mjs</code>. Paste its session token below. It
+            stays in memory until you disconnect or reload.
+          </p>
+          <div class="row">
+            <input
+              type="password"
+              id="token"
+              placeholder="Runner token"
+              autocomplete="off"
+              aria-label="Runner token"
+            /><button id="pair">Connect</button><button id="disconnect" hidden>Disconnect</button>
+          </div>
+          <div id="hardware" class="stack" hidden>
+            <p id="gpu"></p>
+            <div id="localOptions" class="stack">
+              <label>Checkpoint<select id="checkpoint"></select></label>
+              <div class="card stack">
+                <strong id="recommended"></strong>
+                <p id="reason"></p>
+                <div id="offer" class="stack">
+                  <label
+                    ><input type="checkbox" id="consent" /> I accept the
+                    <a target="_blank" rel="noopener noreferrer" id="terms">model terms</a> and want
+                    to download it.</label
+                  >
+                  <button id="install" disabled>Install model</button>
+                </div>
+                <progress id="progress" max="100" hidden></progress>
+              </div>
+            </div>
+          </div>
+          <p id="connection" role="status"></p>
+        </div>
+        <button id="apply" class="primary">Use engine</button>
+      </div>
+    </dialog>
+    <dialog id="projectDialog">
+      <h2>Project</h2>
+      <div class="stack">
+        <p>
+          Your latest canvas saves in this browser. Export a project file to keep a separate,
+          editable copy.
+        </p>
+        <button id="saveProject">Download editable project</button>
+        <button id="openProject">Open project file</button>
+        <button id="blank">Start blank canvas</button>
+      </div>
+    </dialog>
+    <dialog id="exportDialog">
+      <h2>Export PNG</h2>
+      <div class="stack">
+        <label
+          >Artwork<select id="target">
+            <option value="preview">Preview</option>
+            <option value="source">Original canvas</option>
+          </select></label
+        >
+        <label
+          >Size<select id="resolution">
+            <option value="1024">1024 × 1024</option>
+            <option value="2048">2048 × 2048</option>
+            <option value="4096">4096 × 4096</option>
+          </select></label
+        >
+        <p>
+          Layers render at the selected size. Imported images and generated previews use standard
+          resizing.
+        </p>
+        <button class="primary" id="savePng">Download PNG</button>
+      </div>
+    </dialog>
+    <dialog id="samples">
+      <h2>Start from an example</h2>
+      <div class="row" id="sampleList"></div>
+      <p>Replaces your current drawing. Use Undo to restore it.</p>
+    </dialog>
+    <dialog id="shortcuts">
+      <h2>Canvas controls</h2>
+      <p>
+        V selects objects. Drag to move or resize with the handles. Delete removes the selection.
+      </p>
+      <p>
+        B paints, X erases, C draws circles, R rectangles and T triangles. Drag to set a shape’s
+        size. Use I to add an image or paste it directly.
+      </p>
+      <p>
+        Change the foreground swatch to recolor a selected shape. The second swatch sets the
+        background. Use Ctrl or ⌘ with Z to undo, Shift Z to redo.
+      </p>
+    </dialog>
+    <dialog id="bill">
+      <h2>Send a paid request?</h2>
+      <p id="charge"></p>
+      <div class="row">
+        <button id="cancel">Cancel</button><button id="confirm" class="primary">Send prompt</button>
+      </div>
+    </dialog>
+    <input id="imageFile" type="file" hidden accept="image/png,image/jpeg,image/webp" />
+    <input id="projectFile" type="file" hidden accept=".json" />
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

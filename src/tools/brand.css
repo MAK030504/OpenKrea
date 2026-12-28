@@ -1,0 +1,224 @@
+.kitDesk {
+  background: #101010;
+  min-height: calc(100dvh - 16px);
+}
+.kitHead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 24px;
+  border-bottom: 1px solid #2a2a2a;
+}
+.kitHead b {
+  font-size: 18px;
+}
+.kitHead span {
+  color: #aaa;
+}
+.kitHead a {
+  margin-left: auto;
+}
+.kitGrid {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+}
+.kitForm {
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 12px;
+  padding: 20px;
+  background: #181818;
+}
+.kitForm h2 {
+  font-size: 15px;
+  margin: 8px 0;
+}
+.kitForm label {
+  font-size: 12px;
+  justify-content: space-between;
+}
+.kitForm input,
+.kitForm select {
+  max-width: 166px;
+  min-width: 0;
+}
+.kitDesk [type='color'] {
+  padding: 2px;
+  height: 28px;
+}
+.kitDesk .row {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kitForm button {
+  font-size: 12px;
+  padding: 8px;
+}
+.kitPalette {
+  display: flex;
+  gap: 6px;
+}
+.kitPalette button {
+  width: 34px;
+  border-radius: 50%;
+  border-color: #fff4;
+}
+.kitResults {
+  padding: clamp(16px, 4vw, 80px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+  min-width: 0;
+}
+.kitResults h1 {
+  font-size: clamp(28px, 3vw, 60px);
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.kitResults p,
+.kitResults small {
+  color: #aaa;
+  line-height: 1.55;
+  margin: 0;
+  max-width: 460px;
+}
+.kitFrames {
+  display: grid;
+  grid-template-columns: 1fr 0.83fr 1.2fr;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+}
+.kitFrames div {
+  display: grid;
+  gap: 6px;
+}
+.kitFrames canvas {
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px #0008;
+}
+@media (max-width: 1060px) {
+  .kitGrid {
+    grid-template-columns: 1fr;
+  }
+  .kitResults {
+    grid-row: 1;
+  }
+  .kitForm input,
+  .kitForm select {
+    width: 56%;
+    max-width: 440px;
+  }
+  .kitFrames {
+    gap: 8px;
+  }
+  .kitFrames b,
+  .kitFrames small {
+    font-size: 11px;
+  }
+}
+.kitHead {
+  flex-wrap: wrap;
+}
+.kitHead button {
+  background: #fbfbfb;
+  color: #121212;
+}
+.brandImport {
+  width: min(540px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 22px;
+  color: #f9f9f9;
+  background: #1b1b1d;
+  border: 1px solid #454546;
+  border-radius: 22px;
+}
+.brandImport :is(h2, h3, p) {
+  margin: 0;
+}
+.brandImport h2 {
+  font-size: 20px;
+}
+.brandImport :is(p, small) {
+  color: #bababd;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  display: block;
+  margin: 12px 0;
+}
+.brandImport fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.brandImport label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.brandImport :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  background: #101010;
+  color: white;
+  border-radius: 10px;
+  border: 1px solid #555;
+}
+.brandImport [data-review] {
+  border-top: 1px solid #444;
+  padding-top: 14px;
+}
+.brandImport img {
+  max-width: 86px;
+  max-height: 56px;
+  border-radius: 8px;
+}
+.brandImport .kitPalette button {
+  height: 34px;
+}
+.brandImport [aria-pressed='true'] {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.brandImport [data-apply] {
+  width: 100%;
+}
+.brandImport [data-message] {
+  color: #e0d2ff;
+}
+.brandImport [data-address] {
+  padding: 10px;
+  background: #111;
+  border-radius: 8px;
+  font-family: monospace;
+}
+@media (max-width: 650px) {
+  .kitHead {
+    gap: 10px;
+    padding: 14px;
+  }
+  .kitHead button {
+    order: 4;
+    width: 100%;
+  }
+  .kitHead a {
+    font-size: 12px;
+  }
+  .brandImport {
+    padding: 16px;
+  }
+  .brandImport button {
+    font-size: 12px;
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "openkrea",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base ./",
+    "preview": "vite preview --host 127.0.0.1",
+    "runner": "node runtime/server.mjs",
+    "test": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@tensorflow/tfjs": "4.11.0",
+    "@upscalerjs/default-model": "1.0.0",
+    "drawflow": "0.0.60",
+    "fflate": "0.8.4",
+    "idb-keyval": "6.2.2",
+    "imagetracerjs": "1.2.6",
+    "konva": "10.14.0",
+    "lucide": "1.96.0",
+    "mediabunny": "1.66.8",
+    "parse5": "8.0.0",
+    "three": "0.188.0",
+    "wavesurfer.js": "8.1.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.0",
+    "vite": "8.4.6"
+  }
+}

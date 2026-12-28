@@ -1,0 +1,331 @@
+import {
+  Home,
+  Image as Picture,
+  Video,
+  WandSparkles,
+  Megaphone,
+  PencilRuler,
+  Spline,
+  Paintbrush,
+  Workflow,
+  FolderOpen,
+  Box,
+  SplinePointer,
+  AudioLines,
+  Film,
+  Bot,
+  Network,
+  Scissors,
+  Speech,
+  GraduationCap,
+  Palette,
+  Boxes,
+  Clapperboard,
+  SwatchBook,
+  Grid2X2,
+  ScissorsLineDashed,
+  FileVideo,
+  AudioWaveform,
+  UsersRound,
+  PaintbrushVertical,
+  GalleryHorizontalEnd,
+} from 'lucide'
+import { live } from './capture.js'
+import { media, agent } from './media.js'
+import { home } from './home.js'
+import { library } from './library.js'
+import { imageView } from './image.js'
+import { nodes } from './nodes.js'
+import { assetEditor } from './editor.js'
+
+export const builtinTools = {
+  home: { contract: 1, version: '1.3.0', label: 'Home', icon: Home, color: '#fafafa', mount: home },
+  image: {
+    contract: 1,
+    version: '1.3.0',
+    label: 'Image',
+    icon: Picture,
+    color: '#4aaeff',
+    mount: imageView,
+    acceptsAsset: true,
+    tracksFiles: true,
+  },
+  video: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Video',
+    icon: Video,
+    color: '#ffa900',
+    mount: assetEditor,
+    acceptsAsset: true,
+  },
+  enhancer: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Enhancer',
+    icon: WandSparkles,
+    color: '#444',
+    mount: assetEditor,
+    acceptsAsset: true,
+  },
+  ads: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Ad Studio',
+    icon: Megaphone,
+    color: '#e97550',
+    mount: assetEditor,
+    acceptsAsset: true,
+  },
+  edit: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Edit',
+    icon: PencilRuler,
+    color: '#8848bd',
+    mount: assetEditor,
+    acceptsAsset: true,
+  },
+  motion: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Motion',
+    icon: Spline,
+    color: '#355ce6',
+    mount: assetEditor,
+    acceptsAsset: true,
+  },
+  realtime: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Realtime',
+    icon: Paintbrush,
+    color: '#25af96',
+    mount: live,
+    live: true,
+  },
+  nodes: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Node Editor',
+    icon: Workflow,
+    color: '#0076ed',
+    mount: nodes,
+    projectMenu: true,
+  },
+  files: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Files',
+    icon: FolderOpen,
+    color: '#8787a2',
+    mount: library,
+    tracksFiles: true,
+  },
+  retouch: {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Change region',
+    icon: PaintbrushVertical,
+    color: '#9059df',
+    acceptsAsset: true,
+    mount: async (context) => {
+      const module = await import('./retouch.js')
+      if (!context.signal.aborted) return module.retouch(context)
+    },
+  },
+  moodboards: {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Moodboards',
+    icon: GalleryHorizontalEnd,
+    color: '#de6962',
+    acceptsAsset: true,
+    mount: async (context) => {
+      const module = await import('./moodboards.js')
+      if (!context.signal.aborted) return module.moodboards(context)
+    },
+  },
+  'ad-studio': {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Brand kit',
+    icon: SwatchBook,
+    color: '#ed7a3d',
+    acceptsAsset: true,
+    mount: async (context) => {
+      const module = await import('./brand.js')
+      if (!context.signal.aborted) return module.brand(context)
+    },
+  },
+  apps: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Apps',
+    icon: Grid2X2,
+    color: '#167bfb',
+    projectMenu: true,
+    mount: async (context) => {
+      const module = await import('./apps.js')
+      if (!context.signal.aborted) return module.apps(context)
+    },
+  },
+  graph: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Freeform nodes',
+    projectMenu: true,
+    icon: Network,
+    color: '#3878fa',
+    mount: (context) =>
+      import('./graph.js').then((module) =>
+        context.signal.aborted ? undefined : module.graph(context),
+      ),
+    acceptsAsset: false,
+  },
+  '3d': {
+    contract: 1,
+    version: '1.1.0',
+    label: '3D relief',
+    icon: Box,
+    color: '#8264eb',
+    mount: (context) =>
+      import('./geometry.js').then((module) =>
+        context.signal.aborted ? undefined : module.geometry(context),
+      ),
+    acceptsAsset: true,
+  },
+  vectorize: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Vectorize',
+    icon: SplinePointer,
+    color: '#20a6b1',
+    mount: (context) =>
+      import('./vector.js').then((module) =>
+        context.signal.aborted ? undefined : module.vector(context),
+      ),
+    acceptsAsset: true,
+  },
+  audio: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Audio',
+    icon: AudioLines,
+    color: '#dc693c',
+    mount: (context) =>
+      import('./audio.js').then((module) =>
+        context.signal.aborted ? undefined : module.audio(context),
+      ),
+    acceptsAsset: false,
+  },
+  'video-editor': {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Video Editor',
+    icon: ScissorsLineDashed,
+    color: '#497ace',
+    mount: movieTool,
+  },
+  'video-enhancer': {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Video Enhancer',
+    icon: FileVideo,
+    color: '#a54afe',
+    mount: movieTool,
+  },
+  lipsync: {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Video Lipsync',
+    icon: AudioWaveform,
+    color: '#8865e4',
+    mount: media,
+  },
+  recast: {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Video Recast',
+    icon: UsersRound,
+    color: '#c160ad',
+    mount: media,
+  },
+  film: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Text to video',
+    icon: Film,
+    color: '#f68b1c',
+    mount: media,
+    acceptsAsset: false,
+  },
+  animate: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Image to video',
+    icon: Clapperboard,
+    color: '#e8a229',
+    mount: media,
+    acceptsAsset: true,
+  },
+  speech: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Text to speech',
+    icon: Speech,
+    color: '#239aab',
+    mount: media,
+    acceptsAsset: false,
+  },
+  mesh: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Image to 3D',
+    icon: Boxes,
+    color: '#8855df',
+    mount: media,
+    acceptsAsset: true,
+  },
+  remove: {
+    contract: 1,
+    version: '1.1.0',
+    label: 'Remove background',
+    icon: Scissors,
+    color: '#e36893',
+    mount: media,
+    acceptsAsset: true,
+  },
+  train: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Train LoRA',
+    icon: GraduationCap,
+    color: '#2a77fd',
+    mount: media,
+    acceptsAsset: false,
+  },
+  style: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Generate with LoRA',
+    icon: Palette,
+    color: '#d868d6',
+    mount: media,
+    acceptsAsset: false,
+  },
+  agent: {
+    contract: 1,
+    version: '1.2.0',
+    label: 'Creative agent',
+    icon: Bot,
+    color: '#1ca473',
+    mount: agent,
+    acceptsAsset: false,
+  },
+}
+
+async function movieTool(context) {
+  const module = await import('./movie.js')
+  if (!context.signal.aborted) return module.movie(context)
+}

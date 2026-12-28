@@ -1,0 +1,41 @@
+# Replacing a studio tool
+
+[Built-in tools](../src/tools/index.js) register by hash route. Each declares an implementation version and a separate contract major. The [registry](../src/tools/registry.js) checks compatibility before rendering and resolves unknown routes to Home. All modules ship in the Vite build.
+
+## Try a replacement
+
+Add a `tools` property to the existing `shell` call in `src/main.js`. This example replaces only Edit with an asset viewer. Restore the built-in editor by removing the override and rebuilding.
+
+```js
+const viewer = {
+  contract: 1,
+  version: '1.0.0',
+  acceptsAsset: true,
+  mount({ screen, src, assets, openAsset }) {
+    const pick = document.createElement('button')
+    pick.textContent = 'Choose a picture'
+    pick.onclick = () => assets(source => openAsset('edit', source))
+    screen.replaceChildren(pick)
+    if (src) {
+      const image = new Image()
+      image.src = src
+      image.alt = 'Selected picture'
+      screen.append(image)
+    }
+  },
+}
+
+shell({ $, save, toast, flatten, place, resize, runner: notifyEdit, tools: { edit: viewer } })
+```
+
+Replacements inherit the original label, Lucide icon and badge color unless they supply their own. New routes need all three values and a lowercase route ID. They appear in More and Search. Home shortcuts and the compact rail are curated separately.
+
+## Contract 1
+
+- `mount(context)` can be synchronous or async. The shell provides the `screen` element, route `id`, optional asset `src`, per-route `state` for the current tab, and an abort `signal`. Check the signal after async work and release animation frames, streams and listeners on abort. A remount also aborts the previous instance.
+- Use `go(id)` or `openAsset(id, src)` for navigation. `openTool(id, routeData)` transfers transient project data to the next tool. `openVideo(blob)` opens an existing clip in Video Editor. Select an image with `assets(callback)` or `upload(callback)`. Await `filesReady` before taking an initial snapshot of stored images with `listFiles()`. Save to Files with `keep(src, title, kind, recipe)`, or download with `save(blob, filename)`.
+- Canvas tools can use `flatten()`, `place(src)` and `resize()`. The shell also exposes the runner, storage handle, toast and shared display helpers. Only register trusted code.
+- Use `runner.local({ prompt, image, width, height, strength, seed })` only after a user action. It accepts a PNG data URL or a text-only job and resolves to a decoded image. It requires an active ComfyUI checkpoint and has no fallback to paid providers. `runner.localSize()` gives the current edge budget. `runner.checkpoint()` identifies the selected model for image cache invalidation. `runner.pair(provider, checkpoint)` opens the setup dialog and selects the requested model when installed. Listen for `enginechange` with the route signal to refresh controls.
+- Flags are explicit per implementation. `acceptsAsset` routes dropped images to this tool. `tracksFiles` remounts after storage loads or a generation arrives. `live` selects the persistent Realtime canvas. `projectMenu` selects the workflow sidebar.
+
+Run `node --test tests/tool-modules.unit.mjs` for the registry checks, then `npm test` for the browser suite with the default tools.

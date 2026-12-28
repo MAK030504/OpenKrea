@@ -1,0 +1,121 @@
+import { test, expect } from '@playwright/test'
+
+const html = `<title>Example</title><meta property="og:site_name" content="Cloud &amp; Sky">
+<meta name=theme-color content="#39f"><meta name=description content="Summer travel">
+<link rel=stylesheet href="https://other.example/styles.css">
+<script src="https://other.example/run.js"></script>
+<script>window.executed=true</script>
+<style>body{background:rgb(222, 3, 100);background-image:url(https://other.example/image)}</style>
+<h1>Travel <strong>lighter</strong></h1><a href="/about">About</a><button>Shop bags</button>
+<iframe src="https://other.example/iframe"></iframe><img class=logo src="/mark.png" onerror="window.executed=true">`
+const choose = async (page, text) =>
+  page
+    .locator('.brandImport input[type=file]')
+    .setInputFiles({ name: 'page.html', mimeType: 'text/html', buffer: Buffer.from(text) })
+async function mock(page, baseURL, success = true) {
+  const calls = []
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 12
+    c.getContext('2d').fillRect(0, 0, 12, 12)
+    return c.toDataURL()
+  })
+  await page.route('**/*', (route) => {
+    const url = route.request().url()
+    if (url.startsWith(baseURL)) return route.continue()
+    calls.push({ url, headers: route.request().headers() })
+    const headers = { 'access-control-allow-origin': '*' }
+    if (success && url === 'https://brand.example/')
+      return route.fulfill({ headers, contentType: 'text/html', body: html })
+    if (success && url === 'https://brand.example/mark.png')
+      return route.fulfill({
+        headers,
+        contentType: 'image/png',
+        body: Buffer.from(png.split(',')[1], 'base64'),
+      })
+    return route.abort()
+  })
+  return { calls, png }
+}
+
+test('website and logo each require an action, imported copy persists and reaches Ad Studio', async ({
+  page,
+  baseURL,
+}) => {
+  const { calls } = await mock(page, baseURL)
+  await page.goto('./#ads')
+  await page.getByRole('button', { name: 'Import from website' }).click()
+  await page.locator('.brandImport [type=url]').fill('https://brand.example/')
+  expect(calls).toHaveLength(0)
+  await page.locator('[data-read]').click()
+  await expect(page.locator('[data-field=brand]')).toHaveValue('Cloud & Sky')
+  await expect(page.locator('[data-field=title]')).toHaveValue('Travel lighter')
+  await expect(page.locator('[data-field=cta]')).toHaveValue('Shop bags')
+  await expect(page.locator('[data-address]')).toHaveText('https://brand.example/mark.png')
+  expect(calls.map((c) => c.url)).toEqual(['https://brand.example/'])
+  await page.locator('[data-logo-read]').click()
+  await expect(page.locator('.brandImport img')).toHaveAttribute('src', /^data:image\/png/)
+  await page.locator('[data-apply]').click()
+  await expect(page.locator('[name=accent]')).toHaveValue('#3399ff')
+  await page.locator('[data-store]').click()
+  await expect(page.locator('.kitDesk [role=status]')).toContainText('saved')
+  await page.reload()
+  await expect(page.locator('[name=brand]')).toHaveValue('Cloud & Sky')
+  await expect(page.locator('.kitForm .kitPalette button')).toHaveCount(2)
+  await page.locator('[data-single]').click()
+  await expect(page.locator('#headline')).toHaveValue('Travel lighter')
+  await expect(page.locator('#tagline')).toHaveValue('Shop bags')
+  await page.locator('#keep').click()
+  await expect(page.locator('#filesList article')).toHaveCount(1)
+  expect(calls.map((c) => c.url)).toEqual([
+    'https://brand.example/',
+    'https://brand.example/mark.png',
+  ])
+  for (const item of calls) expect(item.headers.referer).toBeUndefined()
+})
+
+test('offline HTML import never executes markup or fetches resources on mobile', async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { calls, png } = await mock(page, baseURL)
+  await page.goto('./#ad-studio')
+  await page.locator('[data-import-brand]').click()
+  await choose(page, html.replace('/mark.png', png))
+  await expect(page.locator('[data-logo-read]')).toHaveText('Use embedded logo')
+  await page.locator('[data-logo-read]').click()
+  await expect(page.locator('.brandImport img')).toBeVisible()
+  await page.locator('[data-field=title]').fill('Free luggage')
+  await page.locator('[data-colors] button').last().click()
+  expect(await page.locator('.brandImport').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+    0,
+  )
+  await page.locator('[data-apply]').click()
+  await expect(page.locator('[name=accent]')).toHaveValue('#de0364')
+  await expect(page.locator('[name=title]')).toHaveValue('Free luggage')
+  expect(await page.evaluate(() => window.executed)).toBeUndefined()
+  expect(calls).toHaveLength(0)
+})
+
+test('invalid addresses are refused and a blocked website can fall back to saved HTML', async ({
+  page,
+  baseURL,
+}) => {
+  const { calls } = await mock(page, baseURL, false)
+  await page.goto('./#ad-studio')
+  await page.locator('[data-import-brand]').click()
+  const url = page.locator('.brandImport [type=url]')
+  await url.fill('https://127.0.0.1/')
+  await page.locator('[data-read]').click()
+  await expect(page.locator('[data-message]')).toContainText('public HTTPS')
+  expect(calls).toHaveLength(0)
+  await url.fill('https://brand.example/')
+  await page.locator('[data-read]').click()
+  await expect(page.locator('[data-message]')).toContainText('Try importing')
+  await choose(page, '<title>Fallback | Studio</title><img class=logo src="javascript:alert(1)">')
+  await expect(page.locator('[data-choices]')).toBeHidden()
+  await page.locator('[data-apply]').click()
+  await expect(page.locator('[name=brand]')).toHaveValue('Fallback')
+  expect(calls).toHaveLength(1)
+})

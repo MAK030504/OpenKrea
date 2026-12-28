@@ -1,0 +1,104 @@
+# OpenKrea creative tools
+
+Use **More** or search by tool name. The [screen registry](../src/tools/index.js) selects each view by hash. The [tool contract](tool-modules.md) describes replacements. The lockfiles pin upstream packages. [Third-party notices](../public/third-party-notices.txt) include licenses and the local model attribution.
+
+## On this device
+
+| Screen | Implementation and behavior |
+| --- | --- |
+| Realtime | Camera and Share screen replace the drawing temporarily and feed the main preview. Browser print filters process frames on your device. **Add frame** stops capture and inserts the unfiltered still on the [Konva](https://github.com/konvajs/konva) canvas. **Use on canvas** places the output instead. No microphone is requested. |
+| Enhancer | **AI upscale 2×** loads the [UpscalerJS](https://github.com/thekevinscott/upscaler) RDN model and [TensorFlow.js](https://github.com/tensorflow/tfjs) only when used. The model works on RGB inputs up to 2048 px per side in overlapping tiles. Transparent pixels lose alpha. CPU fallback may take time. |
+| Freeform nodes | [Drawflow](https://github.com/jerosoler/Drawflow) supports dragging, connecting, zooming and deleting. Use the right port of one card and the left port of another. Select a wire and press Delete to disconnect. Mix two inputs with Blend. Each branch caches unchanged intermediate images. Save named graphs with their 1024 px inputs to IndexedDB. Projects, Apps, Examples and Templates are available on the Nodes overview. |
+| 3D relief | [Three.js](https://github.com/mrdoob/three.js) creates an open surface from image brightness. Orbit in WebGL, adjust depth and material, then save a still, textured GLB or geometry-only STL. Without WebGL, use mesh export and the source preview. The surface has no closed back. |
+| Vectorize | [ImageTracer](https://github.com/jankovicsandras/imagetracerjs) quantizes and traces an image with a working edge up to 768 px. Download editable SVG or save a raster preview. |
+| Audio | [WaveSurfer](https://github.com/katspaugh/wavesurfer.js) decodes supported files up to 40 MB. Choose a time interval, level and optional short fades. Preview and export 44.1 kHz WAV with up to two channels. |
+| Files | Name collections, filter by title or favorites and export the visible selection. [fflate](https://github.com/101arrowz/fflate) bundles media and index.json locally. Review the index and files before sharing. |
+
+## Choosing a model or creative brief
+
+Open **Home** and filter the 14 model choices by name, use or provider. Cards lead to the matching setup panel or tool. SDXL and Stable Diffusion 1.5 select the requested checkpoint when it is installed. Check the displayed selection before applying it. A card never starts a download or a provider job. The pictures are bundled examples. In **Video**, the model button opens local camera motion or one of four paid video forms. All paid submissions require review.
+
+On a phone, open the upper-left menu for **Local models & API keys**. Use the bottom bar to switch among Home, Video, Image, Agent and More. Pick one of ten **Create with Agent** templates or enter a desktop Home brief. Open Agent, connect an installed Ollama model and review the brief before sending it. **Use in Image** and **Use in Video** transfer up to 2,000 characters of the last reply as editable drafts.
+
+In **Agent**, filter templates by category, edit the draft and send it to a paired Ollama model. **New chat** creates an independent conversation. Select previous conversations from the sidebar. History is local and the model receives the latest 15 messages including your new brief. **Clear chat** removes the active conversation.
+
+## Video sequences
+
+1. Choose **Video → Create sequence**, **Try example**, or **Moodboards → Make video**. The board keeps its image order. **Start sequence** in Video Editor captures the current graded frame. **Build sequence** in Motion and Video starts from the original still.
+2. Add, upload, duplicate, replace or reorder up to 16 pictures. A shot lasts 1–10 seconds. Choose a camera preset, or adjust **Start** and **End** zoom and crop position. Pan controls move only when the image extends past the crop. Add an optional caption. A cut, half-second wipe or dissolve leads into the next shot.
+3. Play or scrub the preview. Choose 16:9, 9:16 or 1:1 and a short edge of 360, 720 or 1080 px. **Save project** stores one editable project in this browser. Saving again replaces that project. **Continue draft** resumes edits within the current tab. **Open saved project** restores persisted shots after a reload.
+4. **Render video** encodes up to 90 seconds at 24 fps using [Mediabunny](https://github.com/Vanilagy/mediabunny) and browser WebCodecs. Choose WebM or MP4 according to codec availability. The output contains no audio. Cancel, download, save to Files or open the result in Video Editor.
+5. For a generative alternative, **Draft AI video** opens one selected picture in the Wan form with the caption, camera preset, aspect ratio and nearest supported duration. Review these before any paid request. Custom coordinates, transitions and other shots stay in the browser. Local playback moves a crop across still images. It cannot generate subject motion or continue motion from a clip.
+
+## Creative detail enhancement
+
+In **Enhancer**, choose the **Creative details** model or open the details section after selecting a picture. Write a prompt and set **AI strength** before choosing **Generate details**. This sends a padded, checkpoint-sized image and prompt to local ComfyUI. Apply a checkpoint and click again if prompted. **Resemblance** blends with the original or upscaled source, while **Match color** combines source hue and saturation with generated luminosity. **Clear details** removes this layer. The generated layer may change content and is resized to the editor output. The 4096 px maximum output edge still applies. The separate browser RDN model works without ComfyUI.
+
+## Local generation in workflows
+
+1. Open **Node Editor → Templates → Local prompt study** or **Sketch variations**. The first graph sends text through a local checkpoint and applies a browser print effect. The second redraws the current canvas or a chosen asset. **New project** opens a freeform editor with browser nodes.
+2. Set the prompt and seed. For **AI redraw**, choose a strength from 5 to 100 percent. Connect every generation node to an output. Choose **Run graph**. Pair ComfyUI and apply a checkpoint if prompted, then run again. There is no provider fallback.
+3. Change a downstream filter to reuse cached generated pixels. A changed source, seed, prompt, strength or checkpoint requires another run. The graph workspace uses square 1024 px images. Local inference uses the selected checkpoint budget of 512 or 1024 px. Saving and reopening a project preserves image inputs and settings. Generated pixels must be saved separately via **Save image**.
+4. Choose **Save as app**. In Apps, select fresh input pictures and optionally edit prompts and seeds for a single run. Choose **Run app**, then **Save to Files**, **Enhance** or **Use in Image**. Exported app JSON includes prompts and parameters. Review these before sharing. It excludes image inputs, provider credentials and checkpoint files.
+
+Only the two Run actions can initiate generation. Imports, wiring, project saves and app versioning stay local to the browser. Leaving the tool prevents subsequent nodes from running. An already submitted ComfyUI job may finish and retain files. Hosted publication, shared projects, provider nodes, variable graph dimensions and video pipelines remain open. [Workflow tests](../tests/workflows.spec.js) use simulated runner responses.
+
+## Website and HTML brand import
+
+1. In **Ad Studio** (`#ads`) or **Brand kit** (`#ad-studio`), select **Import from website**. Use only a site and brand assets you have permission to use.
+2. Enter the final HTTPS URL and click **Read website**. This contacts the destination directly. It can see your network address, browser origin and requested path. OpenKrea omits credentials and referrer, blocks redirects and uses no proxy. Use a public hostname and the standard HTTPS port. The initial HTML response must allow CORS. The hostname check cannot verify DNS resolution.
+3. If access fails, save the page as HTML and choose **Import HTML file**. The file stays on your device. Both methods accept up to 2 MB of UTF-8 HTML. A [parse5](https://github.com/inikulin/parse5) worker reads the markup as data. It never runs page scripts or loads linked stylesheets, frames, fonts or images.
+4. Review the suggested name, headline, call to action and description. The importer reads HTML metadata, the first heading, common action links and buttons, theme colors and inline hex or RGB styles. Choose an accent from up to six swatches. Dynamic content, external styles, product catalogs and brand analysis are outside this importer.
+5. If a logo, icon or social preview is available, inspect the candidate. **Fetch this logo** separately contacts the displayed address, which may belong to a different site. CORS and a 4 MB limit apply. **Use embedded logo** works offline. PNG, JPEG and WebP images are re-encoded as PNG with a maximum edge of 1024 pixels. For local relative paths without a site address or unavailable images, use **Upload logo** instead.
+6. Choose **Apply to campaign** to review your editable draft. **Save brand kit** persists the logo, palette, font, text and colors in this browser. The product photo is separate. **Single image editor** transfers the current product, brand and copy to `#ads`. Use **Save all to Files** or **Download campaign ZIP** for the three campaign formats.
+
+## Realtime inputs and output
+
+**Draw** keeps the editable project square. **Preview only** hides the input and drawing tools. Choose 1:1, 3:2 or 2:3 for the output. The live image uses a center crop. Captured frames start with a 640 × 640 center crop of the camera or shared display. Use **Save to Files**, **Enhance** or PNG export for a still. The output aspect follows the actual preview. Local ComfyUI rounds its dimensions to multiples of eight. Exporting at a larger size resizes an existing generated or captured image.
+
+With paired ComfyUI, **Text only** omits the image and redraw strength. **New seed** changes the seed for the next render. For camera or shared screen input, **Generate** sends one current frame and the prompt to local ComfyUI. **Auto redraw** requests a new frame about 650 ms after the previous job ends. This produces individual images at a rate limited by the GPU. It does not generate continuous video. A source change disables Auto redraw. Stopping, leaving Realtime or changing engines ends capture. ComfyUI may retain input and output files even after stopping. OpenKrea saves live capture results to Files only when requested. Paid image providers remain text-only and require per-request confirmation.
+
+The [Realtime tests](../tests/realtime.spec.js) use synthetic streams and simulated GPU responses, including source switching, repeated frame submission, export dimensions and a mobile preview. Physical captures, real GPU latency and continuous video generation remain unverified.
+
+## Image creation and retouching
+
+| Screen | Controls and limits |
+| --- | --- |
+| Home and Moodboards (`#moodboards`) | Search by title, or choose **Similar** to compare an 8 × 8 grid of sampled colors. This ranks local Files and 16 bundled examples. It cannot identify objects or search the web. Add up to 16 items to a named board and reorder them with Earlier or Later. Export a PNG sheet, save it to Files or send it to Image. The sheet uses square center crops. Boards in IndexedDB store identifiers, so deleting a source file removes it from board views. |
+| Image (`#image`) | Choose a canvas, Files item, example, upload or dropped image as a reference. The optional second image is blended into the first after center cropping to the selected ratio. Click the composite preview to save it or edit it in the browser. Seven style presets add visible words to the prompt. References and composer drafts stay in the current tab. |
+| Change region (`#retouch`) | Paint a selection, draw a rectangle, erase or select all. Use Undo for the last eight selection changes. Apply Blur, Pixelate, Tint or Monochrome. Heal interpolates nearby colors across a marked area and works best on small details against a simple background. It cannot reconstruct missing texture. The working edge is capped at 1536 px. The original and up to seven applied revisions remain available until you change the source or leave. Saving and downloading use the chosen revision without its pink mask. |
+
+### Generating with local ComfyUI
+
+Select a checkpoint in Engines. Image renders one to four variations sequentially through the existing local image adapter. Choose one of seven aspect ratios and optionally enter a seed. A blank seed picks a random starting point. Consecutive variations increment it. The longest side is 1024 px for the catalog SDXL model or 512 px for other checkpoints. The short side rounds to a multiple of eight. More redraw strength permits greater changes to the reference. **Reuse prompt** restores the text, style, seed and ratio from local generations. **Variations** uses a result as the next reference. Leaving stops the remaining batch after saving the pending result. The runner may still finish a submitted render if the tab closes.
+
+**AI redraw** in Change region sends the full resized image and prompt to ComfyUI. The browser uses the selection as a compositing mask over the original. The model receives no mask, so the generated content may fall outside the selection or show a seam. There is no automatic segmentation. Cloud providers remain text-only for Image, with individual charge confirmation. Reference prompts cannot trigger cloud submissions.
+
+### Interactive Colab handoff
+
+Choose **Image → Colab** to download the [notebook](../runtime/Studio-Colab.ipynb) and export a single `openkrea-image/1` JSON job. It may contain a sensitive PNG reference. Step 3 optionally imports the prompt, dimensions, seed and reference for SDXL Base 1.0. The notebook uses its own workflow and rejects incompatible models, oversize jobs and invalid settings. It cannot reproduce identical local pixels because the sampler and model settings differ. Download the result in Colab and use **Import result to Files** in the same dialog. No automatic transfers, tunneling or background polling occur. Run `python3 tests/colab_test.py` for offline validation of both graph branches with stubbed ComfyUI.
+
+The [browser tests](../tests/images.spec.js) cover reference blending, local batch settings, cancellation on navigation, provider confirmation, protected pixels, notebook transfers and the mobile gallery. Live models, GPU output quality and Colab availability remain unverified.
+
+## Projects and media
+
+- In **Freeform nodes** (`#graph`), name a project and select **Save graph**. Reopen named projects in `#nodes`. **Save as app** freezes the graph settings as a new version in `#apps`. Supply fresh images to run it. Edit a copy to start an independent graph. Export and import `openkrea-app/1` JSON to move settings between browsers. App exports strip input images and accept only supported nodes and bounded values. These are local versions with manual file sharing.
+- **Video Editor** (`#video-editor`) and **Video Enhancer** (`#video-enhancer`) use [Mediabunny 1.66.8](https://github.com/Vanilagy/mediabunny/tree/v1.66.8) under MPL-2.0. Select a local MP4, MOV or WebM file up to 250 MB. Trim up to 90 seconds, change crop, brightness, contrast, saturation or title, and render WebM or MP4. Source audio is retained when supported unless muted. Codec availability depends on browser and OS support for WebCodecs. Save a still to Files or save the output under Files → Videos. Video scaling uses interpolation, with a maximum edge of 2160 px. The neural enhancer works on still images.
+- **Brand kit** (`#ad-studio`) samples colors from a logo or product image you select. Save one kit with logo, colors and typeface locally. Download square, story and landscape PNGs together with a settings manifest or save the set to Files. Use `#ads` for a single image with independent crop and text controls.
+
+## Paired runner
+
+Install dependencies with `npm ci --prefix runtime` and start `npm run runner`. Use the pairing token in **Engines**. A successful connection remains active until disconnect or reload. Close the settings dialog after pairing if you do not need an image engine.
+
+**Creative agent** uses [Ollama](https://github.com/ollama/ollama) at 127.0.0.1 port 11434 on the runner machine. Install a local chat model, pair the runner, then click **Connect Ollama** to list models. Choose one and send a brief. The local conversation retains the latest sixteen messages. **Use in Image** transfers the response as a draft. Generation is a separate user action.
+
+**Hosted media** requires `FAL_KEY` in the runner environment. The nine forms share a [versioned adapter](../runtime/adapters/media.mjs) and the [fal JavaScript SDK](https://github.com/fal-ai/fal-js). Each submission asks before uploading inputs or incurring provider charges. Save request IDs separately when needed. **Check status** fetches the result without resubmission. Cancellation can still incur charges. Result links can expire.
+
+- [Wan text to video](https://fal.ai/models/fal-ai/wan/v2.2-a14b/text-to-video/api) and [image to video](https://fal.ai/models/fal-ai/wan/v2.2-5b/image-to-video/api) accept a prompt and aspect ratio.
+- [Kokoro](https://fal.ai/models/fal-ai/kokoro/american-english/api) takes English text and a voice.
+- [TRELLIS](https://fal.ai/models/fal-ai/trellis/api) takes a picture and returns a mesh link. [BiRefNet](https://fal.ai/models/fal-ai/birefnet/v2/api) returns a cutout.
+- [FLUX style training](https://fal.ai/models/fal-ai/flux-lora-fast-training/api) accepts a ZIP of 3–30 images. OpenKrea limits the selection to 10 MB before encoding. Verify rights and provider terms. Use **Check status** and then **Generate with this LoRA** to prefill the [FLUX LoRA](https://fal.ai/models/fal-ai/flux-lora/api) form with the weights URL and trigger. You can revisit completed weights from the LoRAs sidebar. Changing the training dataset resets the rights checkbox. Exporting a training archive alone stays local.
+
+- **Video Lipsync** (`#lipsync`) sends an authorized clip and speech track to [Sync Lipsync v2](https://fal.ai/models/fal-ai/sync-lipsync/v2/api). **Video Recast** (`#recast`) uses [Kling O1 video editing](https://fal.ai/models/fal-ai/kling-video/o1/video-to-video/edit/api) with one reference portrait, a target description and optional extra directions. Choose an MP4 or MOV of 3–10 seconds at 720–2160 pixels per side for Recast. Both forms limit combined uploads to 11 MB and require permission plus a separate charge confirmation. Changing a file resets permission.
+
+Run `npm test`, `node --test tests/tool-modules.unit.mjs` and `npm test --prefix runtime`. Browser checks exercise local renderers, real file formats, synthetic capture and mocked hosted requests. No live provider, physical camera or GPU service is required.

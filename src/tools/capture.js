@@ -1,0 +1,137 @@
+// One active source per Realtime session. Input changes revoke automatic
+// redraw permission, including when a browser display track ends on its own.
+export function live({ $, resize, place, toast, signal, runner, keep, openAsset }) {
+  resize()
+  let stream,
+    frame,
+    request = 0
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  const feed = $('cameraFeed')
+  const controls = {
+    draw: 'drawSource',
+    camera: 'webcam',
+    screen: 'shareScreen',
+    text: 'textSource',
+  }
+  const cloud = () => !['browser', 'comfyui'].includes(runner.mode())
+  function focus(on) {
+    $('live').classList.toggle('solo', on)
+    $('soloPreview').setAttribute('aria-pressed', String(on))
+    $('soloPreview').textContent = on ? 'Show canvas' : 'Preview only'
+    resize()
+  }
+  function source(mode) {
+    const local = runner.mode() === 'comfyui'
+    const active = mode === 'camera' || mode === 'screen'
+    $('live').dataset.source = mode
+    $('capture').hidden = !active
+    $('captureNote').hidden = !active
+    $('captureSource').textContent = mode === 'screen' ? 'Screen' : 'Camera'
+    $('captureNote').textContent = local
+      ? 'Generate sends a frame to local ComfyUI. Auto redraw sends another after each result. ComfyUI may retain frames.'
+      : 'Live browser preview · Add frame returns to drawing. No audio captured.'
+    $('sourceNote').textContent = !local
+      ? 'Text only · Paid request'
+      : (mode === 'text'
+          ? 'Text only'
+          : mode === 'draw'
+            ? 'Canvas + prompt'
+            : 'Live frame + prompt') + ' · Local'
+    $('strengthWrap').hidden = !local || mode === 'text'
+    $('shuffleSeed').hidden = !local
+    $('liveAspect').hidden = cloud()
+    $('soloPreview').hidden = mode !== 'draw'
+    $('textSource').hidden = !local
+    for (const [name, id] of Object.entries(controls)) {
+      $(id).setAttribute('aria-pressed', String(name === mode))
+      if (name !== 'text') $(id).hidden = cloud()
+    }
+    focus(false)
+    runner.sourceChanged()
+    feed.dispatchEvent(new Event('sourcechange'))
+  }
+  function stop(mode = 'draw') {
+    request++
+    cancelAnimationFrame(frame)
+    stream?.getTracks().forEach((track) => track.stop())
+    video.srcObject = null
+    stream = null
+    feed.getContext('2d').clearRect(0, 0, feed.width, feed.height)
+    source(mode)
+  }
+  function draw() {
+    if (!stream) return
+    const size = Math.min(video.videoWidth, video.videoHeight)
+    if (size) {
+      feed
+        .getContext('2d')
+        .drawImage(
+          video,
+          (video.videoWidth - size) / 2,
+          (video.videoHeight - size) / 2,
+          size,
+          size,
+          0,
+          0,
+          feed.width,
+          feed.height,
+        )
+      feed.dispatchEvent(new Event('liveframe'))
+    }
+    frame = requestAnimationFrame(draw)
+  }
+  async function start(name, mode) {
+    if (cloud()) return
+    stop()
+    const id = request
+    try {
+      if (!navigator.mediaDevices?.[name])
+        throw Error('Capture unavailable. Use a secure browser window with capture permission.')
+      const media = await navigator.mediaDevices[name]({ video: true, audio: false })
+      if (id !== request || signal.aborted) {
+        media.getTracks().forEach((track) => track.stop())
+        return
+      }
+      stream = media
+      video.srcObject = media
+      media.getVideoTracks()[0].onended = () => {
+        if (id === request) stop()
+      }
+      await video.play()
+      if (id !== request) return
+      source(mode)
+      draw()
+    } catch (e) {
+      if (id === request) {
+        stop()
+        toast(e.message)
+      }
+    }
+  }
+  $('webcam').onclick = () => start('getUserMedia', 'camera')
+  $('shareScreen').onclick = () => start('getDisplayMedia', 'screen')
+  $('stopCapture').onclick = $('drawSource').onclick = () => stop()
+  $('textSource').onclick = () => stop('text')
+  $('soloPreview').onclick = () => focus(!$('live').classList.contains('solo'))
+  $('useFrame').onclick = () => {
+    const src = feed.toDataURL()
+    stop()
+    place(src)
+  }
+  $('saveLive').onclick = () => {
+    keep($('preview').toDataURL(), 'Realtime · ' + new Date().toLocaleTimeString())
+    toast('Preview saved to Files.')
+  }
+  $('enhanceLive').onclick = () => openAsset('enhancer', $('preview').toDataURL())
+  $('shuffleSeed').onclick = () => {
+    $('seed').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648)
+    $('seed').dispatchEvent(new Event('input'))
+  }
+  const release = () => stop()
+  signal.addEventListener('abort', release, { once: true })
+  window.addEventListener('pagehide', release, { signal })
+  window.addEventListener('enginechange', release, { signal })
+  source('draw')
+}

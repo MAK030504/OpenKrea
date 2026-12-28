@@ -1,0 +1,209 @@
+.graphDesk {
+  position: relative;
+  height: calc(100dvh - 16px);
+  min-height: 590px;
+  color: #242729;
+  background:
+    radial-gradient(#c5c6c9 1px, transparent 1px) 0 0 / 16px 16px,
+    #f1f2f4;
+  .graphCanvas {
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    touch-action: none;
+  }
+  .drawflow {
+    width: 100%;
+    height: 100%;
+    transform-origin: 0 0;
+    user-select: none;
+  }
+  .drawflow,
+  .parent-node {
+    position: relative;
+  }
+  .graphTools,
+  .graphActions,
+  [role='status'] {
+    position: absolute;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px;
+    border-radius: 14px;
+    background: white;
+    color: #242729;
+    width: max-content;
+    max-width: 96%;
+    box-shadow: 0 8px 20px #0915320d;
+    z-index: 5;
+  }
+  .graphTools {
+    top: 16px;
+  }
+  .graphActions {
+    bottom: 60px;
+  }
+  [role='status'] {
+    bottom: 12px;
+    font-size: 12px;
+    pointer-events: none;
+  }
+  button,
+  select {
+    background: #f3f4f8;
+    border: none;
+    color: #333;
+    font-size: 12px;
+    padding: 8px;
+  }
+  button:hover:not(:disabled) {
+    background: #d1e6ff;
+  }
+  .graphActions button:last-child {
+    background: #136df0;
+    color: white;
+  }
+  .drawflow-node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    background: white;
+    padding: 14px;
+    width: 204px;
+    box-shadow: 0 4px 22px #10183212;
+    border: 1px solid #d7dce5;
+    border-radius: 16px;
+    z-index: 2;
+    cursor: grab;
+  }
+  .drawflow-node.selected {
+    border-color: #2476ff;
+  }
+  .drawflow_content_node {
+    width: 100%;
+  }
+  .graphLabel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 580;
+  }
+  .graphLabel button {
+    background: none;
+    font-size: 18px;
+  }
+  canvas {
+    width: 100%;
+    aspect-ratio: 1;
+    display: block;
+    border-radius: 10px;
+    margin: 6px 0;
+    background: #e4e6ea;
+  }
+  label {
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  input {
+    width: 120px;
+  }
+  .inputs,
+  .outputs {
+    width: 0;
+  }
+  .input,
+  .output {
+    position: relative;
+    width: 16px;
+    height: 16px;
+    background: #147cff;
+    border: 2px solid white;
+    border-radius: 50%;
+    cursor: crosshair;
+    margin: 25px 0;
+  }
+  .input {
+    left: -23px;
+  }
+  .output {
+    left: 7px;
+  }
+  .drawflow svg {
+    position: absolute;
+    overflow: visible !important;
+    pointer-events: none;
+  }
+  .main-path {
+    pointer-events: stroke;
+    stroke: #498fff;
+    stroke-width: 3;
+    fill: none;
+  }
+  .main-path.selected {
+    stroke: #d85171;
+  }
+  .drawflow-delete {
+    position: absolute;
+    background: #222;
+    color: white;
+    border-radius: 50%;
+    padding: 6px;
+    cursor: pointer;
+    z-index: 4;
+  }
+  .parent-node .drawflow-delete {
+    right: -10px;
+    top: -10px;
+  }
+  @media (max-width: 680px) {
+    .graphTools b {
+      display: none;
+    }
+    .graphTools,
+    .graphActions {
+      gap: 2px;
+      padding: 4px;
+    }
+    button {
+      font-size: 11px;
+      padding: 5px;
+    }
+  }
+}
+.graphDesk .graphActions input {
+  width: 145px;
+  color: #222;
+  background: #eee;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px;
+}
+.graphDesk .drawflow_content_node :is(input, textarea) {
+  color: #252932;
+  background: #f1f4f9;
+  border: 1px solid #dfe3ea;
+  border-radius: 6px;
+  padding: 5px;
+  font-size: 12px;
+}
+.graphDesk .drawflow_content_node label:has(textarea) {
+  display: block;
+}
+.graphDesk .drawflow_content_node textarea {
+  width: 100%;
+  resize: none;
+}
+.graphDesk .drawflow_content_node label {
+  margin-top: 5px;
+}
+.graphDesk :is(.graph-generate, .graph-redraw) {
+  border-color: #ac95f9;
+}
+.graphDesk :is(.graph-generate, .graph-redraw) .graphLabel {
+  color: #6940c7;
+}

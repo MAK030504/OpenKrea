@@ -1,0 +1,242 @@
+import { get, set } from 'idb-keyval'
+import { zipSync, strToU8 } from 'fflate'
+import './brand.css'
+import { brandImporter } from './brand-import.js'
+
+/** Group nearby colors without letting a transparent border dominate the brand palette. */
+export function palette(image) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 100
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(image, 0, 0, 100, 100)
+  const data = ctx.getImageData(0, 0, 100, 100).data
+  const bins = new Map()
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 127) continue
+    const key = (data[i] >> 5) * 64 + (data[i + 1] >> 5) * 8 + (data[i + 2] >> 5)
+    const entry = bins.get(key) || [0, 0, 0, 0]
+    for (let c = 0; c < 3; c++) entry[c] += data[i + c]
+    entry[3]++
+    bins.set(key, entry)
+  }
+  const colors = []
+  for (const entry of [...bins.values()].sort((a, b) => b[3] - a[3])) {
+    const color = entry.slice(0, 3).map((c) => Math.round(c / entry[3]))
+    if (colors.some((p) => Math.hypot(...p.map((c, i) => c - color[i])) < 69)) continue
+    colors.push(color)
+    if (colors.length === 6) break
+  }
+  return colors.map((color) => '#' + color.map((c) => c.toString(16).padStart(2, '0')).join(''))
+}
+
+async function load(src) {
+  const image = new Image()
+  image.src = src
+  await image.decode()
+  return image
+}
+
+export async function brand({
+  screen,
+  assets,
+  upload,
+  keep,
+  go,
+  openTool,
+  routeData,
+  save,
+  db,
+  signal,
+  src,
+  toast,
+}) {
+  screen.innerHTML = `<div class="kitDesk">
+ <div class="kitHead"><b>Ad Studio</b><span>Brand kit</span><button data-import-brand>Import from website</button><a href="#ads" data-single>Single image editor ↗</a></div>
+ <div class="kitGrid">
+ <section class="kitForm">
+ <h2>Brand identity</h2>
+ <label>Name<input maxlength="44" name="brand" placeholder="Your brand"></label>
+ <div class="row"><button data-logo>Choose logo</button><button data-add>Upload logo</button><button data-clear>Clear</button></div>
+ <label>Typeface<select name="font"><option>Inter Variable</option><option>Georgia</option><option>Arial</option><option>Courier New</option></select></label>
+ <label>Accent<input name="accent" type="color" value="#ff572e"></label>
+ <div class="kitPalette"></div>
+ <button data-store>Save brand kit</button>
+ <h2>Campaign</h2>
+ <div class="row"><button data-asset>Select asset</button><button data-upload>Upload product</button></div>
+ <label>Headline<input name="title" maxlength="56" value="Meet the new collection"></label>
+ <label>Call to action<input name="cta" maxlength="28" value="Shop now"></label>
+ <label>Text color<input name="ink" type="color" value="#ffffff"></label>
+ <label>Shade<input type="range" min="0" max="100" name="shade" value="80"></label>
+ <label>Focus<input type="range" min="0" max="100" name="focus" value="50"></label>
+ </section>
+ <div class="kitResults">
+ <h1>One campaign, three formats.</h1>
+ <p>Import brand details from a website or saved HTML. You can also sample a logo or product photo. Choose a swatch to set the accent.</p>
+ <div class="kitFrames"></div>
+ <div class="row"><button data-all class="primary">Save all to Files</button><button data-zip>Download campaign ZIP</button></div>
+ <small role="status">Local previews · Website and logo requests are optional.</small>
+ </div></div></div>`
+  const $ = (s) => screen.querySelector(s)
+  const value = (name) => $('[name="' + name + '"]').value
+  const note = (text) => ($('[role=status]').textContent = text)
+  const kit = (await get('brand-v1', db)) || {}
+  const { photos } = await import('../photos.js')
+  let image = await load(src || photos[14]),
+    logo = kit.logo ? await load(kit.logo) : null
+  if (signal.aborted) return
+  for (const name of ['brand', 'accent', 'ink', 'font', 'title', 'cta'])
+    if (kit[name] != null) $('[name="' + name + '"]').value = kit[name]
+  const frames = [
+    [1080, 1080, 'Post'],
+    [1080, 1920, 'Story'],
+    [1920, 1080, 'Landscape'],
+  ].map(([w, h, name]) => {
+    const frame = document.createElement('div')
+    frame.innerHTML = '<canvas></canvas><b></b><small></small>'
+    const canvas = frame.querySelector('canvas')
+    canvas.width = w
+    canvas.height = h
+    frame.querySelector('b').textContent = name
+    frame.querySelector('small').textContent = w + ' × ' + h
+    $('.kitFrames').append(frame)
+    return { canvas, name }
+  })
+  function draw() {
+    for (const { canvas } of frames) {
+      const { width: w, height: h } = canvas,
+        ctx = canvas.getContext('2d')
+      const size = Math.min(w, h),
+        pad = size * 0.065,
+        zoom = Math.max(w / image.width, h / image.height)
+      ctx.save()
+      ctx.drawImage(
+        image,
+        ((w - image.width * zoom) * value('focus')) / 100,
+        (h - image.height * zoom) * 0.5,
+        image.width * zoom,
+        image.height * zoom,
+      )
+      const gradient = ctx.createLinearGradient(0, h * 0.25, 0, h)
+      gradient.addColorStop(0, 'transparent')
+      gradient.addColorStop(1, 'rgba(0,0,0,' + value('shade') / 100 + ')')
+      ctx.fillStyle = gradient
+      ctx.fillRect(0, 0, w, h)
+      ctx.fillStyle = value('ink')
+      let x = pad
+      if (logo) {
+        const s = (size * 0.13) / Math.max(logo.width, logo.height)
+        ctx.drawImage(logo, pad, pad, logo.width * s, logo.height * s)
+        x += logo.width * s + pad * 0.35
+      }
+      ctx.font = '600 ' + size * 0.04 + 'px "' + value('font') + '"'
+      ctx.fillText(value('brand'), x, pad + size * 0.07, w - x - pad)
+      ctx.font = '650 ' + size * 0.073 + 'px "' + value('font') + '"'
+      ctx.fillText(value('title'), pad, h - pad - size * 0.14, w - 2 * pad)
+      if (value('cta')) {
+        ctx.font = '600 ' + size * 0.033 + 'px "' + value('font') + '"'
+        const bw = Math.min(w - 2 * pad, ctx.measureText(value('cta')).width + pad)
+        ctx.fillStyle = value('accent')
+        ctx.beginPath()
+        ctx.roundRect(pad, h - pad - size * 0.087, bw, size * 0.087, size * 0.045)
+        ctx.fill()
+        ctx.fillStyle = value('ink')
+        ctx.fillText(value('cta'), pad * 1.5, h - pad - size * 0.032, bw - pad)
+      }
+      ctx.restore()
+    }
+  }
+  let colors = []
+  function swatches(photo, samples) {
+    colors = samples?.length ? samples : palette(photo)
+    const box = $('.kitPalette')
+    box.replaceChildren()
+    for (const color of colors) {
+      const btn = document.createElement('button')
+      btn.title = color
+      btn.setAttribute('aria-label', 'Use ' + color)
+      btn.style.background = color
+      btn.onclick = () => {
+        $('[name=accent]').value = color
+        draw()
+      }
+      box.append(btn)
+    }
+  }
+  const pick = async (src, isLogo) => {
+    try {
+      const next = await load(src)
+      if (signal.aborted) return
+      if (isLogo) logo = next
+      else image = next
+      swatches(next)
+      draw()
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+  $('[data-logo]').onclick = () => assets((src) => pick(src, true))
+  $('[data-add]').onclick = () => upload((src) => pick(src, true))
+  $('[data-clear]').onclick = () => {
+    logo = null
+    swatches(image)
+    draw()
+  }
+  $('[data-asset]').onclick = () => assets((src) => pick(src, false))
+  $('[data-upload]').onclick = () => upload((src) => pick(src, false))
+  $('.kitForm').oninput = draw
+  const record = () =>
+    Object.fromEntries(['brand', 'accent', 'ink', 'font', 'title', 'cta'].map((k) => [k, value(k)]))
+  $('[data-store]').onclick = async () => {
+    try {
+      await set('brand-v1', { ...record(), colors, logo: logo?.src }, db)
+      if (!signal.aborted) note('Brand kit saved in this browser.')
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+  $('[data-all]').onclick = () => {
+    for (const { canvas, name } of frames)
+      keep(canvas.toDataURL(), (value('brand') || 'Campaign') + ' · ' + name)
+    go('files')
+  }
+  $('[data-zip]').onclick = async () => {
+    try {
+      const entries = {
+        'campaign.json': strToU8(JSON.stringify({ ...record(), colors }, null, 2)),
+      }
+      const images = await Promise.all(
+        frames.map(({ canvas }) => new Promise((resolve) => canvas.toBlob(resolve))),
+      )
+      for (const [i, blob] of images.entries())
+        entries[frames[i].name + '.png'] = new Uint8Array(await blob.arrayBuffer())
+      if (!signal.aborted)
+        save(
+          new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' }),
+          'campaign.zip',
+        )
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+  const importer = brandImporter({
+    screen,
+    signal,
+    apply: async (draft) => {
+      if (draft.logo) logo = await load(draft.logo)
+      if (signal.aborted) return
+      for (const name of ['brand', 'title', 'cta', 'accent'])
+        if (draft[name]) $('[name=' + name + ']').value = draft[name]
+      swatches(logo || image, draft.colors)
+      draw()
+      note('Brand details applied. Save the brand kit to keep this draft.')
+    },
+  })
+  $('[data-import-brand]').onclick = importer
+  $('[data-single]').onclick = (e) => {
+    e.preventDefault()
+    openTool('ads', { kit: { ...record(), image: image.src, logo: logo?.src } })
+  }
+  swatches(logo || image, kit.colors)
+  draw()
+  if (routeData?.importBrand) importer()
+}
