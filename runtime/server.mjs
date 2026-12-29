@@ -1,5 +1,6 @@
 import { routines } from './adapters/agent-routines.mjs'
 import { startDesktop } from './desktop.mjs'
+import { createConnections } from './connections/service.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -27,6 +28,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
     ...overrides
   };
+  const connections = createConnections(overrides.connectionFetch)
   const video = createWan(overrides.wan)
   const state = { installing: false, progress: 0 };
   let busy = false;
@@ -65,6 +67,15 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (req.method === 'OPTIONS') return reply(204);
     if (!token || req.headers.authorization !== 'Bearer ' + token) return reply(401, { error: 'Enter the pairing token printed by the local runner.' });
     try {
+      if (req.url === '/connections' && req.method === 'POST') {
+        if (!origin || origin !== deps.desktop?.origin?.())
+          return reply(403, { error: 'Open Connections in the local desktop app.' })
+        const controller = new AbortController()
+        res.once('close', () => { if (!res.writableEnded) controller.abort() })
+        const result = await connections(await body(req), controller.signal)
+        if (!res.destroyed) reply(200, result)
+        return
+      }
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
