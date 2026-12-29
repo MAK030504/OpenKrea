@@ -50,7 +50,7 @@ export const catalog = [
   ['RDN 2×', 'enhancer', 'Browser', 'Neural image upscale', 1],
   ['TRELLIS', 'mesh', 'fal', 'Image to 3D', 3],
   ['FLUX LoRA', 'style', 'fal', 'Custom image weights', 8],
-  ['Kokoro', 'speech', 'Browser', 'Free English speech', 11],
+  ['Kokoro', 'speech', 'Browser', 'Free English speech · Up to 124 MB on first use', 11],
   ['Kokoro', 'speech', 'fal', 'Paid English speech', 11],
 ]
 export const concepts = [
@@ -220,7 +220,9 @@ export function discover({ screen, $, ico, openTool, state, assets, signal }) {
       const [model, route, host, caption, photo, engine, checkpoint] = entry
       const card = document.createElement('button')
       card.className = 'modelTile'
-      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host} · ${local ? 'No provider fee' : 'Paid · Key required'}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
+      const requirements = host === 'ComfyUI' ? 'Local app required · No provider fee'
+        : local ? 'No provider fee' : 'Paid · Key required'
+      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host} · ${requirements}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
       const spec = document.createElement('small')
       spec.textContent = info
       card.append(spec)

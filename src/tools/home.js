@@ -152,7 +152,8 @@ export function home({
   const [close, ...tools] = modal.querySelectorAll('button')
   close.onclick = () => modal.close()
   const show = (item) => {
-    modal.querySelector('h2').textContent = item.title
+    modal.querySelector('h2').textContent =
+      (examples.includes(item) ? 'Example · ' : 'Files · ') + item.title
     modal.querySelector('img').src = item.src
     tools.forEach(
       (el, i) =>
@@ -178,6 +179,9 @@ export function home({
       image.alt = item.title
       image.src = item.src
       el.append(image)
+      const caption = document.createElement('small')
+      caption.textContent = examples.includes(item) ? 'Example' : 'Files'
+      el.append(caption)
       el.onclick = () => show(item)
       feed.append(el)
     }
