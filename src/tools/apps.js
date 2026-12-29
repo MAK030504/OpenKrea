@@ -6,6 +6,8 @@ import './graph-media.css'
 import { showText } from './graph-text.js'
 import { appInputs } from './app-fields.js'
 import { appHistory, deleteHistory } from './app-history.js'
+import { graphThumbnail } from './graph-project.js'
+import { savePicture } from './file-import.js'
 import './app-fields.css'
 import { runProgress } from './run-progress.js'
 import {
@@ -326,7 +328,7 @@ export async function projectTabs(ctx, host) {
       const el = document.createElement('button')
       el.innerHTML = '<img alt=""><b></b><small></small>'
       el.querySelector('img').src =
-        row.entries.find((e) => e.image)?.image || row.preview || photos[row.photo ?? 5]
+        row.entries.find((e) => e.image)?.image || row.preview || photos[row.photo] || graphThumbnail(row.entries)
       el.querySelector('b').textContent = row.name
       if (apps) {
         const badge = document.createElement('span')
@@ -354,7 +356,7 @@ export async function projectTabs(ctx, host) {
             ? 'Turn a portrait into a blue and white sun print.'
             : 'Mix color with a split-ink print to give a photograph a grainy finish.'
         el.querySelector('small').before(description)
-        el.querySelector('small:last-child').textContent = 'OpenKrea · 3 nodes'
+        el.querySelector('small:last-child').textContent = 'OpenKrea · ' + row.entries.length + ' nodes'
         el.disabled = true
         loadExample(row, el.querySelector('img'), signal)
           .then((example) => {
@@ -384,7 +386,6 @@ export async function apps(ctx) {
     save,
     assets,
     upload,
-    keep,
     signal,
     toast,
   } = ctx
@@ -423,7 +424,7 @@ export async function apps(ctx) {
   sort.onclick = () => {
     sortIndex = (sortIndex + 1) % 4
     sort.textContent = 'Sort apps · ' + ['Newest', 'Oldest', 'Name', 'Version'][sortIndex]
-    populate(current?.id)
+    populate(current?.id).catch(() => toast('Could not sort apps. Reopen the app library and try again.'))
   }
   $('[data-edit]').onclick = () =>
     openTool('graph', {
@@ -449,9 +450,13 @@ export async function apps(ctx) {
   $('[data-delete]').onclick = async () => {
     if (current.starter || !confirm('Delete this local app version?')) return
     const id = current.id
-    await update(releaseKey, (rows) => rows.filter((r) => r.id !== id), db)
-    await deleteHistory(id, db)
-    populate()
+    try {
+      await update(releaseKey, (rows) => rows.filter((r) => r.id !== id), db)
+    } catch {
+      return toast('This version could not be deleted. Reopen the app library and try again.')
+    }
+    await deleteHistory(id, db).catch(() => toast('Version deleted. Its run history could not be cleared.'))
+    await populate().catch(() => toast('Version deleted. Reload the page to refresh the app list.'))
   }
   $('[data-import]').onclick = () => $('[type=file]').click()
   $('[type=file]').onchange = async (e) => {
@@ -472,7 +477,7 @@ export async function apps(ctx) {
       }
       item.form = portableForm(item.entries, app.form, { strict: true })
       await update(releaseKey, (rows = []) => [item, ...rows], db)
-      populate(item.id)
+      await populate(item.id)
     } catch (e) {
       toast(e.message)
     }
@@ -519,11 +524,18 @@ export async function apps(ctx) {
           (index + 1) +
           '</b><img hidden alt="Selected image"><div class="row"><button>Select asset</button><button>Upload</button></div>'
         const img = group.querySelector('img')
+        let revision = 0
         const select = async (src) => {
+          const current = ++revision
           const selected = new Image()
           selected.src = src
-          await selected.decode()
-          if (signal.aborted || !group.isConnected) return
+          try {
+            await selected.decode()
+          } catch {
+            if (current === revision && group.isConnected) toast('Could not read this picture. Try another image.')
+            return
+          }
+          if (signal.aborted || current !== revision || !group.isConnected) return
           img.src = src
           img.hidden = false
           inputs.set(n.id, selected)
@@ -684,11 +696,19 @@ export async function apps(ctx) {
         const [store, enhance, image] = actions.children
         const download = document.createElement('button')
         download.append(createElement(ImageDown), 'Download PNG')
-        download.onclick = () => canvas.toBlob((blob) => save(blob, 'app-output-' + id + '.png'))
+        download.onclick = () => canvas.toBlob((blob) =>
+          blob ? save(blob, 'app-output-' + id + '.png') : toast('Could not make a PNG. Try a smaller picture.'))
         actions.append(download)
-        store.onclick = () => {
-          keep(canvas.toDataURL(), row.name + ' · v' + row.version)
-          toast('Saved in Files.')
+        store.onclick = async () => {
+          store.disabled = true
+          try {
+            await savePicture(ctx, canvas, row.name + ' · v' + row.version)
+            toast('Saved in Files.')
+          } catch (error) {
+            toast(error.message)
+          } finally {
+            store.disabled = false
+          }
         }
         enhance.onclick = () => openAsset('enhancer', canvas.toDataURL())
         image.onclick = () => openAsset('image', canvas.toDataURL())

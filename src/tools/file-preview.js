@@ -12,7 +12,7 @@ export async function shareFiles(rows, db, save, toast) {
       if (navigator.canShare({ files })) return await navigator.share({ files })
     }
     save(await archive(rows, db, false), 'shared-files.zip')
-    toast('Saved a shareable ZIP. File tags and prompts were left out.')
+    toast('ZIP download started. File tags and prompts were left out.')
   } catch (e) {
     if (e.name !== 'AbortError') toast(e.message)
   }
@@ -55,6 +55,22 @@ export function previewFiles(ctx, draw) {
       button.onclick = fn
       get('.fileActions').append(button)
     }
+    async function replace(next, changes) {
+      if (current.aborted) return
+      const actions = get('.fileActions')
+      actions.inert = true
+      try {
+        const files = allFiles()
+        if (!files.includes(row)) return note('This file changed. Close the preview and open it again.')
+        await storeFiles(files.map((item) => (item === row ? next : item)), changes)
+        draw()
+        if (!current.aborted) await open(next)
+      } catch {
+        note('Files could not save this change. Free up browser storage and try again.')
+      } finally {
+        actions.inert = false
+      }
+    }
     const metadata = [
       row.mime || row.kind,
       row.provenance &&
@@ -81,9 +97,7 @@ export function previewFiles(ctx, draw) {
           title: name.slice(0, 255),
           prompt: row.prompt || (row.kind === 'generation' ? row.title : undefined),
         }
-        await storeFiles(allFiles().map((item) => (item === row ? next : item)))
-        draw()
-        open(next)
+        await replace(next)
       })
       action('Tags', async () => {
         const input = prompt('Tags, separated by commas', row.tags?.join(', ') || '')
@@ -97,9 +111,7 @@ export function previewFiles(ctx, draw) {
           ),
         ].slice(0, 30)
         const next = { ...row, tags }
-        await storeFiles(allFiles().map((item) => (item === row ? next : item)))
-        draw()
-        open(next)
+        await replace(next)
       })
     }
     try {
@@ -147,6 +159,7 @@ export function previewFiles(ctx, draw) {
           action(label, () => openAsset(id, row.src))
       } else if (kind === 'video') action('Video Editor', () => openVideo(file))
     } catch {
+      if (current.aborted) return
       note('This file is missing. Reconnect it by choosing the original.')
       action('Reconnect file', () => {
         const input = document.createElement('input')
@@ -167,12 +180,7 @@ export function previewFiles(ctx, draw) {
             mime: file.type,
             size: file.size,
           }
-          await storeFiles(
-            allFiles().map((item) => (item === row ? next : item)),
-            [[next.blobKey, file]],
-          )
-          draw()
-          open(next)
+          await replace(next, [[next.blobKey, file]])
         }
         input.click()
       })

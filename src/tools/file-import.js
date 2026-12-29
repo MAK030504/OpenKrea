@@ -20,6 +20,20 @@ export async function payload(row, db) {
   if (!/^data:image\/(png|jpeg|webp);base64,/i.test(row.src)) throw Error(unavailable)
   return (await fetch(row.src)).blob()
 }
+
+// Keep the rendered pixels in Files only after the storage transaction succeeds.
+export async function savePicture(ctx, canvas, title, collection) {
+  const src = typeof canvas === 'string' ? canvas : canvas.toDataURL()
+  if (!/^data:image\/(png|jpeg|webp);base64,.+/i.test(src)) throw Error('Could not save the image. Try a smaller picture.')
+  const item = { src, title, collection, kind: 'image', id: crypto.randomUUID(), created: Date.now() }
+  await ctx.filesReady
+  try {
+    await ctx.storeFiles([item, ...ctx.allFiles()])
+    return item
+  } catch {
+    throw Error('Files could not save this picture. Free up browser storage or download the image.')
+  }
+}
 export function folderName(name) {
   return name
     .split('/')
@@ -152,9 +166,18 @@ export async function importFiles(ctx, folder, refresh) {
   }
   $('cancelImport').onclick = async () => {
     if (busy || !confirm('Discard remaining files? Completed imports will stay in Files.')) return
-    await delMany([queue, ...pending.map((row) => row.blobKey)], db)
-    pending = []
-    update()
+    busy = true
+    $('cancelImport').disabled = $('resumeImport').disabled = true
+    try {
+      await delMany([queue, ...pending.map((row) => row.blobKey)], db)
+      pending = []
+    } catch {
+      toast('Could not discard the remaining files. Resume or try again.')
+    } finally {
+      busy = false
+      if (!signal.aborted) $('resumeImport').disabled = false
+      update()
+    }
   }
   for (const [button, id] of [
     ['uploadFile', 'filePicker'],
