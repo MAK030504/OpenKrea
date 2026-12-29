@@ -385,7 +385,7 @@ export async function agent({
   <div id="conversation"></div>
   <div class="composer">
   <div id="agentPhoto" hidden><img alt="Attached picture"><small></small><button id="agentDetach" aria-label="Remove picture">×</button></div>
-  <textarea id="brief" rows="2" maxlength="2000" aria-label="Agent brief" placeholder="What would you like to create?"></textarea>
+  <textarea id="brief" rows="2" maxlength="2000" aria-label="Agent brief" placeholder="Describe your idea for an image or video draft."></textarea>
   <div class="row agentTools">
     <button id="agentAdd" title="Attach a picture or change response length" aria-controls="agentOptions" aria-expanded="false">${ico(Plus)}</button>
     <span class="space"></span><button id="agentConnect" title="Connect Ollama">${ico(Cable)}</button>
@@ -397,7 +397,14 @@ export async function agent({
   <section id="agentOptions" hidden>
     <div class="row"><button id="agentAssets">Select asset</button><button id="agentFile">Upload image</button>
     <select id="agentLength" aria-label="Draft length"><option value="64">Brief</option><option selected value="128">Standard</option><option value="256">Longer</option></select></div>
-    <small>Local drafts use the picture’s proportions and colors. Ollama receives the picture with your request and needs a vision model. Attach only images you have permission to share.</small>
+    <div class="row" id="localInputActions">
+      <button id="agentListen">Dictate locally</button><button id="agentAudio">Audio file</button>
+      <input type="file" accept="audio/*" id="agentRecording" hidden>
+      <button id="agentRecognize" hidden>Identify picture</button>
+    </div>
+    <small>Local English dictation (43 MB, up to 30 seconds) and picture recognition (7 MB) download on first use. Both run here.</small>
+    <div class="row" id="agentReading" hidden><small role="status"></small><button id="agentInputStop">Cancel</button></div>
+    <small>Local drafts use picture proportions, colors and any labels you choose to add. Ollama receives the picture with your request and needs a vision model. Attach only images you have permission to share.</small>
   </section>
   <div id="agentStatus" role="status" hidden></div>
   <dialog id="writerStart"><form method="dialog"><h2>Write on this device</h2>

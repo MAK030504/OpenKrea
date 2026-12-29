@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from the OpenHeyGen local writer for OpenKrea.
-import { env, pipeline, TextStreamer } from '@huggingface/transformers'
+import { env, pipeline, RawImage, TextStreamer } from '@huggingface/transformers'
 import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import mjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'
+import { inputModels } from './inputs.js'
 import { modelId, revision, modelFetch } from './model.js'
 
 env.allowLocalModels = false
@@ -17,8 +18,24 @@ backend.wasmPaths = {
 
 let writer
 const status = (percent, label) => self.postMessage({ percent, label })
-self.onmessage = async ({ data: { prompt, system, maxTokens, localFiles } }) => {
+self.onmessage = async ({ data: { prompt, system, maxTokens, localFiles, task, input } }) => {
   try {
+    if (task) {
+      const pack = inputModels[task]
+      env.fetch = modelFetch(false, status, pack)
+      const run = await pipeline(pack.task, pack.modelId, {
+        revision: pack.revision,
+        dtype: pack.dtype,
+        device: 'wasm',
+      })
+      status(100, task === 'picture' ? 'Looking at picture' : 'Transcribing')
+      const text = task === 'picture'
+        ? (await run(await RawImage.fromBlob(input), { top_k: 3 }))
+            .map(({ label }) => label.split(',')[0]).join(', ')
+        : (await run(input, { max_new_tokens: 160 })).text.trim()
+      self.postMessage({ text })
+      return
+    }
     env.fetch = modelFetch(localFiles, status)
     if (!writer) {
       status(0, 'Preparing writer')
@@ -58,6 +75,6 @@ self.onmessage = async ({ data: { prompt, system, maxTokens, localFiles } }) => 
       : /memory|alloc|RangeError|Aborted/i.test(detail)
         ? 'Not enough memory. Close other tabs and shorten the prompt.'
         : 'The writer could not start. Check your connection or try a recent version of Chrome.'
-    self.postMessage({ error: message })
+    self.postMessage({ error: task ? message.replace('writer', 'input tool') : message })
   }
 }

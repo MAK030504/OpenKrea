@@ -88,3 +88,26 @@ export function writeLocal({
     )
   })
 }
+
+// A separate, short-lived worker releases memory before the chat model runs.
+export function readInput(task, input, signal, progress) {
+  signal.throwIfAborted()
+  return new Promise((resolve, reject) => {
+    const job = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+    function finish(error, text) {
+      signal.removeEventListener('abort', cancel)
+      job.terminate()
+      if (error) reject(error)
+      else resolve(text)
+    }
+    const cancel = () => finish(stopped())
+    signal.addEventListener('abort', cancel, { once: true })
+    job.onerror = job.onmessageerror = () => finish(Error('Try reloading this page.'))
+    job.onmessage = ({ data }) => {
+      if (data.label) progress(data.label + (data.percent < 100 ? ' · ' + data.percent + '%' : '…'))
+      else if (data.text) finish(null, data.text)
+      else finish(Error(data.error || 'Try a clearer recording or picture.'))
+    }
+    job.postMessage({ task, input })
+  })
+}

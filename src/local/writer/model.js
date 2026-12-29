@@ -22,11 +22,15 @@ export const assets = {
     '57987a3a24dc34ad2cb5e7e566840ccaece095e35a24ae4fc5b3086c7ddd6918',
   ],
 }
-const bootstrapRoot = 'https://huggingface.co/' + modelId + '/resolve/main/'
-const totalSize = Object.values(assets).reduce((n, [bytes]) => n + bytes, 0)
+const writer = { modelId, revision, assets, label: 'writer' }
 
 /** Route Transformers.js through a fixed manifest. Unknown optional files are absent. */
-export function modelFetch(localFiles, notify) {
+export function modelFetch(localFiles, notify, pack = writer) {
+  const { assets, modelId, revision } = pack
+  const base = 'https://huggingface.co/' + modelId + '/resolve/'
+  const root = base + revision + '/'
+  const bootstrapRoot = base + 'main/'
+  const totalSize = Object.values(assets).reduce((n, [bytes]) => n + bytes, 0)
   const sizes = new Map()
   const config = new Map()
   return async (input) => {
@@ -49,7 +53,7 @@ export function modelFetch(localFiles, notify) {
     }
     const buffer =
       config.get(name) ??
-      (await fetchVerified(file, 'writer', (fraction, label) => {
+      (await fetchVerified(file, pack.label, (fraction, label) => {
         sizes.set(name, fraction * size)
         const bytes = [...sizes.values()].reduce((sum, n) => sum + n, 0)
         notify(Math.floor((100 * bytes) / totalSize), label)

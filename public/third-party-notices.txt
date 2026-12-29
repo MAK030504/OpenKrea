@@ -1095,3 +1095,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Local agent inputs (optional downloads), Apache-2.0, see licenses/transformers.txt
+Whisper tiny.en by OpenAI, ONNX export by Xenova
+https://huggingface.co/Xenova/whisper-tiny.en/tree/79fb389fc764e7c395bd330e9531d9d32ada7049
+MobileNetV2 by Google, ONNX export by WebNN
+https://huggingface.co/webnn/mobilenet-v2/tree/95fe874b868c1966ffd84b4d554c13542e4a250b

@@ -122,3 +122,10 @@
 .agentView .composer .agentTools #agentDictate[aria-pressed='true'] {
   background: #c44444;
 }
+.agentView .composer #localInputActions {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+#agentReading small {
+  flex: 1;
+}
