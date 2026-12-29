@@ -16,6 +16,7 @@ import {
   insertKey,
   pickLayer,
 } from './motion-engine.js'
+import { templateLibrary } from './motion-templates.js'
 import './motion-studio.css'
 
 const saved = 'motion-studio-v1'
@@ -55,7 +56,7 @@ export async function motionStudio({
       <input aria-label="Motion name" maxlength="60">
       <button data-undo>Undo</button><button data-redo>Redo</button>
       <button data-save>Save project</button><button data-open>Open saved</button>
-      <button data-import>Import</button><input type="file" hidden accept=".json" data-file>
+      <button data-library>Templates</button><button data-import>Import</button><input type="file" hidden accept=".json" data-file>
       <button data-export class="primary">Export ↗</button>
     </div>
     <div class="motionWork">
@@ -526,6 +527,7 @@ export async function motionStudio({
     drag = null
     editing = null
   }
+  templateLibrary({ screen, db, save, signal, current: () => data, install, stop, task, note })
   btn('back').onclick = () => go('motion')
   btn('save').onclick = () =>
     task(async () => {
@@ -676,7 +678,7 @@ export async function motionStudio({
     const source = src || routeData?.image
     const initial = source
       ? createMotion(recipes[0], await photo(source))
-      : state.project || createMotion()
+      : routeData?.template || state.project || createMotion()
     if (routeData?.image) {
       initial.layers[3].text = routeData.headline
       initial.layers[3].color = routeData.color

@@ -36,7 +36,7 @@ The microphone button asks before starting browser dictation. Your browser may s
 
 ## Motion Studio
 
-Open **Motion → Motion Studio** or the [direct link](https://imagine-art.github.io/OpenKrea/#motion-studio). **Motion** on a picture in Files opens that picture as a background. In the quick Motion editor, **Edit keyframes** carries the source picture, headline, headline color, tagline and duration into the layered editor. The quick editor’s crop, camera move and color filters stay behind.
+Open **Motion → Open Motion Studio** or the [direct link](https://imagine-art.github.io/OpenKrea/#motion-studio). **Motion** on a picture in Files opens that picture as a background. In the quick Motion editor, **Edit keyframes** carries the source picture, headline, headline color, tagline and duration into the layered editor. The quick editor’s crop, camera move and color filters stay behind.
 
 1. Choose **High country**, **Studio drop** or **Orbit**. The templates are independent local designs. Picking one replaces the working timeline. Use **Undo** to go back.
 2. Select an object on the canvas or its row below the preview. Add a title, circle, bar, saved asset or uploaded picture. **Raise** moves the selection toward the front. **Lower** moves it behind another layer. Change text, fill and photo content for the entire layer.
@@ -48,6 +48,14 @@ Open **Motion → Motion Studio** or the [direct link](https://imagine-art.githu
 Limits are eight layers, 24 keys per layer, 24 undo snapshots and 16 MB per imported or exported project. Uploaded images are sampled to at most 1,440 px on their long edge. The ZIP supports up to 30 distinct times and 100 MB of PNGs. Video exports run at 24 fps. WebCodecs support for H.264, VP9, AAC and Opus varies by browser and hardware. The editor animates flat layers. It has no physics simulation, rigging, generative interpolation, Claude integration, shared template service or server render queue.
 
 The [engine](../src/tools/motion-engine.js) uses [Tween.js](https://github.com/tweenjs/tween.js) for position and appearance between keys. [The export module](../src/tools/media-export.js) writes video and [fflate](https://github.com/101arrowz/fflate) packages PNGs locally. See [module replacement](tool-modules.md#motion-studio) and [production browser tests](../tests/motion-studio.spec.js).
+
+### Motion templates and assistant handoff
+
+In **Motion**, move the pointer over a template to scrub a preview. Choose the template to open it in Motion Studio. **Templates → Save as template** stores a reusable copy under the current project name. Saved templates appear on the Motion screen and in the searchable library. The library holds up to 40 templates in this browser. **Download** saves one template as JSON. **Export library** saves the complete collection for **Import templates** on another device.
+
+**Edit with another assistant** prepares an editable JSON file for a tool of your choice. Enter the change you want and choose **Download handoff**. Review the file before sharing it. It contains the project name, visible layer text, timing, colors, keyframes and your request. Photo and audio data stay local. Ask your assistant for the revised JSON. Open **Review edited file**, inspect the proposed titles and duration, then **Apply edits**. Undo restores the previous version.
+
+An edited file cannot supply images, links as picture sources, audio or scripts. It reuses your current photos in layer order. New photo slots use a bundled example. A project with audio must keep its current duration. The local interchange has no account, hosted library or automatic assistant connection. The [browser checks](../tests/motion-studio.spec.js) verify the handoff and [audio checks](../tests/motion-audio.spec.js) confirm the original track stays local.
 
 ### Recording and syncing audio
 

@@ -1,0 +1,160 @@
+.motionStart {
+  padding: clamp(20px, 4vw, 70px);
+  max-width: 1240px;
+  margin: auto;
+}
+.motionStart header,
+.motionQuick,
+.motionStart .row,
+.templateLibrary .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.motionStart header {
+  justify-content: space-between;
+  margin-bottom: 26px;
+}
+.motionStart :is(h1, h2),
+.templateLibrary h2 {
+  font-weight: 540;
+  margin: 0;
+  letter-spacing: -0.035em;
+}
+.motionStart h1 {
+  font-size: 32px;
+}
+.motionStart h2 {
+  font-size: 22px;
+  margin: 26px 0 14px;
+}
+.motionQuick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 32px;
+  gap: 22px;
+  border-radius: 22px;
+  background: #1b1b1d;
+}
+.motionQuick h2 {
+  margin-top: 0;
+}
+.motionQuick p,
+.templateLibrary p {
+  line-height: 1.52;
+  color: #bfbfc6;
+  font-size: 14px;
+}
+.motionQuick canvas,
+.motionChoices canvas {
+  width: 100%;
+  border-radius: 14px;
+  display: block;
+}
+.motionChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 26px;
+}
+.motionChoices button {
+  display: block;
+  text-align: left;
+  background: #1d1d20;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 16px;
+}
+.motionChoices canvas {
+  object-fit: contain;
+  background: #131313;
+  aspect-ratio: 16/10;
+  border-radius: 0;
+}
+.motionChoices strong {
+  display: block;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.motionRecent {
+  margin-bottom: 28px;
+}
+.templateLibrary {
+  width: min(580px, 94vw);
+  max-height: 87dvh;
+  border-radius: 18px;
+  padding: 22px;
+  background: #19191c;
+  color: white;
+  border: 1px solid #555;
+}
+.templateLibrary::backdrop {
+  background: #0008;
+}
+.templateLibrary [hidden] {
+  display: none;
+}
+.templateLibrary h2 {
+  font-size: 22px;
+}
+.templateLibrary :is(.motionQuery, textarea) {
+  width: 100%;
+  margin: 15px 0;
+  background: #111;
+  border-radius: 8px;
+  border: 1px solid #444;
+  padding: 10px;
+}
+.templateLibrary [data-local-templates] {
+  max-height: 214px;
+  overflow-y: auto;
+  color: #bbb;
+  line-height: 1.5;
+}
+.templateLibrary [data-local-templates] .row {
+  margin-bottom: 6px;
+}
+.templateLibrary [data-local-templates] .row button:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+  white-space: normal;
+}
+.templateLibrary details {
+  padding-top: 14px;
+  margin: 14px 0;
+  border-top: 1px solid #444;
+}
+.templateLibrary summary {
+  cursor: pointer;
+  font-size: 15px;
+}
+.templateLibrary [data-review-template] p {
+  overflow-wrap: anywhere;
+}
+.templateLibrary small {
+  display: block;
+  margin-top: 12px;
+}
+@media (max-width: 940px) {
+  .motionStart {
+    padding-block: 90px;
+  }
+  .motionQuick {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+  }
+  .motionQuick canvas {
+    grid-row: 1;
+  }
+  .motionChoices {
+    gap: 6px;
+  }
+  .motionChoices strong {
+    font-size: 12px;
+    padding: 10px 4px;
+    text-align: center;
+  }
+}

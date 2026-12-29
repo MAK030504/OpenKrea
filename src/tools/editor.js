@@ -8,7 +8,6 @@ import { option } from './controls.js'
 const info = {
   enhancer: ['Upscale images and adjust contrast, saturation and detail in your browser.', 12],
   video: ['Animate an image into a video with camera moves and timing controls.', 4],
-  motion: ['Turn a still into a moving title card with animated text.', 7],
   ads: ['Create a campaign image with your product, headline and brand colors.', 14],
 }
 function slider(id, label, value, min, max) {
@@ -49,6 +48,10 @@ export function assetEditor(context) {
     state,
     db,
   } = context
+  if (id === 'motion' && !src)
+    return import('./motion-templates.js').then(({ motionStart }) =>
+      signal.aborted ? undefined : motionStart(context),
+    )
   if (id === 'edit')
     return import('./photo-editor.js').then(({ photoEditor }) =>
       signal.aborted ? undefined : photoEditor(context),
@@ -102,7 +105,6 @@ export function assetEditor(context) {
     const routes = {
       video: ['film', 'animate', 'video-editor', 'lipsync'],
       enhancer: ['video-enhancer', 'vectorize'],
-      motion: ['motion-studio', 'animate', 'video-editor'],
     }
     const nav = document.createElement('div')
     nav.className = 'relatedTools'

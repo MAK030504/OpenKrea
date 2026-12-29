@@ -295,3 +295,26 @@ test('Video Editor can cancel, retry and trim a Motion soundtrack with its pictu
     input.dispose()
   }
 })
+
+test('Template handoff excludes recordings and restores the local mix on review', async ({
+  page: p,
+}) => {
+  await importAudio(p)
+  await button(p, 'library').click()
+  await p.locator('.templateLibrary summary').click()
+  const packet = JSON.parse((await download(p, 'save-request')).toString())
+  expect(packet.project.audio).toBeUndefined()
+  expect(JSON.stringify(packet)).not.toContain('sample.wav')
+  packet.project.name = 'Adjusted'
+  await p
+    .locator('[data-return-file]')
+    .setInputFiles({
+      name: 'adjusted.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(packet)),
+    })
+  await button(p, 'use-template').click()
+  await expect(field(p, 'Motion name')).toHaveValue('Adjusted')
+  await expect(track(p)).toContainText('sample.wav')
+  await expect(track(p)).toContainText('0.40 s in video')
+})

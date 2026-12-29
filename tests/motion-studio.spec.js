@@ -193,3 +193,81 @@ test('a cancelled render releases the editor and clears stale output', async ({ 
   await click(p, 'text')
   await expect(tool(p).locator('.motionTrack')).toHaveCount(5)
 })
+
+const jsonFile = (value) => ({
+  name: 'template.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify(value)),
+})
+
+test('Editable motion handoff omits photos, rejects links and applies reviewed text with undo', async ({
+  page: p,
+}) => {
+  await p.goto('./#motion')
+  await p.locator('#savedAsset').click()
+  await p.locator('#assetGrid button').first().click()
+  await p.locator('#headline').fill('Original title')
+  await p.getByRole('button', { name: /Edit keyframes/ }).click()
+  await expect(field(p, 'Layer text')).toHaveValue('Original title')
+  await click(p, 'export')
+  const original = JSON.parse((await download(p, 'json')).toString())
+  expect(original.layers[0].src).toMatch(/^data:image/)
+  await click(p, 'library')
+  const modal = p.getByRole('dialog', { name: 'Motion template library' })
+  await modal.locator('summary').click()
+  await field(p, 'Animation changes').fill('Move the headline down.')
+  const packet = JSON.parse((await download(p, 'save-request')).toString())
+  expect(packet.request).toBe('Move the headline down.')
+  expect(packet.project.layers[0].src).toBeUndefined()
+  expect(packet.project.audio).toBeUndefined()
+  expect(JSON.stringify(packet)).not.toContain('data:image')
+  const imported = modal.locator('[data-return-file]')
+  const unsafe = structuredClone(packet)
+  unsafe.project.layers[0].src = 'https://invalid.example/private.png'
+  await imported.setInputFiles(jsonFile(unsafe))
+  await expect(modal.locator('small')).toContainText('without photos')
+  await expect(modal.locator('[data-use-template]')).toBeHidden()
+  packet.project.layers.at(-1).text = 'Edited headline'
+  packet.project.layers.at(-1).keys[0].y = 74
+  await imported.setInputFiles(jsonFile(packet))
+  await expect(modal.locator('[data-review-template]')).toContainText('Edited headline')
+  await expect(field(p, 'Layer text')).toHaveValue('Original title')
+  await click(p, 'use-template')
+  await expect(field(p, 'Layer text')).toHaveValue('Edited headline')
+  await click(p, 'export')
+  const result = JSON.parse((await download(p, 'json')).toString())
+  expect(result.layers[0].src).toBe(original.layers[0].src)
+  expect(result.layers.at(-1).keys[0].y).toBe(74)
+  await click(p, 'undo')
+  await expect(field(p, 'Layer text')).toHaveValue('Original title')
+})
+
+test('Phone template shelf saves, filters, imports a shared library and reopens from Motion', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.goto('./#motion')
+  await expect(p.locator('.motionChoices button canvas')).toHaveCount(3)
+  await p.getByRole('button', { name: 'Orbit' }).click()
+  await expect(tool(p).locator('.motionTrack')).toHaveCount(3)
+  await field(p, 'Motion name').fill('Orbit in blue')
+  await click(p, 'library')
+  const modal = p.getByRole('dialog', { name: 'Motion template library' })
+  await click(p, 'add-template')
+  await expect(modal.locator('[data-local-templates]')).toContainText('Orbit in blue')
+  await field(p, 'Search templates').fill('Sunset')
+  await expect(modal.locator('[data-local-templates]')).toContainText('No matching')
+  const library = JSON.parse((await download(p, 'share')).toString())
+  expect(library.entries).toHaveLength(1)
+  library.entries[0].project.name = 'Sunset'
+  await modal.locator('[data-template-file]').setInputFiles(jsonFile(library))
+  await expect(modal.locator('[data-local-templates]')).toContainText('Sunset')
+  expect(await modal.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+  await click(p, 'dismiss')
+  await click(p, 'back')
+  await p.reload()
+  await expect(p.locator('.motionRecent button')).toHaveCount(2)
+  await p.getByRole('button', { name: 'Sunset' }).click()
+  await expect(field(p, 'Motion name')).toHaveValue('Sunset')
+  await expect(tool(p).locator('.motionTrack')).toHaveCount(3)
+})
