@@ -1,0 +1,83 @@
+name: Verify and attach portable studios
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing draft release containing the source and Pages ZIPs
+        required: true
+        type: string
+      contents:
+        description: SHA-256 of the tested file manifest from runtime/package-check.py
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: portable-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      APP: ${{ github.event.repository.name }}
+      EXPECTED: ${{ inputs.contents }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.24.0
+      - name: Get the reviewed source and web build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]+$ && "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          mkdir release
+          gh release download "$TAG" -D release -p "$APP-source.zip" -p "$APP-pages.zip"
+      - name: Build and verify every file against the tested packages
+        run: |
+          set -eu
+          python3 runtime/portable.py release --cache "$RUNNER_TEMP/distributions"
+          python3 runtime/package-check.py release "$EXPECTED"
+          (cd release && sha256sum *.zip > SHA256SUMS)
+      - name: Launch the Linux package and check its private session
+        run: |
+          set -eu
+          unzip -q "release/$APP-linux-x64.zip" -d "$RUNNER_TEMP/installed"
+          cd "$RUNNER_TEMP/installed/$APP"
+          STUDIO_NO_OPEN=1 "./Start $APP.sh" > launch.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..30}; do
+            grep -q 'is ready' launch.log && break
+            sleep 1
+          done
+          url=$(grep -oE 'http://127\.0\.0\.1:[0-9]+/' launch.log | head -1)
+          test -n "$url" || { cat launch.log; exit 1; }
+          curl -fsS "$url" | grep -q '/.studio.js'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "${url}.studio.js")" = 403
+          ./node --input-type=module - "$url" <<'JS'
+          const response = await fetch(process.argv[2]+'.studio.js',{headers:{'sec-fetch-site':'same-origin','sec-fetch-dest':'script'}})
+          const raw = await response.text()
+          const session = JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1))
+          if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(session.origin)) throw Error('Invalid API origin')
+          const status = await fetch(session.origin+'/status',{headers:{authorization:'Bearer '+session.token}})
+          if(!status.ok || !Array.isArray((await status.json()).providers)) throw Error('Status check failed')
+          JS
+      - name: Attach verified downloads to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          cd release
+          gh release upload "$TAG" --clobber "$APP"-mac-*.zip "$APP"-windows-*.zip "$APP"-linux-*.zip SHA256SUMS
+          cat SHA256SUMS

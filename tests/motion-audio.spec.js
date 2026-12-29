@@ -87,19 +87,42 @@ test.beforeEach(async ({ page, baseURL }) => {
 })
 for (const format of ['webm', 'mp4'])
   test(
-    'decoded ' + format + ' contains the selected audio at the expected position and volume',
+    (format === 'mp4' ? 'MP4 or its explicit WebM fallback' : 'WebM') +
+      ' contains decoded audio at the expected position and volume',
     async ({ page: p }) => {
       await importAudio(p)
+      // Linux Chromium may offer H.264 video without an AAC encoder. Probe the
+      // fixture's exact configuration independently of the export result.
+      const needsFallback =
+        format === 'mp4' &&
+        !(await p.evaluate(async () => {
+          const support = await AudioEncoder.isConfigSupported({
+            codec: 'mp4a.40.2',
+            numberOfChannels: 1,
+            sampleRate: 48000,
+            bitrate: 128000,
+          })
+          return support.supported
+        }))
       await button(p, 'export').click()
       await expect(field(p, 'Include audio')).toBeChecked()
       await field(p, 'Video format').selectOption(format)
       await field(p, 'Export resolution').selectOption('360')
       await button(p, 'render').click()
-      await expect(status(p)).toContainText('Ready', { timeout: 11000 })
+      if (needsFallback) {
+        await expect(status(p)).toContainText('AAC audio encoding is unavailable. Choose WebM')
+        await expect(p.locator('.motionReady')).toBeHidden()
+        await button(p, 'export').click()
+        await expect(field(p, 'Include audio')).toBeChecked()
+        await field(p, 'Video format').selectOption('webm')
+        await button(p, 'render').click()
+      }
+      const rendered = needsFallback ? 'webm' : format
+      await expect(status(p)).toContainText('Ready · ' + rendered.toUpperCase(), { timeout: 11000 })
       const bytes = await download(p, 'download')
       const video = new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) })
       const audio = await video.getPrimaryAudioTrack()
-      expect(await audio.getCodec()).toBe(format === 'mp4' ? 'aac' : 'opus')
+      expect(await audio.getCodec()).toBe(rendered === 'mp4' ? 'aac' : 'opus')
       expect(await audio.getSampleRate()).toBe(48000)
       expect(await video.getPrimaryVideoTrack()).toBeTruthy()
       video.dispose()
