@@ -1,0 +1,164 @@
+.kitHistory {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  padding: 8px;
+  background: #0b0b0bef;
+}
+.kitHistory button,
+.adCampaign button {
+  font-size: 13px;
+  border-radius: 18px;
+  height: auto;
+  min-height: 34px;
+  white-space: normal;
+  padding: 8px 13px;
+}
+.adCampaign {
+  margin-top: 50px;
+  padding-top: 28px;
+  border-top: 1px solid #333;
+  outline: none;
+  scroll-margin-top: 68px;
+}
+.adCampaign [hidden] {
+  display: none !important;
+}
+.adCampaign fieldset {
+  min-width: 0;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+.adCampaign fieldset > .row {
+  justify-content: flex-start;
+  margin-block: 18px 8px;
+}
+.adCampaign :is(p, small, output, [data-answer]) {
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.adCampaign [data-answer] {
+  white-space: pre-line;
+}
+.adCampaign [data-batch-message] {
+  color: #c8d6eb;
+}
+.adCampaign :is(.adWorkspace, .adCards) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  margin-block: 14px;
+}
+.adCampaign :is(.adOptions, .adSocial, .adPlacements) {
+  background: #171717;
+  padding: 20px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.adCampaign label {
+  color: #ddd;
+  font-size: 13px;
+}
+.adCampaign label:not(:has([type=checkbox])) {
+  display: grid;
+  gap: 6px;
+}
+.adCampaign :is(input:not([type=checkbox]), select, textarea) {
+  min-width: 0;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #333;
+  color: white;
+  background: #242424;
+  font-size: 14px;
+  padding: 8px;
+}
+.adCampaign textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+.adCampaign .adPlacements {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.adCampaign .adSources button {
+  margin-top: 6px;
+}
+.adShelf {
+  display: flex;
+  overflow: auto;
+  gap: 8px;
+  padding-block: 12px;
+}
+.adShelf button {
+  flex: none;
+  min-width: 95px;
+  max-width: 160px;
+  border: 1px solid #444;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.adShelf button[aria-pressed=true] {
+  border-color: #78b7ff;
+  background: #192739;
+}
+.adShelf img {
+  height: 72px;
+  width: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.adPost {
+  background: #fff;
+  color: #101010;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.adPost :is(strong, small) {
+  display: block;
+  font-size: 13px;
+  padding: 12px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.adPost [data-visual] {
+  overflow-wrap: anywhere;
+  background: #eee;
+  text-align: center;
+}
+.adPost canvas,
+.adCards img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.adCampaign .adCards {
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+  align-items: start;
+}
+.adCards img {
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+.adCampaign [data-gallery] {
+  scroll-margin-top: 72px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .adCampaign .adWorkspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kitHistory button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}

@@ -1,6 +1,8 @@
 import { get, set } from 'idb-keyval'
 import { zipSync, strToU8 } from 'fflate'
 import './brand.css'
+import UndoManager from '../local/vendor/ads/history.js'
+import { campaign } from './brand-campaign.js'
 import { brandImporter } from './brand-import.js'
 
 import { palette } from './color-samples.js'
@@ -15,6 +17,7 @@ async function load(src) {
 
 export async function brand({
   screen,
+  runner,
   assets,
   upload,
   keep,
@@ -32,14 +35,15 @@ export async function brand({
   screen.innerHTML = '<p role="status" class="brandPending">Opening your brand kit…</p>'
   const kit = (await get('brand-v1', db)) || {}
   const { photos } = await import('../photos.js')
-  let image = await load(src || photos[14]),
+  let image = await load(src || kit.image || photos[14]),
     logo = kit.logo ? await load(kit.logo) : null
   if (signal.aborted) return
   screen.innerHTML = `<div class="kitDesk">
  <div class="kitHead"><a href="#ads">Ad Studio</a><span aria-hidden="true">›</span><span>Brand kit</span><button data-import-brand>Import from website</button><a href="#ads" data-single>Single image editor ↗</a></div>
+ <div class="kitHistory row"><button data-catalog>Product catalog &amp; batches ↓</button><button data-undo disabled>Undo</button><button data-redo disabled>Redo</button></div>
  <div class="kitGrid">
  <section class="kitForm">
- <div class="kitIntro"><h1>Build your brand kit</h1><p>Review the details before creating your campaign.</p></div>
+ <div class="kitIntro"><h1>Build your brand kit</h1><p>Turn your logo, product photos and approved wording into ads for social media.</p></div>
  <section class="kitLogo"><b>Logo</b>
  <button data-logo><img hidden alt="Current brand logo"><span>Choose logo</span></button>
  <div class="row"><button data-add>Upload logo</button><button data-clear>Clear</button></div>
@@ -60,18 +64,21 @@ export async function brand({
  <div class="row"><button data-store>Save brand kit</button><button data-preview class="primary">Campaign ↓</button></div></div>
  </section>
  <div class="kitResults" tabindex="-1">
- <h2>One campaign, three formats.</h2>
+ <h2>One campaign, three formats.</h2><small data-example>Example photo · Red sneaker</small>
  <div class="row"><button data-asset>Select asset</button><button data-upload>Upload product</button><button data-back>Brand details ↑</button></div>
  <div class="kitFrames"></div>
  <div class="row"><label>Shade<input type="range" min="0" max="100" name="shade" value="80"></label>
  <label>Focus<input type="range" min="0" max="100" name="focus" value="50"></label></div>
  <div class="row"><button data-all class="primary">Save all to Files</button><button data-zip>Download campaign ZIP</button></div>
- </div></div></div>`
+ </div>
+ <section class="adCampaign" tabindex="-1"></section></div></div>`
   const $ = (s) => screen.querySelector(s)
   const value = (name) => $('[name="' + name + '"]').value
   const note = (text) => ($('[role=status]').textContent = text)
   const profile = ['description', 'website', 'audience', 'voice', 'claims']
-  for (const name of ['brand', 'accent', 'ink', 'font', 'title', 'cta', ...profile])
+  const fields = ['brand', 'accent', 'ink', 'font', 'title', 'cta', 'shade', 'focus', ...profile]
+  const example = () => image.src === new URL(photos[14], location.href).href
+  for (const name of fields)
     if (kit[name] != null) $('[name="' + name + '"]').value = kit[name]
   const frames = [
     [1080, 1080, 'Post'],
@@ -89,6 +96,7 @@ export async function brand({
     return { canvas, name }
   })
   function draw() {
+    $('[data-example]').hidden = !example()
     const preview = $('[data-logo] img')
     if (logo && preview.src !== logo.src) preview.src = logo.src
     preview.hidden = !logo
@@ -149,6 +157,7 @@ export async function brand({
       btn.onclick = () => {
         $('[name=accent]').value = color
         draw()
+        changed()
       }
       box.append(btn)
     }
@@ -161,6 +170,7 @@ export async function brand({
       else image = next
       swatches(next)
       draw()
+      changed()
     } catch (e) {
       toast(e.message)
     }
@@ -171,12 +181,21 @@ export async function brand({
     logo = null
     swatches(image)
     draw()
+    changed()
   }
   $('[data-asset]').onclick = () => assets((src) => pick(src, false))
   $('[data-upload]').onclick = () => upload((src) => pick(src, false))
   $('.kitGrid').oninput = (event) => {
+    if (!fields.includes(event.target.name)) return
     if (!profile.includes(event.target.name)) draw()
     if (event.target.closest('.kitForm')) note('Save this kit to keep your changes.')
+  }
+  $('.kitGrid').onchange = (event) => {
+    if (fields.includes(event.target.name)) changed()
+  }
+  $('[data-catalog]').onclick = () => {
+    $('.adCampaign').focus({ preventScroll: true })
+    $('.adCampaign').scrollIntoView({ block: 'start' })
   }
   $('[data-preview]').onclick = () => {
     $('.kitResults').focus({ preventScroll: true })
@@ -188,15 +207,59 @@ export async function brand({
   }
   const record = () =>
     Object.fromEntries(['brand', 'accent', 'ink', 'font', 'title', 'cta'].map((k) => [k, value(k)]))
-  $('[data-store]').onclick = async () => {
+  // Share decoded media between undo entries. Only persist portable URLs and blobs.
+  const portable = (photo) => photo?.getAttribute('src')
+  const form = () => Object.fromEntries(fields.map((name) => [name, value(name)]))
+  const project = () => ({
+    ...form(), colors, image: portable(image), logo: portable(logo), example: example(),
+  })
+  const history = new UndoManager()
+  history.setLimit(24)
+  history.setCallback(() => {
+    $('[data-undo]').disabled = !history.hasUndo()
+    $('[data-redo]').disabled = !history.hasRedo()
+  })
+  $('[data-undo]').onclick = () => history.undo()
+  $('[data-redo]').onclick = () => history.redo()
+  window.addEventListener('keydown', (event) => {
+    if ($('.kitHistory').inert || event.defaultPrevented || !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'z' || event.target.matches('input,textarea,select') ||
+        document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    event.shiftKey ? history.redo() : history.undo()
+  }, { signal })
+  const snapshot = () => ({ form: form(), colors, image, logo, catalog: panel.read() })
+  let last
+  function restore(entry) {
+    last = entry
+    for (const key of fields) $('[name=' + key + ']').value = entry.form[key]
+    image = entry.image
+    logo = entry.logo
+    swatches(logo || image, entry.colors)
+    draw()
+    panel.restore(entry.catalog)
+    note('Save this kit to keep your changes.')
+  }
+  function changed() {
+    const before = last
+    const after = snapshot()
+    if (before.catalog === after.catalog) panel.refresh()
+    last = after
+    history.add({ undo: () => restore(before), redo: () => restore(after) })
+    note('Save this kit to keep your changes.')
+  }
+  async function persist() {
     try {
-      const notes = Object.fromEntries(profile.map((name) => [name, value(name)]))
-      await set('brand-v1', { ...record(), ...notes, colors, logo: logo?.src }, db)
-      if (!signal.aborted) note('Brand kit saved in this browser.')
-    } catch (e) {
-      toast(e.message)
+      const current = last
+      await set('brand-v1', { ...project(), catalog: panel.read() }, db)
+      if (!signal.aborted && last === current) note('Brand kit and project saved in this browser.')
+      return last === current
+    } catch {
+      if (!signal.aborted) toast('Could not save. Free space or download your campaign before leaving.')
+      return false
     }
   }
+  $('[data-store]').onclick = persist
   $('[data-all]').onclick = () => {
     for (const { canvas, name } of frames)
       keep(canvas.toDataURL(), (value('brand') || 'Campaign') + ' · ' + name)
@@ -231,6 +294,7 @@ export async function brand({
         if (draft[name]) $('[name=' + name + ']').value = draft[name]
       swatches(logo || image, draft.colors)
       draw()
+      changed()
       note('Brand details applied. Save the brand kit to keep this draft.')
     },
   })
@@ -241,5 +305,10 @@ export async function brand({
   }
   swatches(logo || image, kit.colors)
   draw()
+  const panel = campaign({
+    root: $('.adCampaign'), signal, runner, assets, upload, save,
+    kit: project, changed, persist, initial: kit.catalog,
+  })
+  last = snapshot()
   if (routeData?.importBrand) importer()
 }
