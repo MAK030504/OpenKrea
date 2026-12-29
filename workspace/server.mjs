@@ -12,6 +12,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { installTeams } from './teams.mjs'
 import { installOrganization } from './organization.mjs'
+import { installStyles } from './styles.mjs'
 import { installProjects } from './projects.mjs'
 import { installBilling } from './billing.mjs'
 import { installPublish } from './publish.mjs'
@@ -63,6 +64,7 @@ export function workspaceApp(db, origin, { directory = site } = {}) {
   auth.billing = installBilling(api, db, auth)
   installOrganization(api, db, auth)
   installProjects(api, db, auth)
+  installStyles(api, db, auth)
   installPublish(api, db, auth)
   installDeveloper(api, db, auth)
   app.route('/api', api)
