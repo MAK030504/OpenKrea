@@ -261,7 +261,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
             registry.ids.slice(7).map(nav).join('') +
             '</div>') +
       '<div class="sideBottom">' +
-      (route === 'files' ? '<a href="#workspace?tab=teams">Team workspace</a>' : '') +
+      (route === 'files' ? '<a href="#workspace?tab=teams">Team workspace</a><a href="#app">My devices</a>' : '') +
       link('apps', 'Apps') +
       link('files', 'Files') +
       link('realtime', 'Realtime canvas') +
@@ -535,6 +535,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     routeParams = new URLSearchParams(query)
     const aliases = new Map([
       ['bots', 'agent'],
+      ['app', 'hosts'],
       ['apps/edit/image-to-image', 'image'],
       ['apps/edit/remove-object', 'retouch'],
       ['apps/edit/remove-text', 'retouch'],
@@ -553,14 +554,16 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     const tool = registry.resolve(aliases.get(requested) ?? requested)
     route = tool.id
     document.body.dataset.tool = route
-    document.title = tool.label + ' · OpenKrea'
+    if (requested === 'app') routeParams.set('tab', 'devices')
+    const devices = route === 'hosts' && routeParams.get('tab') === 'devices'
+    document.title = (devices ? 'My devices' : tool.label) + ' · OpenKrea'
     $('live').hidden = !tool.live
     screen.hidden = !$('live').hidden
     screen.innerHTML = ''
     $('desk').scrollTop = 0
     menu()
     closeStart = toolStart({
-      id: route, $, openAsset, toast,
+      id: devices ? 'app' : route, $, openAsset, toast,
       onOpen: () => {
         if (narrow.matches) setSidebar(true)
       },

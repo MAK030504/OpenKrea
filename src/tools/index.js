@@ -398,6 +398,11 @@ export const builtinTools = {
     icon: PanelsTopLeft,
     color: '#7061dc',
     async mount(ctx) {
+      if (ctx.params.get('tab') === 'devices') {
+        const { devices } = await import('./hosts-native.js')
+        if (!ctx.signal.aborted) return devices(ctx)
+        return
+      }
       const module = await import('./hosts.js')
       if (!ctx.signal.aborted) return module.hosts(ctx)
     },

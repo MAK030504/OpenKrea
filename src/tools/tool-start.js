@@ -33,8 +33,8 @@ export const toolStarts = {
     '#uploadPhoto, #headline', teapot,
   ],
   edit: [
-    'Crop a photo and adjust its colors.',
-    'Choose a square crop, then move Saturation to zero for a black-and-white picture.',
+    'Paint on layers, add text and finish a photo.',
+    'Add a title with the Text tool, then choose a square crop. Save edits keeps the layers editable.',
     '#aspect',
   ],
   motion: [
@@ -166,6 +166,11 @@ export const toolStarts = {
     'Create art in a trained style.',
     'Choose a finished style from training. Add a scene such as a harbor at sunrise after your trigger word. Requires a paid fal key.',
     '#composeMedia, .mediaStudio textarea',
+  ],
+  app: [
+    'Connect a device or edit a local photo.',
+    'Choose a picture here, crop it in Edit and download a PNG to this device.',
+    '[data-local] button',
   ],
   hosts: [
     'Edit a picture for a desktop app.',

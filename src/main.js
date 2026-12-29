@@ -837,6 +837,11 @@ window.addEventListener('keydown', (e) => {
 })
 function save(blob, name) {
   if (!blob) return toast('Export failed. Try a smaller size.')
+  if (window.__TAURI__) {
+    return import('./tools/hosts-native.js')
+      .then(({ saveNative }) => saveNative(blob, name, toast))
+      .catch(() => toast('Could not open the save dialog. Try again.'))
+  }
   const a = document.createElement('a')
   a.download = 'openkrea-' + name
   a.href = URL.createObjectURL(blob)
