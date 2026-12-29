@@ -1,13 +1,5 @@
-import {
-  ALL_FORMATS,
-  BlobSource,
-  BufferTarget,
-  Conversion,
-  Input,
-  Output,
-  WebMOutputFormat,
-  Mp4OutputFormat,
-} from 'mediabunny'
+import { encodeFrames } from './media-export.js'
+import { readMovie, readSound } from './movie-reader.js'
 import { get, update } from 'idb-keyval'
 import './movie.css'
 
@@ -28,21 +20,21 @@ function render(source, settings, canvas) {
   ctx.save()
   ctx.filter = settings.filter
   ctx.imageSmoothingQuality = 'high'
-  if (source instanceof HTMLVideoElement) {
-    const w = Math.min(source.videoWidth, (source.videoHeight * width) / height)
-    const h = (w * height) / width
-    ctx.drawImage(
-      source,
-      (source.videoWidth - w) / 2,
-      (source.videoHeight - h) / 2,
-      w,
-      h,
-      0,
-      0,
-      width,
-      height,
-    )
-  } else source.draw(ctx, 0, 0, width, height)
+
+  const w = Math.min(source.videoWidth, (source.videoHeight * width) / height)
+  const h = (w * height) / width
+  ctx.drawImage(
+    source,
+    (source.videoWidth - w) / 2,
+    (source.videoHeight - h) / 2,
+    w,
+    h,
+    0,
+    0,
+    width,
+    height,
+  )
+
   ctx.restore()
   if (settings.title) {
     ctx.fillStyle = settings.color
@@ -57,53 +49,24 @@ function render(source, settings, canvas) {
 }
 
 export async function convertMovie(file, settings, progress, signal) {
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
-  const webm = settings.format === 'webm'
-  const output = new Output({
-    format: webm ? new WebMOutputFormat() : new Mp4OutputFormat(),
-    target: new BufferTarget(),
-  })
-  const canvas = Object.assign(document.createElement('canvas'), {
-    width: settings.width,
-    height: settings.height,
-  })
+  const reader = await readMovie(file, signal)
   try {
-    const conversion = await Conversion.init({
-      input,
-      output,
-      trim: { start: settings.start, end: settings.end },
-      video: {
-        width: settings.width,
-        height: settings.height,
-        fit: 'cover',
-        codec: webm ? 'vp9' : 'avc',
-        process: (sample) => render(sample, settings, canvas),
-      },
-      audio: settings.mute ? { discard: true } : { codec: webm ? 'opus' : 'aac' },
+    const canvas = Object.assign(document.createElement('canvas'), {
+      width: settings.width,
+      height: settings.height,
     })
-    if (!conversion.isValid || !conversion.utilizedTracks.some((track) => track.isVideoTrack()))
-      throw Error(
-        'This browser cannot encode this format. Try a different output format or Chrome.',
-      )
-    if (
-      !settings.mute &&
-      (await input.getPrimaryAudioTrack()) &&
-      !conversion.utilizedTracks.some((track) => track.isAudioTrack())
-    )
-      throw Error('Audio conversion unavailable. Try WebM or select Mute.')
-    signal.throwIfAborted()
-    const cancel = () => void conversion.cancel().catch(() => {})
-    signal.addEventListener('abort', cancel, { once: true })
-    try {
-      conversion.onProgress = progress
-      await conversion.execute()
-      signal.throwIfAborted()
-      return new Blob([output.target.buffer], { type: webm ? 'video/webm' : 'video/mp4' })
-    } finally {
-      signal.removeEventListener('abort', cancel)
-    }
+    const audio = await readSound(reader.video, file, settings, signal)
+    return await encodeFrames({
+      canvas,
+      signal,
+      audio,
+      format: settings.format,
+      total: settings.end - settings.start,
+      draw: async (time) => render(await reader.seek(settings.start + time), settings, canvas),
+      progress: (percent) => progress(percent / 100),
+    })
   } finally {
-    input.dispose()
+    reader.close()
   }
 }
 
@@ -219,15 +182,9 @@ export function movie({ screen, id, db, signal, save, keep, toast, go, sourceVid
     try {
       if (!blob.type.startsWith('video/') || blob.size > 250 * 1024 * 1024)
         throw Error('Choose a video under 250 MB.')
-      const probe = new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) })
-      let duration
-      try {
-        duration = await probe.computeDuration()
-      } finally {
-        probe.dispose()
-      }
-      if (!Number.isFinite(duration) || duration <= 0)
-        throw Error('This video has no readable duration.')
+      const probe = await readMovie(blob, signal)
+      const duration = probe.duration
+      probe.close()
       if (signal.aborted || turn !== opened) return
       if (url) URL.revokeObjectURL(url)
       file = blob

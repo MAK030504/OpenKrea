@@ -23,14 +23,16 @@
     "konva": "10.14.0",
     "lucide": "1.96.0",
     "magic-wand-tool": "1.1.7",
-    "mediabunny": "1.66.8",
+    "mp4-muxer": "5.2.2",
     "onnxruntime-web": "1.30.0",
     "parse5": "8.1.1",
     "three": "0.188.0",
-    "wavesurfer.js": "8.1.7"
+    "wavesurfer.js": "8.1.7",
+    "webm-muxer": "5.1.4"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",
+    "mediabunny": "1.66.8",
     "vite": "8.4.6"
   }
 }

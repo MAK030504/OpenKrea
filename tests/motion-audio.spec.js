@@ -240,3 +240,58 @@ test('a missing audio encoder blocks rendering unless silent output is explicitl
   expect(await media.getPrimaryVideoTrack()).toBeTruthy()
   media.dispose()
 })
+
+test('Video Editor can cancel, retry and trim a Motion soundtrack with its picture', async ({
+  page: p,
+}) => {
+  await importAudio(p)
+  await button(p, 'export').click()
+  await field(p, 'Video format').selectOption('webm')
+  await field(p, 'Export resolution').selectOption('360')
+  await button(p, 'render').click()
+  await expect(status(p)).toContainText('Ready · WEBM', { timeout: 11000 })
+  const buffer = await download(p, 'download')
+  await p.goto('./#video-editor')
+  await field(p, 'Choose video').setInputFiles({
+    name: 'motion.webm',
+    mimeType: 'video/webm',
+    buffer,
+  })
+  const state = p.locator('.movieProps [role=status]')
+  await expect(state).toContainText('Ready · ')
+  await p.locator('[name=start]').fill('0.25')
+  await p.locator('[name=end]').fill('0.85')
+  await p.locator('[data-export]').click()
+  await p.locator('[data-cancel]').click()
+  await expect(state).toHaveText('Render cancelled.')
+  await expect(p.locator('[data-download]')).toBeHidden()
+  for (const muted of [false, true]) {
+    await p.locator('[name=mute]').setChecked(muted)
+    await p.locator('[data-export]').click()
+    await expect(state).toContainText('Ready · ', { timeout: 12000 })
+    const download = p.waitForEvent('download')
+    await p.locator('[data-download]').click()
+    const bytes = await readFile(await (await download).path())
+    const input = new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) })
+    const video = await input.getPrimaryVideoTrack()
+    expect((await video.computePacketStats()).packetCount).toBe(15)
+    expect(await input.computeDuration()).toBeCloseTo(0.6, 1)
+    const audio = await input.getPrimaryAudioTrack()
+    if (muted) expect(audio).toBeNull()
+    else {
+      expect(await audio.getCodec()).toBe('opus')
+      const rms = await p.evaluate(async (encoded) => {
+        const source = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))
+        const audio = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(source.buffer)
+        const channel = audio.getChannelData(0)
+        return [0.1, 0.5].map((time) => {
+          const section = channel.slice(time * audio.sampleRate, (time + 0.07) * audio.sampleRate)
+          return Math.sqrt(section.reduce((sum, v) => sum + v * v, 0) / section.length)
+        })
+      }, bytes.toString('base64'))
+      expect(rms[0]).toBeGreaterThan(0.045)
+      expect(rms[1]).toBeLessThan(0.005)
+    }
+    input.dispose()
+  }
+})

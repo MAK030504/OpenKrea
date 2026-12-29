@@ -1,12 +1,5 @@
-import {
-  AudioBufferSource,
-  canEncodeAudio,
-  CanvasSource,
-  Output,
-  BufferTarget,
-  WebMOutputFormat,
-  Mp4OutputFormat,
-} from 'mediabunny'
+import { encodeFrames } from './media-export.js'
+export { encodeFrames, fps } from './media-export.js'
 
 export const cameras = {
   'Push in': [100, 130, 50, 50, 50, 50],
@@ -17,7 +10,6 @@ export const cameras = {
   'Tilt down': [128, 128, 50, 0, 50, 100],
   Still: [100, 100, 50, 50, 50, 50],
 }
-export const fps = 24
 export function shot(src, move = 'Push in') {
   return { src, move, seconds: 3, transition: 'Dissolve', caption: '', camera: [...cameras[move]] }
 }
@@ -98,61 +90,4 @@ export async function encodeSequence({ canvas, shots, images, total, format, sig
     progress,
     draw: (time) => drawSequence(canvas, shots, images, time),
   })
-}
-
-export async function encodeFrames({ canvas, total, format, signal, progress, draw, audio }) {
-  if (typeof VideoEncoder === 'undefined')
-    throw Error('Video encoding needs WebCodecs. Try a current version of Chrome.')
-  signal.throwIfAborted()
-  const webm = format === 'webm'
-  const output = new Output({
-    format: webm ? new WebMOutputFormat() : new Mp4OutputFormat(),
-    target: new BufferTarget(),
-  })
-  const source = new CanvasSource(canvas, {
-    codec: webm ? 'vp9' : 'avc',
-    bitrate: Math.max(1000000, canvas.width * canvas.height * 4),
-  })
-  output.addVideoTrack(source, { frameRate: fps })
-  let soundtrack
-  if (audio) {
-    const codec = webm ? 'opus' : 'aac'
-    const bitrate = 128000
-    if (
-      !(await canEncodeAudio(codec, {
-        sampleRate: audio.sampleRate,
-        numberOfChannels: audio.numberOfChannels,
-        bitrate,
-      }))
-    ) {
-      throw Error(
-        (webm ? 'Opus' : 'AAC') +
-          ' audio encoding is unavailable. Choose ' +
-          (webm ? 'MP4' : 'WebM') +
-          ' or uncheck Include audio.',
-      )
-    }
-    soundtrack = new AudioBufferSource({ codec, bitrate })
-    output.addAudioTrack(soundtrack)
-  }
-  async function video() {
-    for (let f = 0; f < total * fps; f++) {
-      signal.throwIfAborted()
-      draw(f / fps)
-      await source.add(f / fps, 1 / fps, { keyFrame: f % 48 === 0 })
-      if (f % 6 === 0) progress(Math.floor(((f + 1) * 100) / (total * fps)))
-    }
-  }
-  try {
-    signal.throwIfAborted()
-    await output.start()
-    // WebM and MP4 interleave packets. Keep both encoders draining concurrently.
-    await Promise.all([video(), soundtrack?.add(audio)])
-    signal.throwIfAborted()
-    await output.finalize()
-    return new Blob([output.target.buffer], { type: webm ? 'video/webm' : 'video/mp4' })
-  } catch (e) {
-    await output.cancel().catch(() => {})
-    throw e
-  }
 }
