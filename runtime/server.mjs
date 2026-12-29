@@ -1,3 +1,4 @@
+import { routines } from './adapters/agent-routines.mjs'
 import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { createServer } from 'node:http';
@@ -42,7 +43,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     }
     return { directory, result };
   }
-  return createServer(async (req, res) => {
+  const jobs = routines(selected.agent, deps.agentDatabase)
+  const service = createServer(async (req, res) => {
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(obj));
@@ -83,7 +85,12 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env));
       if (req.url === '/media') return reply(200, await selected.media.run(input, env));
-      if (req.url === '/agent') return reply(200, await selected.agent.run(input));
+      if (req.url === '/agent') {
+        if (input.schedule === true) return reply(200, await jobs.handle(input))
+        const controller = new AbortController()
+        res.once('close', () => controller.abort())
+        return reply(200, await selected.agent.run(input, controller.signal))
+      }
       if (req.url === '/install') {
         if (input.id !== 'z-image' && input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
         const { directory, result } = await status();
@@ -113,6 +120,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       finally { busy = false; }
     } catch (e) { return reply(400, { error: e.message || 'Request failed.' }); }
   });
+  service.once('close', () => jobs.close())
+  return service
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

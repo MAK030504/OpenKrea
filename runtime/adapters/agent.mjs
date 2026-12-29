@@ -3,12 +3,12 @@ export default {
   id: 'agent',
   contract: 'local-chat/1',
   version: '1.0.0',
-  async run({ model, messages }) {
+  async run({ model, messages, maxTokens = 128 }, signal) {
     const call = async (path, data) => {
       const response = await fetch('http://127.0.0.1:11434/api/' + path, {
         method: data ? 'POST' : 'GET',
         redirect: 'error',
-        signal: AbortSignal.timeout(data ? 180000 : 5000),
+        signal: AbortSignal.any([AbortSignal.timeout(data ? 180000 : 5000), ...(signal ? [signal] : [])]),
         headers: { 'Content-Type': 'application/json' },
         body: data && JSON.stringify(data),
       }).catch(() => {
@@ -23,6 +23,7 @@ export default {
     if (!model) return { models }
     if (
       !models.includes(model) ||
+      ![64, 128, 256].includes(maxTokens) ||
       !Array.isArray(messages) ||
       messages.length > 16 ||
       messages.some(
@@ -36,11 +37,12 @@ export default {
     const data = await call('chat', {
       model,
       stream: false,
+      options: { num_predict: maxTokens },
       messages: [
         {
           role: 'system',
           content:
-            'Write a concise production-ready image prompt. Respond with the prompt alone. Do not claim to have run tools.',
+            'Write a concise creative draft following the user’s current instructions. Do not claim to have run tools.',
         },
         ...messages,
       ],
