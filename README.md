@@ -25,9 +25,19 @@
 
 **OpenKrea is a working, browser-first alternative to Krea’s drawing studio.** The editor runs without an account or API key. It saves your editable canvas in the browser and lets you export a project file or PNG. Browser previews use deterministic filters. Neural 2× enhancement runs in the browser. Local diffusion and chat use the [local runner](runtime/README.md).
 
+## Choose where to start
+
+| Where | What you need |
+|---|---|
+| [Browser studio](https://imagine-art.github.io/OpenKrea/) | Open the page to draw, edit, save, export and build workflows. Mini Pixel Art, subject detection and speech can fetch files on first use. Local diffusion needs a separate connection. |
+| [Packaged launcher](https://github.com/imagine-art/OpenKrea/releases/latest) | Choose the archive for your operating system and unzip it. **Start OpenKrea** opens a browser with the local runner connected. ComfyUI and large models are separate installations. The launcher scripts are unsigned. |
+| [Source checkout](#start-drawing) | The development server runs the browser app. Follow the Advanced steps below to run a paired launcher from your own build. |
+
+The website, development server and launcher use separate browser storage. Reopen the same browser profile and local address for your files. Export projects before moving between them.
+
 ## Verified on a Mac with 24 GB of unified memory
 
-These results came from the studio controls. Times cover a single run from pressing the action button to seeing the result. They exclude setup, playback and saving.
+These results came from the production web build and the local launcher run from source on an Apple Silicon Mac. They do not establish performance on other hardware or validate every packaged archive. Times cover a single run from pressing the action button to seeing the result. They exclude setup, playback and saving.
 
 | Tool | Saved result | Elapsed |
 |---|---|---:|
@@ -88,7 +98,7 @@ Open **Files** to [import pictures or a folder](docs/creative-tools.md#files), m
 <details>
 <summary>Advanced · Run a development copy from source</summary>
 
-Use Node.js 22.12 or newer. If you already have the source, start at `npm ci`.
+Use Node.js 22.23 or newer for the app and runner. If you already have the source, start at `npm ci`.
 
 ```sh
 git clone https://github.com/imagine-art/OpenKrea.git
@@ -98,6 +108,16 @@ npm run dev
 ```
 
 Open the local URL printed by Vite. Choose **Realtime canvas** from Home.
+
+For the paired experience from source, stop Vite and run these commands from the repository root. Keep the new terminal window open while using the app.
+
+```sh
+npm run build
+npm ci --prefix runtime --ignore-scripts
+npm run launch --prefix runtime
+```
+
+See [launcher options](runtime/README.md#how-the-launcher-works) for service discovery and model directories.
 
 </details>
 
@@ -147,7 +167,7 @@ Start at the [model selection screen](https://imagine-art.github.io/OpenKrea/) o
 4. If you see **Get ComfyUI Desktop**, [install the separate app](https://www.comfy.org/download) and open it. On computers without automatic startup, open ComfyUI yourself. Reopen the studio if it asks you to.
 5. Choose **Download 12.2 GB** if prompted. Leave the app open during verification. Choose **Use Z-Image Turbo**, write an image prompt and press Enter. For a larger picture, open the sliders and choose **Full · 768 px** or **Full · 1024 px** under Detail. Draft uses 512 px on the long side. Find your result in **Files**.
 
-Project storage is separate for each browser origin. Export work you want to move between the web studio and local app. The app package excludes ComfyUI and model weights.
+Project storage is separate for each browser origin. Export work you want to move between the web studio and local app. The app package includes the small neural upscaler. ComfyUI and the large image and video model files are separate.
 
 <details>
 <summary>Advanced · Connect manually, inspect hardware or choose a custom checkpoint</summary>
