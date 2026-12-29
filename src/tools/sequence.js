@@ -1,7 +1,8 @@
-import { get, set, update } from 'idb-keyval'
+import { update } from 'idb-keyval'
 import { loadImage } from './references.js'
 import { cameras, shot, drawSequence, dimensions, encodeSequence, locate } from './shot-render.js'
 import { sequenceAudio } from './sequence-audio.js'
+import { readProject, saveProject } from './saved-projects.js'
 import './sequence.css'
 const project = 'video-sequence-v1'
 const options = (items) => items.map((item) => '<option>' + item + '</option>').join('')
@@ -20,7 +21,7 @@ export async function sequence({
   routeData,
 }) {
   const data = routeData.restore
-    ? await get(project, db)
+    ? await readProject(db, project, routeData.restore).catch(() => null)
     : routeData.resume
       ? state.sequence
       : {
@@ -43,6 +44,8 @@ export async function sequence({
     return openTool('video')
   }
   const { shots } = data
+  // Saving again updates this project only. A new sequence gets its own entry.
+  data.id = routeData.restore || data.id || crypto.randomUUID()
   state.sequence = data
   const images = new Map()
   screen.innerHTML = '<div class="sequence"><p>Opening shots…</p></div>'
@@ -326,7 +329,7 @@ export async function sequence({
   btn('back').onclick = () => openTool('video')
   btn('store').onclick = async () => {
     try {
-      await set(project, data, db)
+      await saveProject(db, project, { id: data.id, name: data.name, canvas }, data)
       note('Project saved in this browser.')
     } catch {
       note('Storage full. Make a smaller project.')
