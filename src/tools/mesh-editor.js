@@ -8,6 +8,7 @@ import { saveView } from './save-view.js'
 
 const projectKey = 'mesh-project-v1'
 const linked = (id) => 'mesh-layer-v1-' + id
+const layerKey = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)
 const origin = { eye: [0.75, -1.8, 5.65], target: [0, 0, 0] }
 const settings = ['depth', 'material', 'meshTint', 'meshMatte', 'meshMetal', 'meshAngle',
   'meshCells', 'meshCutoff', 'meshCompare', 'toMesh']
@@ -86,6 +87,10 @@ export async function meshEditor({
   }
   let images = new Map()
   let layerId = null
+  function linkLayer(id) {
+    layerId = layerKey(id) ? id : null
+    $('meshLive').textContent = layerId ? 'Update Realtime layer' : 'Send to Realtime'
+  }
   function prompt() {
     $('meshSubmit').textContent = $('toMesh').value.trim()
       ? 'Open in Image'
@@ -194,11 +199,11 @@ export async function meshEditor({
     if (signal.aborted) return
     $('meshOpen').hidden = !saved.includes(projectKey)
     const key = params.get('layer')
-    if (key && /^[a-f0-9-]{36}$/.test(key)) {
+    if (layerKey(key)) {
       const linkedDoc = await get(linked(key), db)
       if (linkedDoc) {
         linkedProject = reopen(linkedDoc, false)
-        layerId = key
+        linkLayer(key)
       } else toast('This layer was created in a different browser. Open its source picture here.')
     }
   } catch {
@@ -209,7 +214,7 @@ export async function meshEditor({
     history.resume(linkedProject)
     buttons()
   } else {
-    layerId = null
+    linkLayer(null)
     if (linkedProject && !signal.aborted) toast('Could not reopen this layer. Choose its source picture again.')
     if (await show(defaults, false)) history.push(doc)
   }
@@ -227,7 +232,7 @@ export async function meshEditor({
     button.disabled = true
     const revision = doc
     try {
-      await set(projectKey, capture(), db)
+      await set(projectKey, { ...capture(), layerId }, db)
       if (!signal.aborted) {
         $('meshOpen').hidden = false
         if (revision === doc) info.textContent = 'Project saved in this browser.'
@@ -242,9 +247,13 @@ export async function meshEditor({
   $('meshOpen').onclick = async () => {
     host.inert = true
     try {
-      const stack = reopen(await get(projectKey, db), doc.paid)
+      const saved = await get(projectKey, db)
+      const stack = reopen(saved, doc.paid)
       if (await show(stack.states[stack.index], false)) {
         history.resume(stack)
+        // Opening a different project must not overwrite the layer that
+        // originally launched the editor. Old saves have no layer link.
+        linkLayer(saved.layerId)
         buttons()
         info.textContent = 'Saved project restored. ' + info.textContent
       }
@@ -321,7 +330,6 @@ export async function meshEditor({
       })
     }
   }
-  if (layerId) $('meshLive').textContent = 'Update Realtime layer'
   $('meshLive').onclick = async () => {
     const key = crypto.randomUUID()
     const background = scene.background
