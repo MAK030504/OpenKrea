@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, request } from 'node:http'
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { serve } from '../launch.mjs'
@@ -34,8 +34,14 @@ test('launcher keeps pairing out of public responses and restricts ComfyUI to th
     }),
   )
   const origin = 'http://127.0.0.1:8789'
+  const speechDirectory = await mkdtemp(join(tmpdir(), 'studio-speech-'))
+  t.after(() => rm(speechDirectory, { recursive: true, force: true }))
+  await mkdir(join(speechDirectory, 'voices'))
+  await writeFile(join(speechDirectory, 'voices/af_heart.bin'), Buffer.alloc(522240, 88))
+  await writeFile(join(speechDirectory, 'cmudict.dict'), 'truncated')
+  await writeFile(join(speechDirectory, 'private'), 'never serve')
   const base = await listen(
-    serve({ directory, html: '<head></head>', token: 'test-session', origin, comfyOrigin }),
+    serve({ directory, html: '<head></head>', token: 'test-session', origin, comfyOrigin, speechDirectory }),
   )
   const get = (path, headers = {}, method = 'GET') =>
     new Promise((resolve, reject) => {
@@ -51,6 +57,18 @@ test('launcher keeps pairing out of public responses and restricts ComfyUI to th
   assert.equal((await get('/asset.js')).data, 'public')
   assert.equal((await get('/runtime/server.mjs')).code, 404)
   const script = { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' }
+  const voice = '/__models/kokoro/voices/af_heart.bin'
+  assert.equal((await get(voice)).code, 403)
+  assert.equal((await get(voice, { 'sec-fetch-site': 'cross-site' })).code, 403)
+  assert.equal((await get(voice, script, 'POST')).code, 403)
+  const head = await get(voice, script, 'HEAD')
+  assert.equal(head.headers['content-length'], '522240')
+  assert.equal(head.data, '')
+  const bytes = await get(voice, { 'sec-fetch-site': 'same-origin' })
+  assert.equal(bytes.data.length, 522240)
+  assert.equal(bytes.headers['cache-control'], 'no-store')
+  for (const name of ['private', 'voices/../private', 'cmudict.dict', 'onnx/model_q8f16.onnx'])
+    assert.equal((await get('/__models/kokoro/' + name, script)).code, 404)
   const entry = '/.studio.js'
   for (const bad of [
     {},

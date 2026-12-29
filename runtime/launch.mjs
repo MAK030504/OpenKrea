@@ -1,3 +1,5 @@
+import { open as openFile } from 'node:fs/promises'
+import { constants as flags } from 'node:fs'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -98,8 +100,37 @@ async function discover() {
   }
 }
 
+// Only expose the three shared speech assets. Never mount the models directory.
+// The browser verifies each pinned SHA-256 before creating its ONNX session.
+const speech = new Map([
+  ['cmudict.dict', 3618488],
+  ['voices/af_heart.bin', 522240],
+  ['onnx/model_q8f16.onnx', 86033585],
+])
+async function serveSpeech(path, home, method, res) {
+  const name = path.slice('/__models/kokoro/'.length)
+  if (!home || !speech.has(name)) return res.writeHead(404).end()
+  let file
+  try {
+    file = await openFile(join(home, name), flags.O_RDONLY | (flags.O_NOFOLLOW || 0))
+    const info = await file.stat()
+    if (!info.isFile() || info.size !== speech.get(name)) return res.writeHead(404).end()
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': info.size })
+    if (method === 'HEAD') return res.end()
+    const stream = file.createReadStream()
+    file = undefined // The stream owns the descriptor, including on early disconnect.
+    res.once('close', () => stream.destroy())
+    stream.on('error', () => res.destroy()).pipe(res)
+  } catch {
+    if (res.headersSent) res.destroy()
+    else res.writeHead(404).end()
+  } finally {
+    if (file) await file.close().catch(() => {})
+  }
+}
+
 // Keep the studio's private session out of public builds, URLs, logs and saved settings.
-export function serve({ directory, html, token, origin, comfyOrigin }) {
+export function serve({ directory, html, token, origin, comfyOrigin, speechDirectory }) {
   const assets = sirv(directory, { etag: true, maxAge: 0 })
   const page = html.replace(/<head>/i, '<head><script src="/.studio.js"></script>')
   const proxy = createProxyServer({
@@ -137,6 +168,11 @@ export function serve({ directory, html, token, origin, comfyOrigin }) {
       return deny()
     const path = req.url.split('?')[0]
     const same = headers['sec-fetch-site'] === 'same-origin'
+    if (path.startsWith('/__models/')) {
+      if (!same || !['GET', 'HEAD'].includes(req.method)) return deny()
+      if (!path.startsWith('/__models/kokoro/')) return res.writeHead(404).end()
+      return void serveSpeech(path, speechDirectory, req.method, res)
+    }
     if (path === '/.studio.js') {
       if (!same || req.method !== 'GET' || headers['sec-fetch-dest'] !== 'script') return deny()
       const config = { token, origin, comfy: base + '/__comfy' }
@@ -174,7 +210,7 @@ export function serve({ directory, html, token, origin, comfyOrigin }) {
   })
 }
 
-export async function launch() {
+export async function launch({ localPort = port } = {}) {
   process.umask(0o077)
   const directory = (await stat(file('../site')).catch(() => null))?.isDirectory()
     ? file('../site')
@@ -183,6 +219,8 @@ export async function launch() {
     throw Error('Build the web app first or download the complete studio ZIP.')
   })
   await discover()
+  const { checkpointDir } = await import('./models.mjs')
+  const checkpoints = await checkpointDir()
   const { runner } = await import('./server.mjs')
   const { comfyOrigin } = await import('./transport.mjs')
   const token = randomBytes(32).toString('base64url')
@@ -196,10 +234,11 @@ export async function launch() {
       token,
       origin: 'http://' + host + ':' + api.address().port,
       comfyOrigin,
+      speechDirectory: checkpoints && join(checkpoints, '..', 'audio', 'kokoro'),
     })
-    ui.listen(port, host)
+    ui.listen(localPort, host)
     await once(ui, 'listening')
-    const url = 'http://' + host + ':' + port + '/'
+    const url = 'http://' + host + ':' + ui.address().port + '/'
     console.log(
       studio +
         ' is ready. Open ' +
