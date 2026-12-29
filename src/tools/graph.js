@@ -14,6 +14,7 @@ import {
   promptControls,
   readPrompt,
   renderGraph,
+  draftGraph,
   portableGraph,
   processNode,
   releaseKey,
@@ -313,9 +314,11 @@ export async function graph({
     cache.clear()
     const ids = new Map(entries.map((n) => [n.id, add(n)]))
     for (const n of entries)
-      n.parents.forEach(([pid], i) =>
-        flow.addConnection(ids.get(pid), ids.get(n.id), 'output_1', 'input_' + (i + 1)),
-      )
+      n.parents.forEach(([pid], i) => {
+        // A saved draft can have an input without a wire.
+        if (ids.has(pid))
+          flow.addConnection(ids.get(pid), ids.get(n.id), 'output_1', 'input_' + (i + 1))
+      })
     loading = false
     for (const entry of entries) {
       const local =
@@ -327,7 +330,14 @@ export async function graph({
       }
     }
     layout.restore(savedLayout, ids)
-    appForm = portableForm(snapshot(), savedForm, { ids })
+    try {
+      appForm = portableForm(snapshot(), savedForm, { ids })
+    } catch {
+      // The form of a draft waits for its missing output.
+      appForm = savedForm
+        .filter((field) => ids.has(field.id))
+        .map((field) => ({ ...field, id: ids.get(field.id) }))
+    }
     fit.click()
     execute()
   }
@@ -462,7 +472,18 @@ export async function graph({
   save.onclick = async () => {
     try {
       mediaReady(mount)
-      const entries = portableGraph(snapshot())
+      const graph = snapshot()
+      let entries,
+        form,
+        issue = ''
+      try {
+        entries = portableGraph(graph)
+        form = portableForm(entries, appForm)
+      } catch (error) {
+        issue = error.message
+        entries = draftGraph(graph)
+        form = appForm
+      }
       for (const n of entries)
         if (n.type === 'input') n.image = processNode(n, [], sources.get(n.id)).toDataURL()
         else if (n.type === 'recording' && sources.get(n.id)) n.sound = sources.get(n.id)
@@ -472,7 +493,8 @@ export async function graph({
         name,
         id: projectId,
         entries,
-        form: portableForm(entries, appForm),
+        form,
+        draft: issue ? true : undefined,
         layout: layout.save(),
         at: Date.now(),
       }
@@ -482,7 +504,7 @@ export async function graph({
         db,
       )
       await set('graph-v1', project, db)
-      toast('Graph saved in this browser.')
+      toast(issue ? 'Draft saved. To run it: ' + issue : 'Graph saved in this browser.')
     } catch (e) {
       note(e.message)
     }
