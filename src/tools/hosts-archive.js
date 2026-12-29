@@ -1,6 +1,46 @@
 import { zipSync, strToU8 } from 'fflate'
 
+const panel = {
+  main: 'manifest.json',
+  shared: ['adobe'],
+  kind: 'Panel',
+}
+const panelSetup = host => 'Unzip the plug-in. Open ' + host + ' and the UXP Developer Tool. Choose Add Plugin, select manifest.json, then Load. Open OpenKrea from Plugins.'
+const script = { main: 'OpenKrea.jsx', kind: 'Script' }
+
 export const apps = [
+  {
+    ...panel,
+    id: 'photoshop',
+    label: 'Photoshop',
+    setup: panelSetup('Photoshop 24 or later'),
+    take: 'Select layers. Choose Export PNG and save a new file. Only the chosen layers are exported, at the size of your document.',
+    put: 'Activate the original document and choose Bring back a PNG. The edited image appears on a new layer.',
+  },
+  {
+    ...script,
+    id: 'illustrator',
+    label: 'Illustrator',
+    setup: 'Unzip the plug-in. In Illustrator choose File → Scripts → Other Script, then OpenKrea.jsx.',
+    take: 'Select objects and run the script. Choose Export selected objects and save a new PNG. This uses the clipboard.',
+    put: 'Run the script again with your objects selected. Choose Place an edited copy. The PNG is embedded at the top left of the selection.',
+  },
+  {
+    ...script,
+    id: 'after-effects',
+    label: 'After Effects',
+    setup: 'Unzip the plug-in. In After Effects open a composition. Choose File → Scripts → Run Script File and open OpenKrea.jsx.',
+    take: 'Move to the frame you want. Run the script, choose Export current frame and save a new PNG.',
+    put: 'At the same time in the composition, run the script again and choose Add edited frame. The new layer lasts one frame. Keep the PNG in place.',
+  },
+  {
+    ...panel,
+    id: 'premiere',
+    label: 'Premiere Pro',
+    setup: panelSetup('Premiere Pro 26 or later'),
+    take: 'Move the playhead to the frame you want. Choose Export PNG and select your folder.',
+    put: 'Choose Bring back a PNG. The edit appears as a new still in the project bin. Keep the PNG in place.',
+  },
   {
     id: 'blender',
     label: 'Blender',
