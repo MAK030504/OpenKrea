@@ -73,6 +73,7 @@ export function home({
       ['audio', photos[11]],
       ['lipsync', photos[5]],
       ['recast', photos[10]],
+      ['motion-transfer', photos[13]],
       ['ad-studio', teapot],
       ['vectorize', photos[2]],
       ['3d', photos[12]],

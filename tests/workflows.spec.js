@@ -85,7 +85,8 @@ test('model search opens settings for the installed checkpoint without submittin
 }) => {
   const jobs = await mock(page)
   await page.goto('./#home')
-  await expect(page.locator('.modelTile')).toHaveCount(16)
+  await expect(page.locator('.modelTile')).toHaveCount(17)
+  await expect(page.locator('.modelTile').filter({ hasText: 'Kling 2.6' })).toContainText('Paid · Key required')
   await page.getByLabel('Model provider').selectOption('ComfyUI')
   await expect(page.locator('.modelTile')).toHaveCount(3)
   await expect(page.locator('.modelTile').first()).toContainText('Z-Image Turbo')

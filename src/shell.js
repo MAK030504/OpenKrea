@@ -285,7 +285,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     }
     const shortcuts = {
       image: ['retouch', 'moodboards', 'style', 'train', 'realtime'],
-      video: ['film', 'animate', 'video-editor', 'lipsync', 'recast'],
+      video: ['film', 'animate', 'video-editor', 'lipsync', 'recast', 'motion-transfer'],
       enhancer: ['video-enhancer', 'remove', 'vectorize'],
       ads: ['ad-studio', 'remove', 'moodboards'],
       edit: ['retouch', 'remove', 'vectorize', 'realtime'],

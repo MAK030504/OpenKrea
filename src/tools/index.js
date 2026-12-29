@@ -29,6 +29,7 @@ import {
   FileVideo,
   AudioWaveform,
   UsersRound,
+  PersonStanding,
   PaintbrushVertical,
   GalleryHorizontalEnd,
   BetweenHorizontalStart,
@@ -263,6 +264,14 @@ export const builtinTools = {
     label: 'Video Recast',
     icon: UsersRound,
     color: '#c160ad',
+    mount: media,
+  },
+  'motion-transfer': {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Motion transfer',
+    icon: PersonStanding,
+    color: '#bc6fd1',
     mount: media,
   },
   film: {

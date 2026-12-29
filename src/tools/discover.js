@@ -44,6 +44,7 @@ export const catalog = [
   ['Wan 2.2 · 14B', 'film', 'fal', 'Text to video', 4],
   ['Wan 2.2 · 5B', 'animate', 'fal', 'Animate a photo', 6],
   ['Kling O1', 'recast', 'fal', 'Video recast', 5],
+  ['Kling 2.6 Pro · Motion control', 'motion-transfer', 'fal', 'Motion transfer', 13],
   ['Sync Lipsync v2', 'lipsync', 'fal', 'Video lipsync', 13],
   ['BiRefNet v2', 'remove', 'fal', 'Cut out a subject', 14],
   ['RDN 2×', 'enhancer', 'Browser', 'Neural image upscale', 1],
@@ -215,13 +216,13 @@ export function discover({ screen, $, ico, openTool, state }) {
       card.append(spec)
       card.onclick = () => {
         if (route === 'video') return openTool('video', { localClip: true })
-        if (route === 'speech' && host === 'fal') location.hash = 'speech?provider=fal'
+        if (['speech','remove'].includes(route) && host === 'fal') location.hash = route + '?provider=fal'
         else openTool(route, { engine, checkpoint, compose: true })
       }
       const list =
         route === 'image'
           ? images
-          : ['film', 'animate', 'recast', 'lipsync', 'video'].includes(route)
+          : ['film', 'animate', 'recast', 'lipsync', 'motion-transfer', 'video'].includes(route)
             ? videos
             : rest
       list.append(card)
