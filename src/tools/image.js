@@ -9,6 +9,14 @@ import {
   SlidersHorizontal,
 } from 'lucide'
 import { drawSprite } from '../local/sprite.js'
+import {
+  aspects,
+  modelChoice,
+  privateInputs,
+  retryInputs,
+  readSettings,
+  saveSettings,
+} from './image-actions.js'
 import { imageSessions } from './image-sessions.js'
 import { colab } from './colab.js'
 import { blendReferences, dimensions, loadImage, promptWithStyle, styles } from './references.js'
@@ -71,7 +79,7 @@ export function imageView({
           <button id="imageModel">Choose model</button>
           <button id="pickRef" title="Current canvas, Files or examples">${ico(ImagePlus)} Image prompt</button>
           <button id="uploadRef" title="Upload reference">${ico(Upload)}</button>
-          <select id="imageAspect" aria-label="Aspect ratio">${options(['1:1', '4:5', '5:4', '2:3', '3:2', '9:16', '16:9'])}</select>
+          <select id="imageAspect" aria-label="Aspect ratio">${options(aspects)}</select>
           <select id="imageStyle" aria-label="Prompt style">${options(Object.keys(styles))}</select>
           <button id="drawRef" title="Sketch to image">${ico(Paintbrush)}</button>
           <button id="moreSettings" title="Seed and variations" aria-expanded="false">${ico(SlidersHorizontal)}</button>
@@ -130,25 +138,68 @@ export function imageView({
       return blendReferences(images, dimensions(state.aspect, 1024), state.mix)
     },
   })
+  function loadPrompt(draft, recipe) {
+    state.draft = description.value = draft
+    state.style = $('imageStyle').value = recipe?.style || 'No style'
+    if (recipe) {
+      state.seed = $('imageSeed').value = recipe.seed == null ? '' : String(recipe.seed)
+      state.aspect = $('imageAspect').value = recipe.aspect || '1:1'
+      state.quality = $('imageQuality').value = recipe.quality || '512'
+      state.count = $('imageCount').value = '1'
+      if (recipe.referenceCount) {
+        state.mix = $('referenceMix').value = String(recipe.mix)
+        state.redraw = $('referenceStrength').value = String(recipe.redraw)
+      }
+    }
+    refresh()
+    description.focus()
+  }
+  async function retry(item) {
+    if (busy || signal.aborted) return
+    const { recipe } = item
+    try {
+      const refs = retryInputs(item, runner, listFiles())
+      state.refs = refs
+      loadPrompt(recipe.draft, recipe)
+      const loaded = await references()
+      if (signal.aborted || !loaded || busy) return
+      // The model, linked files or controls might have changed during decode.
+      retryInputs(item, runner, listFiles())
+      if (
+        state.draft !== recipe.draft ||
+        state.style !== recipe.style ||
+        state.seed !== (recipe.seed == null ? '' : String(recipe.seed)) ||
+        state.aspect !== (recipe.aspect || '1:1') ||
+        state.quality !== (recipe.quality || '512') ||
+        state.count !== '1' ||
+        (refs.length && (+state.mix !== recipe.mix || +state.redraw !== recipe.redraw))
+      )
+        return toast('Settings changed. Review the draft before generating.')
+      $('submit').click()
+    } catch (error) {
+      toast(error.message)
+    }
+  }
   const sessions = imageSessions(
-    { $, db, listFiles, signal, toast, cards },
-    (article, { title, recipe, prompt }) => {
+    { $, db, listFiles, signal, toast, cards, save },
+    (article, item) => {
+      const { title, recipe, prompt } = item
       const reuse = document.createElement('button')
       reuse.textContent = 'Reuse prompt'
-      reuse.onclick = () => {
-        state.draft = description.value = prompt || recipe?.draft || title
-        state.style = $('imageStyle').value = recipe?.style || 'No style'
-        if (recipe) {
-          state.seed = $('imageSeed').value = recipe.seed == null ? '' : String(recipe.seed)
-          state.aspect = $('imageAspect').value = recipe.aspect || '1:1'
-          state.quality = $('imageQuality').value = recipe.quality || '512'
-          state.count = $('imageCount').value = '1'
-        }
-        refresh()
-        description.focus()
-      }
+      reuse.onclick = () => loadPrompt(prompt || recipe?.draft || title, recipe)
       article.querySelector('.cardActions').prepend(reuse)
       if (recipe) {
+        if (recipe.model) {
+          const again = document.createElement('button')
+          again.textContent = 'Retry'
+          again.title = 'Use ' + recipe.model + ' and the same settings'
+          again.onclick = () => retry(item)
+          const share = document.createElement('button')
+          share.textContent = 'Share settings'
+          share.title = 'Save prompt and settings to a JSON file without reference images'
+          share.onclick = () => saveSettings(save, recipe)
+          reuse.after(again, share)
+        }
         const info = document.createElement('small')
         info.textContent = [
           recipe.pixel ? '16 × 16' : recipe.aspect,
@@ -161,6 +212,31 @@ export function imageView({
       }
     },
   )
+  $('loadImageSettings').onclick = () => $('imageSettingsFile').click()
+  $('imageSettingsFile').onchange = async (event) => {
+    const input = event.target
+    const file = input.files[0]
+    input.value = ''
+    if (!file || busy) return
+    try {
+      const draft = await readSettings(file)
+      if (signal.aborted || busy) return
+      state.refs = []
+      loadPrompt(draft.draft, draft)
+      await references()
+      if (!signal.aborted)
+        toast(
+          'Loaded settings for ' +
+            draft.model +
+            '. ' +
+            (draft.referenceCount
+              ? 'Add ' + draft.referenceCount + ' reference image(s) and review.'
+              : 'Review the draft before generating.'),
+        )
+    } catch (error) {
+      if (!signal.aborted) toast(error.message)
+    }
+  }
   function refresh() {
     const hasRefs = !!state.refs.length
     const provider = runner.mode()
@@ -235,6 +311,7 @@ export function imageView({
       images = loaded
       ready = true
       refresh()
+      return true
     } catch {
       if (!signal.aborted && revision === current)
         toast('Remove the unreadable reference and try another image.')
@@ -299,7 +376,19 @@ export function imageView({
       busy = true
       refresh()
       const group = await sessions.begin()
-      if (cloud()) return runner.text(prompt, { ...group, draft, style, provider: runner.mode() })
+      const model = modelChoice(runner)
+      if (cloud())
+        return runner.text(prompt, {
+          ...group,
+          draft,
+          style,
+          provider: runner.mode(),
+          model,
+          referenceCount: 0,
+        })
+      const generationContext = privateInputs(runner, state.refs, listFiles())
+      const referenceCount = state.refs.length
+      const mix = withImage ? +state.mix : undefined
       const initial = readSeed()
       const quality = turbo() ? state.quality : undefined
       const data = { prompt, ...size() }
@@ -319,14 +408,28 @@ export function imageView({
               },
             })
           : await runner.local({ ...data, seed })
-        const recipe = { ...group, draft, seed, style, aspect, pixel: sprite, quality }
+        const recipe = {
+          ...group,
+          draft,
+          seed,
+          style,
+          aspect,
+          pixel: sprite,
+          quality,
+          model,
+          referenceCount,
+          mix,
+          redraw: withImage ? +redraw : undefined,
+        }
         if (signal.aborted) {
           window.dispatchEvent(
-            new CustomEvent('new-image', { detail: { src: image.src, title: draft, recipe } }),
+            new CustomEvent('new-image', {
+              detail: { src: image.src, title: draft, recipe, generationContext },
+            }),
           )
           return
         }
-        keep(image.src, draft, 'generation', recipe)
+        keep(image.src, draft, 'generation', recipe, generationContext)
         sessions.draw()
         $('desk').scrollTop = 0
       }

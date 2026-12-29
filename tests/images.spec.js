@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { unzipSync, strFromU8 } from 'fflate'
 
 async function installMock(page, delay) {
   const calls = []
@@ -600,3 +601,131 @@ for (const width of [1440, 390]) {
     },
   )
 }
+
+async function saveResult(page, button) {
+  const downloading = page.waitForEvent('download')
+  await button.click()
+  return readFile(await (await downloading).path())
+}
+
+test('image actions retry original inputs, export a batch and share only reviewed settings', async ({
+  page,
+}) => {
+  await page.goto('./#image')
+  const calls = await installMock(page)
+  await reference(page, 0)
+  await reference(page, 2)
+  await page.locator('#referenceMix').fill('27')
+  await page.locator('#referenceStrength').fill('74')
+  await page.locator('#description').fill('Two piers at sunset')
+  await page.locator('#imageStyle').selectOption('Clay')
+  await page.locator('#imageAspect').selectOption('4:5')
+  await page.locator('#moreSettings').click()
+  await page.locator('#imageSeed').fill('987')
+  await page.locator('#imageCount').selectOption('2')
+  await pair(page)
+  await page.locator('#submit').click()
+  const results = page.locator('#imageHistory article')
+  await expect(results).toHaveCount(2)
+  await results.first().locator('[data-act=fav]').click()
+  const bytes = await saveResult(page, page.getByText('Download ZIP', { exact: true }))
+  const images = Object.values(unzipSync(bytes))
+  expect(images).toHaveLength(2)
+  for (const image of images)
+    expect([...image.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+  const settings = JSON.parse(await saveResult(page, results.first().getByText('Share settings')))
+  expect(settings).toEqual({
+    format: 'openkrea-settings/1',
+    prompt: 'Two piers at sunset',
+    model: 'SDXL Base',
+    style: 'Clay',
+    aspect: '4:5',
+    seed: 988,
+    referenceCount: 2,
+    quality: null,
+    mix: 27,
+    redraw: 74,
+  })
+  await page.reload()
+  await expect(results.first().locator('[data-act=fav]')).toHaveClass(/marked/)
+  await results.first().getByText('Retry').click()
+  await expect(page.locator('#toast')).toContainText('Choose SDXL Base')
+  expect(calls).toHaveLength(2)
+  await pair(page)
+  await results.first().getByText('Retry').click()
+  await expect(results).toHaveCount(3)
+  expect(calls[2]).toEqual(calls[1])
+  await expect(page.locator('#references img')).toHaveCount(2)
+  await page.locator('#description').fill('Unchanged draft')
+  async function load(parameters) {
+    const picker = page.waitForEvent('filechooser')
+    await page.locator('#loadImageSettings').click()
+    await (
+      await picker
+    ).setFiles({
+      name: 'settings.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(parameters)),
+    })
+  }
+  await load({ ...settings, image: 'https://untrusted.invalid/secret' })
+  await expect(page.locator('#toast')).toContainText('valid OpenKrea')
+  await expect(page.locator('#description')).toHaveValue('Unchanged draft')
+  await load(settings)
+  await expect(page.locator('#description')).toHaveValue('Two piers at sunset')
+  await expect(page.locator('#imageSeed')).toHaveValue('988')
+  await expect(page.locator('#references img')).toHaveCount(0)
+  await expect(page.locator('#toast')).toContainText('Add 2 reference')
+  await page.goto('./#files')
+  await expect(page.locator('#filesList article')).toHaveCount(3)
+  const project = unzipSync(await saveResult(page, page.locator('#exportFiles')))
+  const meta = strFromU8(project['index.json'])
+  expect(meta).not.toMatch(/generationContext|snapshot|data:image|safetensors|\.jpg/)
+  expect(JSON.parse(meta)).toHaveLength(3)
+  expect(calls).toHaveLength(3)
+})
+
+test('retrying a hosted result always reopens review without billing on cancellation', async ({
+  page,
+}) => {
+  await page.goto('./#image')
+  const calls = await installMock(page)
+  await pair(page, 'fal')
+  await page.locator('#description').fill('Sailing at dusk')
+  await page.locator('#submit').click()
+  await page.locator('#confirm').click()
+  await page.locator('#imageHistory').getByText('Retry').click()
+  await expect(page.locator('#bill')).toBeVisible()
+  await page.locator('#cancel').click()
+  expect(calls).toEqual([{ provider: 'fal', prompt: 'Sailing at dusk' }])
+})
+
+test('mobile retry waits for a missing Files reference to be restored', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./#image')
+  const calls = await installMock(page)
+  await pair(page)
+  await page.locator('#description').fill('First')
+  await page.locator('#submit').click()
+  const rows = page.locator('#imageHistory article')
+  await expect(rows).toHaveCount(1)
+  await rows.first().locator('[data-act=image]').click()
+  await expect(page.locator('#dropMix canvas')).toBeVisible()
+  await page.locator('#description').fill('Second')
+  await page.locator('#submit').click()
+  await expect(rows).toHaveCount(2)
+  page.once('dialog', (d) => d.accept())
+  await rows.last().locator('[data-act=delete]').click()
+  await expect(rows).toHaveCount(1)
+  await rows.first().getByText('Retry').click()
+  await expect(page.locator('#toast')).toContainText('Restore the reference in Files')
+  expect(calls).toHaveLength(2)
+  await page.goto('./#files')
+  await page.locator('[data-mode=trash]').click()
+  await page.locator('#filesList article').getByText('Restore').click()
+  await expect(page.locator('#filesList article')).toHaveCount(0)
+  await page.goto('./#image')
+  await rows.first().getByText('Retry').click()
+  await expect(rows).toHaveCount(3)
+  expect(calls[2]).toEqual(calls[1])
+})

@@ -1,4 +1,5 @@
 import { get, set } from 'idb-keyval'
+import { batchButton } from './image-actions.js'
 import './image-sessions.css'
 
 const key = 'image-sessions-v1'
@@ -10,12 +11,14 @@ const initial = () => ({
 
 // Sessions are references to Files. Removing a prompt row never removes the
 // image bytes or makes the pictures disappear from other tools.
-export function imageSessions({ $, db, listFiles, signal, toast, cards }, renderCard) {
+export function imageSessions({ $, db, listFiles, signal, toast, cards, save }, renderCard) {
   const menu = $('imageSessions')
   const grid = $('imageHistory')
   menu.innerHTML = `<select aria-label="Image session"></select>
     <button id="newImageSession">New session</button>
     <button id="renameImageSession">Rename</button>
+    <button id="loadImageSettings">Load settings</button>
+    <input type="file" accept=".json,application/json" id="imageSettingsFile" hidden>
     <label><input id="showRemoved" type="checkbox">Removed rows</label>`
   const picker = menu.querySelector('select')
   let index = initial()
@@ -94,6 +97,7 @@ export function imageSessions({ $, db, listFiles, signal, toast, cards }, render
       section.querySelector('span').textContent =
         items.length + (items.length === 1 ? ' image' : ' variations')
       const toggle = section.querySelector('button')
+      toggle.before(batchButton(items, db, save, toast))
       toggle.textContent = hidden.checked ? 'Restore row' : 'Remove row'
       toggle.title = hidden.checked
         ? 'Show the prompt again'

@@ -62,14 +62,15 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   }
   const write = () =>
     set('data', files, db).catch(() => toast('Storage full. Download your work before leaving.'))
-  function keep(src, title, kind = 'image', recipe) {
+  function keep(src, title, kind = 'image', recipe, generationContext) {
     const item = { src, title, kind, id: crypto.randomUUID(), recipe, created: Date.now() }
+    if (generationContext) item.generationContext = generationContext
     files.unshift(item)
     write()
     return item
   }
   window.addEventListener('new-image', ({ detail }) => {
-    keep(detail.src, detail.title, 'generation', detail.recipe)
+    keep(detail.src, detail.title, 'generation', detail.recipe, detail.generationContext)
     if (registry.resolve(route).tracksFiles) mount()
   })
   window.addEventListener('job', ({ detail }) => {

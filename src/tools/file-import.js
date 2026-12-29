@@ -47,7 +47,7 @@ export async function archive(rows, db, includeMetadata) {
         .at(-1)
         .replace(/[^a-z0-9]/gi, '')
         .slice(0, 10) || 'bin')
-    const { src, blobKey, ...metadata } = row
+    const { src, blobKey, generationContext, ...metadata } = row
     if (includeMetadata) index.push({ ...metadata, filename: path })
     entries[path] = new Uint8Array(await blob.arrayBuffer())
   }
