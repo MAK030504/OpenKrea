@@ -95,3 +95,27 @@
   flex-wrap: wrap;
   padding-block: 8px;
 }
+.graphDesk .graphModes {
+  display: flex;
+  gap: 3px;
+}
+.graphDesk .graphCanvas.temporaryPan,
+.graphDesk .graphCanvas.temporaryPan * {
+  cursor: grab;
+}
+@media (min-width: 980px) {
+  .graphDesk .graphModes {
+    position: absolute;
+    left: 0;
+    top: 42dvh;
+    flex-direction: column;
+    width: 80px;
+    background: white;
+    padding: 6px;
+    box-shadow: 0 3px 20px #16232c12;
+    border-radius: 16px;
+  }
+  .graphDesk .graphModes button {
+    padding: 6px 4px;
+  }
+}

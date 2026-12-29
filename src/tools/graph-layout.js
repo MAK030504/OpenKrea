@@ -20,7 +20,16 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
   panel.innerHTML =
     '<span></span><button>Group</button><button>Ungroup</button><button>Section</button><button>Note</button><button>Clear labels</button><button>Clear selection</button>'
   const [group, ungroup, section, memo, clear, reset] = panel.querySelectorAll('button')
-  tools.append(toggle, panel)
+  const modes = document.createElement('div')
+  modes.className = 'graphModes'
+  const pan = document.createElement('button')
+  pan.textContent = 'Pan'
+  pan.setAttribute('aria-pressed', 'true')
+  pan.title = 'Drag the background to pan. Hold Control or Command and drag to select.'
+  toggle.title = 'Tap cards or drag a box. Hold Space to pan.'
+  modes.append(pan, toggle)
+  tools.append(modes, panel)
+  let space = false
   const area = new SelectionArea({
     selectionAreaClass: 'graphMarquee',
     selectables: '.graphCanvas .drawflow-node',
@@ -51,23 +60,39 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
     area.clearSelection(true, true)
     highlight([])
   }
-  function mode(yes) {
+  function mode(yes, fitNow = true) {
     selecting = yes
     if (!yes) clearSelection()
     panel.hidden = !yes
     mount.classList.toggle('selectNodes', yes)
     toggle.setAttribute('aria-pressed', String(yes))
+    pan.setAttribute('aria-pressed', String(!yes))
     toggle.textContent = yes ? 'Done selecting' : 'Select'
     if (yes) note('Tap cards or drag a box around them. Select Done to return to editing.')
     else note('Drag a grouped card to move its group.')
-    fit.click()
+    if (fitNow) fit.click()
   }
-  toggle.onclick = () => mode(!selecting)
+  mount.tabIndex = 0
+  pan.onclick = () => {
+    mode(false, false)
+    mount.focus({ preventScroll: true })
+  }
+  toggle.onclick = () => {
+    mode(!selecting)
+    mount.focus({ preventScroll: true })
+  }
   reset.onclick = clearSelection
   for (const event of ['mousedown', 'touchstart'])
     mount.addEventListener(
       event,
       (e) => {
+        if (space) return
+        if (
+          !selecting &&
+          (e.ctrlKey || e.metaKey || e.shiftKey) &&
+          !e.target.closest('textarea,input,select,button')
+        )
+          mode(true, false)
         if (!selecting) return
         e.stopImmediatePropagation()
         e.preventDefault()
@@ -87,9 +112,44 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
   document.addEventListener(
     'keydown',
     (e) => {
+      if (
+        e.target.closest('textarea,input,select,[contenteditable=true]') ||
+        mount.inert ||
+        document.querySelector('dialog[open]')
+      )
+        return
       if (selecting && e.key === 'Escape') mode(false)
+      if (e.code === 'Space' && !e.repeat && !e.target.closest('button')) {
+        e.preventDefault()
+        space = true
+        flow.editor_mode = 'view'
+        mount.classList.add('temporaryPan')
+      }
     },
     { signal },
+  )
+  function releasePan() {
+    space = false
+    flow.editor_mode = 'edit'
+    mount.classList.remove('temporaryPan')
+  }
+  document.addEventListener(
+    'keyup',
+    (e) => {
+      if (e.code === 'Space') releasePan()
+    },
+    { signal },
+  )
+  window.addEventListener('blur', releasePan, { signal })
+  mount.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.target.closest('textarea,input,select') || !e.deltaY || mount.inert) return
+      e.preventDefault()
+      if (e.deltaY > 0) flow.zoom_out()
+      else flow.zoom_in()
+    },
+    { signal, passive: false },
   )
   signal.addEventListener('abort', () => area.destroy(), { once: true })
   const overlap = (item) => item.ids.some((id) => selected.includes(id))
@@ -158,14 +218,15 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
       (e) => {
         drag = null
         const card = e.target.closest('.drawflow-node')
-        if (!card || selecting) return
+        if (!card || selecting || space) return
         const id = number(card)
         const group = state.groups.find((g) => g.ids.includes(id))
         drag = {
           id,
+          detach: e.altKey,
           x: card.offsetLeft,
           y: card.offsetTop,
-          others: (group?.ids || [])
+          others: (e.altKey ? [] : group?.ids || [])
             .filter((n) => n !== id)
             .map((n) => ({ id: n, x: node(n).offsetLeft, y: node(n).offsetTop })),
         }
@@ -189,6 +250,24 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
     draw()
   })
   flow.on('nodeMoved', () => {
+    if (drag && (drag.detach || !drag.others.length)) {
+      const card = node(drag.id)
+      const x = card.offsetLeft + card.offsetWidth / 2,
+        y = card.offsetTop + card.offsetHeight / 2
+      for (const group of state.groups) group.ids = group.ids.filter((id) => id !== drag.id)
+      state.groups = state.groups.filter((group) => group.ids.length >= 2)
+      const target = state.groups.find((group) => {
+        const boxes = group.ids.map(node)
+        return (
+          x >= Math.min(...boxes.map((n) => n.offsetLeft)) &&
+          x <= Math.max(...boxes.map((n) => n.offsetLeft + n.offsetWidth)) &&
+          y >= Math.min(...boxes.map((n) => n.offsetTop)) &&
+          y <= Math.max(...boxes.map((n) => n.offsetTop + n.offsetHeight))
+        )
+      })
+      if (target) target.ids.push(drag.id)
+      for (const group of state.groups) group.label = 'Group · ' + group.ids.length
+    }
     drag = null
     draw()
   })

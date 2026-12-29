@@ -30,7 +30,8 @@ export async function graph({
   routeData,
   params,
 }) {
-  screen.innerHTML = `<div class="graphDesk"><div class="graphCanvas"></div>
+  // Drawflow checks the first class name when choosing between pan and node drag.
+  screen.innerHTML = `<div class="graphDesk"><div class="parent-drawflow graphCanvas"></div>
    <div class="graphTools"><b>Add node</b></div>
    <div class="graphActions"><button>−</button><button>Fit</button><button>+</button>
    <input aria-label="Project name" maxlength="65" value="Untitled workflow"><button>Save graph</button><button>Restore</button><button data-prompts hidden>Prompts</button><button>Run graph</button><button>Save as app</button></div>
@@ -362,12 +363,17 @@ export async function graph({
         ...items.map((n) => n.pos_y + node(n.id).offsetHeight + 15),
       ) - y
     const top = $('.graphTools').offsetHeight + 28
+    const modes = $('.graphModes')
+    const side =
+      getComputedStyle(modes).position === 'absolute'
+        ? modes.getBoundingClientRect().right - mount.getBoundingClientRect().left + 8
+        : 0
     const bottom = $('.graphActions').offsetHeight + 70
     flow.zoom = flow.zoom_last_value = Math.max(
       0.28,
-      Math.min(1, mount.clientWidth / w, (mount.clientHeight - top - bottom) / h),
+      Math.min(1, (mount.clientWidth - side) / w, (mount.clientHeight - top - bottom) / h),
     )
-    flow.canvas_x = (mount.clientWidth - w * flow.zoom) / 2 - x * flow.zoom
+    flow.canvas_x = (mount.clientWidth + side - w * flow.zoom) / 2 - x * flow.zoom
     flow.canvas_y = top - y * flow.zoom
     flow.precanvas.style.transform =
       'translate(' + flow.canvas_x + 'px,' + flow.canvas_y + 'px) scale(' + flow.zoom + ')'
