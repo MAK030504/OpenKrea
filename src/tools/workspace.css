@@ -1,11 +1,17 @@
 .workspaceHub {
+  display: block;
+  background: none;
   padding: clamp(18px,4vw,54px);
   width: min(100%,1190px);
   margin-inline: auto;
   overflow-wrap: anywhere;
   line-height: 1.45;
 }
-.workspaceHub header {
+.workspaceHub > header {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -11,6 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { installTeams } from './teams.mjs'
+import { installOrganization } from './organization.mjs'
+import { installProjects } from './projects.mjs'
 import { installBilling } from './billing.mjs'
 import { installPublish } from './publish.mjs'
 import { installDeveloper } from './developer.mjs'
@@ -48,7 +50,7 @@ export function workspaceApp(db, origin, { directory = site } = {}) {
     const path = c.req.path
     const assertion = c.req.method === 'POST' && /^\/api\/organization\/saml\/[\w-]+$/.test(path)
     const provision = path.startsWith('/api/organization/scim/')
-    if (!assertion && source && source !== origin)
+    if (!assertion && !provision && source && source !== origin)
       return c.json({ error: 'Open this action in your workspace.' }, 403)
     if (!assertion && !provision && !['GET','HEAD'].includes(c.req.method) &&
         c.req.header('content-type')?.split(';')[0] !== 'application/json')
@@ -59,6 +61,8 @@ export function workspaceApp(db, origin, { directory = site } = {}) {
     c.json({ error: 'Use a smaller file or a shorter clip. The request must be under 16 MiB.' }, 413) }))
   const auth = { ...installTeams(api, db, { origin }), origin }
   auth.billing = installBilling(api, db, auth)
+  installOrganization(api, db, auth)
+  installProjects(api, db, auth)
   installPublish(api, db, auth)
   installDeveloper(api, db, auth)
   app.route('/api', api)
