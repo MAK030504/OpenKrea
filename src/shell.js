@@ -3,7 +3,7 @@ import './tools/agent.css'
 import './tools/library.css'
 import './tools/image-sessions.css'
 import './tools/local-video.css'
-import { createStore, get, set, setMany } from 'idb-keyval'
+import { createStore, get } from 'idb-keyval'
 import {
   createElement,
   Home,
@@ -26,6 +26,7 @@ import {
 import { photos } from './photos.js'
 import { builtinTools } from './tools/index.js'
 import { createRegistry } from './tools/registry.js'
+import { reuseRecords, sharedRecords } from './tools/shared-records.js'
 
 const ico = (s) => createElement(s).outerHTML
 const escape = (s) =>
@@ -63,25 +64,32 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     const { referenceMix, ...links } = context
     return links
   }
+  const records = sharedRecords('data', db, (rows, remote) => {
+    files = reuseRecords(files, rows)
+    if (remote)
+      window.dispatchEvent(new Event(route === 'image' ? 'image-history-change' : 'files-change'))
+  })
+  function withoutLostInputs(rows) {
+    const ids = new Set(rows.map((item) => item.id))
+    return rows.map((item) => {
+      const inputs = retainInputs(item.generationContext, (id) => ids.has(id))
+      return inputs === item.generationContext ? item : { ...item, generationContext: inputs }
+    })
+  }
   async function storeFiles(next, changes = []) {
     const prior = files
-    if (next.length < prior.length) {
-      const ids = new Set(next.map((item) => item.id))
-      next = next.map((item) => {
-        const inputs = retainInputs(item.generationContext, (id) => ids.has(id))
-        return inputs === item.generationContext ? item : { ...item, generationContext: inputs }
-      })
-    }
-    files = next
+    files = next = withoutLostInputs(next)
     try {
-      await setMany([['data', next], ...changes], db)
+      await records.save(next, changes, withoutLostInputs)
     } catch (error) {
       if (files === next) files = prior
       throw error
     }
   }
   const write = () =>
-    set('data', files, db).catch(() => toast('Storage full. Download your work before leaving.'))
+    records
+      .save(files, [], withoutLostInputs)
+      .catch(() => toast('Storage full. Download your work before leaving.'))
   function keep(src, title, kind = 'image', recipe, generationContext, provenance) {
     const item = { src, title, kind, id: crypto.randomUUID(), recipe, created: Date.now() }
     if (generationContext)
@@ -539,9 +547,9 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     )
   }
   window.addEventListener('hashchange', show)
-  const filesReady = get('data', db)
-    .then((data) => {
-      files = data || []
+  const filesReady = records
+    .load()
+    .then(() => {
       if (route !== 'files') refreshFiles()
     })
     .catch(() => toast('Browser storage unavailable.'))
