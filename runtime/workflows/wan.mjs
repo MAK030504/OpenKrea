@@ -1,0 +1,190 @@
+// Derived from workingprototype/Fuobe at bad7364 (MIT). See LICENSE-Fuobe.txt.
+// ComfyUI runs out of process. Jobs and cancellations belong to one launcher instance.
+import { randomUUID } from 'node:crypto'
+import { comfyOrigin as base, json, request } from '../transport.mjs'
+import manifest from './wan.files.json' with { type: 'json' }
+import graph from './wan.json' with { type: 'json' }
+import { frameBlob, readVideo } from './video-io.mjs'
+
+export const wan = {
+  ...manifest,
+  id: 'wan-t2v',
+  name: 'Wan 2.1 VACE 1.3B',
+  size: manifest.files.reduce((sum, file) => sum + file.size, 0),
+}
+const sizes = { '16:9': [512, 288], '9:16': [288, 512], '1:1': [384, 384] }
+const message = 'Enter a short prompt, choose a shape and use a clip length of 3 to 5 seconds.'
+function check(input) {
+  if (
+    typeof input.prompt !== 'string' ||
+    !input.prompt.trim() ||
+    input.prompt.length > 2000 ||
+    !Object.hasOwn(sizes, input.ratio) ||
+    ![3, 4, 5].includes(input.seconds) ||
+    !Number.isInteger(input.seed) ||
+    input.seed < 0 ||
+    input.seed > 2147483647
+  )
+    throw Error(message)
+  if (input.images !== undefined && (!Array.isArray(input.images) || input.images.length > 1))
+    throw Error('Add at most one starting picture.')
+}
+export function composeWan(input, uploaded, platform = process.platform) {
+  check(input)
+  const prompt = structuredClone(graph)
+  const [width, height] = sizes[input.ratio]
+  Object.assign(prompt['109'].inputs, { width, height, length: input.seconds * 16 + 1 })
+  prompt['108'].inputs.seed = input.seed
+  prompt['105'].inputs.text = input.prompt.trim()
+  if (uploaded) prompt['73'].inputs.image = uploaded
+  else {
+    delete prompt['73']
+    delete prompt['109'].inputs.reference_image
+  }
+  if (platform === 'darwin') prompt['127'].inputs.device = 'cpu'
+  return prompt
+}
+const options = (spec) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options || [])
+export async function inspectWan(hw, call = request) {
+  const result = {
+    model: wan.id,
+    name: wan.name,
+    license: wan.license,
+    gb: Math.ceil(wan.size / 1e8) / 10,
+    installed: false,
+    canInstall: false,
+    ready: false,
+  }
+  if (!hw.comfy) return { ...result, reason: 'Open ComfyUI and check again.' }
+  const classes = [...new Set(Object.values(graph).map((node) => node.class_type))]
+  const nodes = Object.fromEntries(
+    await Promise.all(
+      classes.map(async (name) => {
+        const data = await call(base + '/object_info/' + name, {}, 7000).catch(() => null)
+        return [name, data?.[name]?.input?.required]
+      }),
+    ),
+  )
+  if (classes.some((name) => !nodes[name]) || !options(nodes.CLIPLoader.type).includes('wan'))
+    return { ...result, reason: 'Update ComfyUI to add support for this video model, then restart it.' }
+  result.installed = [nodes.UNETLoader.unet_name, nodes.CLIPLoader.clip_name, nodes.VAELoader.vae_name].every(
+    (spec, i) => options(spec).includes(wan.files[i].name),
+  )
+  const fits = hw.unified ? hw.memoryGB >= 24 : hw.memoryGB >= 16 && hw.vramGB >= 12
+  const room = Number.isFinite(hw.diskGB) && hw.diskGB >= 13
+  result.ready = fits && result.installed
+  result.canInstall = fits && !result.installed && room
+  result.reason = !fits
+    ? 'Try a browser clip. This video model needs more memory.'
+    : result.installed
+      ? 'Ready for a short clip.'
+      : hw.diskGB == null
+        ? 'Open ComfyUI Desktop and restart the studio.'
+        : !room
+          ? 'Free at least 13 GB and check again.'
+          : 'Download once to make videos on this computer.'
+  return result
+}
+
+async function postCommand(path, data) {
+  const reply = await fetch(base + path, {
+    ...json(data),
+    redirect: 'error',
+    signal: AbortSignal.timeout(10000),
+  })
+  if (!reply.ok) throw Error('Open the video queue and stop the clip there.')
+}
+
+// Keep the public ID independent of ComfyUI job numbers. Never issue an untargeted interrupt.
+export function createWan({
+  call = request,
+  post = postCommand,
+  read = readVideo,
+  inspect = inspectWan,
+} = {}) {
+  const owned = new Map()
+  return async (input, context) => {
+    if (input.model !== wan.id) throw Error('Choose the local video model.')
+    if (input.action === 'status' || input.action === 'cancel') {
+      const key = owned.get(input.id)
+      if (!key) throw Error('Reopen the clip from the same studio session.')
+      if (input.action === 'cancel') {
+        await post('/queue', { delete: [key] })
+        const queue = await call(base + '/queue')
+        if (queue.queue_running?.some((entry) => entry[1] === key)) {
+          const stats = await call(base + '/system_stats')
+          const [major, minor] = String(stats.system?.comfyui_version).split('.').map(Number)
+          if (!(major >= 1 || (major === 0 && minor >= 42)))
+            throw Error('This version cannot safely stop one running clip. Stop it in the ComfyUI queue.')
+          await post('/interrupt', { prompt_id: key })
+        }
+        owned.delete(input.id)
+        return { state: 'cancelled' }
+      }
+      const job = (await call(base + '/history/' + encodeURIComponent(key)))[key]
+      if (!job || job.status?.status_str === 'running') return { state: 'pending' }
+      if (job.status?.status_str === 'error')
+        return { state: 'failed', reason: 'Close other apps and retry with a shorter clip.' }
+      const out = job.outputs?.['69']
+      const file = [out?.images, out?.videos, out?.gifs]
+        .flat()
+        .find((f) => f?.type === 'output' && f.filename?.endsWith('.mp4'))
+      if (!file) return { state: 'failed', reason: 'No clip was returned. Check the local queue and retry.' }
+      return { state: 'completed', video: await read(file) }
+    }
+    if (!['inspect', 'submit', 'install'].includes(input.action)) throw Error('Choose a video action.')
+    let picture
+    if (input.action === 'submit') {
+      check(input)
+      if (input.images?.length) picture = frameBlob(input.images[0])
+    }
+    const { directory, result } = await context.status()
+    const report = await inspect(result, call)
+    if (input.action === 'inspect') return report
+    if (input.action === 'install') {
+      if (!report.canInstall || !directory) throw Error(report.reason)
+      if (context.locked()) throw Error('Wait for the current job to finish.')
+      const state = context.state
+      Object.assign(state, { installing: true, progress: 0, error: undefined, installingModel: wan.id })
+      void Promise.resolve()
+        .then(() =>
+          context.install(wan, directory, (n) => {
+            state.progress = n
+          }),
+        )
+        .catch((err) => {
+          state.error =
+            err?.code === 'ENOSPC'
+              ? 'Free space on the computer and try again.'
+              : 'The download stopped. Choose Download again to retry.'
+        })
+        .finally(() => {
+          state.installing = false
+          delete state.installingModel
+        })
+      return { installing: true, progress: 0, model: wan.id }
+    }
+    if (!report.ready) throw Error(report.reason)
+    const queue = await call(base + '/queue')
+    if (
+      !Array.isArray(queue.queue_running) ||
+      !Array.isArray(queue.queue_pending) ||
+      queue.queue_running.length ||
+      queue.queue_pending.length
+    )
+      throw Error('Wait for the current job to finish before making a clip.')
+    let uploaded
+    if (picture) {
+      uploaded = (await call(base + '/upload/image', { method: 'POST', body: picture })).name
+      if (!uploaded) throw Error('Choose the reference picture again.')
+    }
+    const prompt = composeWan(input, uploaded)
+    const answer = await call(base + '/prompt', json({ prompt }))
+    if (typeof answer.prompt_id !== 'string' || !/^[\w-]{1,128}$/.test(answer.prompt_id))
+      throw Error('The video service did not accept the clip. Update ComfyUI and try again.')
+    if (owned.size >= 128) owned.delete(owned.keys().next().value)
+    const id = randomUUID()
+    owned.set(id, answer.prompt_id)
+    return { id }
+  }
+}

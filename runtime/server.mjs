@@ -1,3 +1,4 @@
+import { createWan } from './workflows/wan.mjs'
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -24,6 +25,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
     ...overrides
   };
+  const video = createWan(overrides.wan)
   const state = { installing: false, progress: 0 };
   let busy = false;
   async function status() {
@@ -56,8 +58,21 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (!token || req.headers.authorization !== 'Bearer ' + token) return reply(401, { error: 'Enter the pairing token printed by the local runner.' });
     try {
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
-      if (req.method !== 'POST' || !['/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
-      const input = await body(req);
+      if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
+      const input = await body(req)
+      if (req.url === '/local-video') {
+        const locked = () => busy || state.installing
+        const submit = input.action === 'submit'
+        if ((submit || input.action === 'install') && locked())
+          return reply(409, { error: 'Wait for the current job to finish.' })
+        if (submit) busy = true
+        try {
+          const result = await video(input, { status, install: deps.install, state, locked })
+          return reply(input.action === 'install' ? 202 : 200, result)
+        } finally {
+          if (submit) busy = false
+        }
+      }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env));
       if (req.url === '/media') return reply(200, await selected.media.run(input, env));
       if (req.url === '/agent') return reply(200, await selected.agent.run(input));

@@ -1,0 +1,161 @@
+{
+  "68": {
+    "inputs": {
+      "fps": 16,
+      "images": [
+        "119",
+        0
+      ]
+    },
+    "class_type": "CreateVideo"
+  },
+  "69": {
+    "inputs": {
+      "filename_prefix": "Studio/Clip",
+      "format": "mp4",
+      "codec": "auto",
+      "video": [
+        "68",
+        0
+      ],
+      "format.codec": "auto"
+    },
+    "class_type": "SaveVideo"
+  },
+  "73": {
+    "inputs": {
+      "image": ""
+    },
+    "class_type": "LoadImage"
+  },
+  "105": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "127",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode"
+  },
+  "107": {
+    "inputs": {
+      "text": "overexposed, blurry, watermarks, subtitles, frozen frame",
+      "clip": [
+        "127",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode"
+  },
+  "108": {
+    "inputs": {
+      "seed": 42,
+      "steps": 22,
+      "cfg": 5,
+      "sampler_name": "uni_pc",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "110",
+        0
+      ],
+      "positive": [
+        "109",
+        0
+      ],
+      "negative": [
+        "109",
+        1
+      ],
+      "latent_image": [
+        "109",
+        2
+      ]
+    },
+    "class_type": "KSampler"
+  },
+  "109": {
+    "inputs": {
+      "width": 512,
+      "height": 288,
+      "length": 49,
+      "batch_size": 1,
+      "strength": 1,
+      "positive": [
+        "105",
+        0
+      ],
+      "negative": [
+        "107",
+        0
+      ],
+      "vae": [
+        "114",
+        0
+      ],
+      "reference_image": [
+        "73",
+        0
+      ]
+    },
+    "class_type": "WanVaceToVideo"
+  },
+  "110": {
+    "inputs": {
+      "shift": 5,
+      "model": [
+        "113",
+        0
+      ]
+    },
+    "class_type": "ModelSamplingSD3"
+  },
+  "113": {
+    "inputs": {
+      "unet_name": "wan2.1_vace_1.3B_fp16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader"
+  },
+  "114": {
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors"
+    },
+    "class_type": "VAELoader"
+  },
+  "118": {
+    "inputs": {
+      "trim_amount": [
+        "109",
+        3
+      ],
+      "samples": [
+        "108",
+        0
+      ]
+    },
+    "class_type": "TrimVideoLatent"
+  },
+  "119": {
+    "inputs": {
+      "samples": [
+        "118",
+        0
+      ],
+      "vae": [
+        "114",
+        0
+      ]
+    },
+    "class_type": "VAEDecode"
+  },
+  "127": {
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader"
+  }
+}
