@@ -381,6 +381,13 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       $('engine').disabled = $('connect').disabled = $('generate').disabled = false
     }
   }
+  // A local video action never goes through the hosted media endpoint.
+  redraw.videoRequest = (input, signal) => {
+    if (!token) throw Error('Open the local app to make a clip on this computer.')
+    return input
+      ? request('local-video', { ...input, model: 'wan-t2v' }, signal)
+      : request('status', undefined, signal)
+  }
   redraw.media = (input) => request('media', input)
   redraw.agent = (input) => request('agent', input)
   $('settings').addEventListener('close', () => {

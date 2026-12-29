@@ -1,0 +1,114 @@
+.localClip {
+  width: min(520px, 94vw);
+  padding: 22px;
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid #414147;
+  border-radius: 24px;
+  background: #1d1d21;
+  color: white;
+}
+.localClip header {
+  display: flex;
+  background: transparent;
+  padding: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+.localClip h2 {
+  font-size: 22px;
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+.localClip small,
+.localClip label {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #c9c9d2;
+}
+.localClip fieldset,
+.localClip label {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+  gap: 8px;
+}
+.localClip fieldset {
+  margin-top: 18px;
+  gap: 14px;
+}
+.localClip .clipFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.localClip :is(input, select, textarea) {
+  min-width: 0;
+  width: 100%;
+  background: #111114;
+  border: 1px solid #39393e;
+  padding: 10px;
+  border-radius: 12px;
+  font: inherit;
+  color: white;
+}
+.localClip textarea {
+  resize: vertical;
+}
+.localClip .row {
+  gap: 8px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.localClip img {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: #111;
+}
+.localClip button {
+  min-height: 40px;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.localClip [role='status'] {
+  font-size: 14px;
+  color: #e7e7ee;
+  line-height: 1.5;
+}
+.localClip [data-setup] {
+  color: #99c4ff;
+}
+.localClip progress {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  accent-color: #82adff;
+}
+.localClip video {
+  width: 100%;
+  display: block;
+  max-height: 36dvh;
+  margin: 14px 0;
+  border-radius: 12px;
+}
+.localClip [hidden] {
+  display: none;
+}
+@media (max-width: 560px) {
+  .localClip {
+    padding: 16px;
+  }
+  .localClip .clipFields {
+    gap: 6px;
+  }
+  .localClip :is(input, select) {
+    padding: 9px 5px;
+  }
+  .videoComposer .videoPrompt textarea {
+    flex-basis: 100%;
+  }
+}

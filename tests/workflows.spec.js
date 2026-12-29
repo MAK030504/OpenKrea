@@ -210,7 +210,7 @@ test('mobile Video model selector opens the selected form without an upload', as
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./#video')
   await page.locator('#samplePick').click()
-  await expect(page.locator('.videoModels > button')).toHaveCount(5)
+  await expect(page.locator('.videoModels > button')).toHaveCount(6)
   await page.locator('.videoModels button').filter({ hasText: '5B' }).click()
   await expect(page).toHaveURL(/#animate$/)
   await expect(page.locator('#mediaUpload')).toBeVisible()

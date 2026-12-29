@@ -60,7 +60,9 @@ export function modelGuide({ $, getStatus, getInstall, sync, apply, display, sel
     const status = getStatus(),
       automatic = !choice
     const { rec, free, reviewable, restricted } = offerDetails()
-    const download = status?.installing ? getInstall() || status.recommendation : null
+    const downloadingVideo = status?.installingModel === 'wan-t2v'
+    const download =
+      status?.installing && !downloadingVideo ? getInstall() || status.recommendation : null
     const local = automatic
       ? automaticModel(status) || (free || download?.id === 'z-image' ? localById('z-image') : null)
       : localById(choice)
@@ -125,7 +127,9 @@ export function modelGuide({ $, getStatus, getInstall, sync, apply, display, sel
     let title = '',
       hint = ''
     if (status?.installing) {
-      title = 'Downloading ' + localName(download?.name)
+      title = downloadingVideo
+        ? 'Downloading the local video model'
+        : 'Downloading ' + localName(download?.name)
       hint =
         Math.round(status.progress || 0) +
         '% complete' +
@@ -183,9 +187,11 @@ export function modelGuide({ $, getStatus, getInstall, sync, apply, display, sel
     $('progress').value = status?.progress || 0
     $('downloadReview').hidden = $('offer').hidden && $('progress').hidden
     const offer = download || rec
-    $('downloadName').textContent = offer
-      ? localName(offer.name) + ' · ' + offer.gb + ' GB'
-      : 'Model download'
+    $('downloadName').textContent = downloadingVideo
+      ? 'Wan 2.1 VACE'
+      : offer
+        ? localName(offer.name) + ' · ' + offer.gb + ' GB'
+        : 'Model download'
     if (rec && /^https:\/\//.test(rec.url)) {
       $('terms').href = rec.url
       $('terms').textContent = rec.license + ' terms'

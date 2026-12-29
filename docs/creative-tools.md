@@ -50,6 +50,16 @@ The [engine](../src/tools/motion-engine.js) uses [Tween.js](https://github.com/t
 
 [WaveSurfer.js](https://github.com/katspaugh/wavesurfer.js) displays the mix. Web Audio drives live playback and Mediabunny writes the encoded track. [Audio browser tests](../tests/motion-audio.spec.js) decode both video formats and check timing, gain, project recovery and microphone cleanup. Multi-track mixing and voice generation are separate capabilities.
 
+## Local video
+
+1. Open **Video** in the local app. Enter a movement prompt and choose **Local video**. The model menu also offers [Wan 2.1 VACE 1.3B](https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B) under Apache 2.0.
+2. The app checks the local video service, memory and disk. On a compatible computer choose **Download 11.3 GB** to install. Keep the app open during the download. Choose **Check again** if setup stops.
+3. Choose 3, 4 or 5 seconds. Landscape produces 512 × 288, portrait 288 × 512 and square 384 × 384. A blank seed picks a random value. One optional reference image guides the scene. You cannot specify the start or end frame.
+4. **Generate** submits a silent clip to the local service. **Stop** targets that clip. Reopen the panel in the same tab and launcher session to resume checking a job after a reload. The tab remembers only the active job identifier across reloads. Save completed clips in **Files** before leaving the session.
+5. Preview the result, download the MP4, choose **Save to Files** or open **Edit video**. The separate **Paid Wan draft** button opens a hosted form with its own review.
+
+The [desktop](runs/local-video/inspect-1440.png) and [phone](runs/local-video/inspect-390.png) checks used the actual launcher and no download. Run `node tests/local-video.mjs --inspect` after building to repeat the check. [Browser tests](../tests/local-video.spec.js) use simulated runner responses and a browser-encoded MP4 to exercise the controls. A real Wan render is pending installation of the weights. With an installed model, `node tests/local-video.mjs --capture` runs the live prompt and records its output.
+
 ## Video sequences
 
 1. Choose **Video → Create sequence**, **Try example**, or **Moodboards → Make video**. The board keeps its image order. **Start sequence** in Video Editor captures the current graded frame. **Build sequence** in Motion and Video starts from the original still.

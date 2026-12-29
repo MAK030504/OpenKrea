@@ -3,6 +3,7 @@ import { get } from 'idb-keyval'
 import { photos } from '../photos.js'
 import { catalog } from './discover.js'
 import { detailLayer, matchColors } from './enhance-detail.js'
+import { localVideo } from './local-video.js'
 import { option } from './controls.js'
 const info = {
   enhancer: ['Upscale images and adjust contrast, saturation and detail in your browser.', 12],
@@ -164,7 +165,7 @@ export function assetEditor(context) {
       panel.className = 'videoComposer'
       panel.innerHTML = `<div class="row"><b>Camera motion</b><small>One still · Browser</small></div>
         <div class="row videoPrompt"><textarea aria-label="Video draft" maxlength="2000" placeholder="Describe a scene for text to video…"></textarea>
-        <button id="wanDraft">Open Wan draft ↗</button></div>`
+        <button class="primary" id="localVideo">Local video</button><button id="wanDraft">Paid Wan draft ↗</button></div>`
       panel.firstElementChild.append(quick)
       panel.append(nav)
       welcome.replaceChildren(videoText, panel)
@@ -183,6 +184,7 @@ export function assetEditor(context) {
       const prompt = panel.querySelector('textarea')
       prompt.value = state.videoPrompt || ''
       prompt.oninput = () => (state.videoPrompt = prompt.value)
+      localVideo(context, { menu, prompt })
       $('wanDraft').onclick = () => openTool('film', { compose: true, prompt: prompt.value })
     }
   }
