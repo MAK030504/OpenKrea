@@ -324,7 +324,11 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   }
   $('engine').onclick = $('connect').onclick = () => openSettings()
   $('cancel').onclick = () => $('bill').close()
-  $('generate').onclick = () => {
+  let reviewedRecipe
+  $('generate').onclick = () => reviewPrompt()
+  function reviewPrompt(recipe) {
+    if (pending) return
+    reviewedRecipe = recipe
     if (!$('prompt').value.trim()) return toast('Write a prompt first.')
     if (active === 'comfyui') return generate()
     $('charge').textContent =
@@ -335,9 +339,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   }
   $('confirm').onclick = () => {
     $('bill').close()
-    generate()
+    generate(reviewedRecipe)
   }
-  async function generate() {
+  async function generate(recipe) {
     if (pending) return
     clearTimeout(redrawTimer)
     const snapshot = revision
@@ -370,7 +374,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
         $('mode').textContent = 'Previous preview'
         return
       }
-      showResult(image, data.prompt, !capture)
+      showResult(image, recipe?.draft || data.prompt, !capture, recipe)
     } catch (err) {
       $('auto').checked = false
       $('mode').textContent = 'Failed'
@@ -486,9 +490,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       $('engine').disabled = $('connect').disabled = $('generate').disabled = false
     }
   }
-  redraw.text = (prompt) => {
+  redraw.text = (prompt, recipe) => {
     $('prompt').value = prompt
-    $('generate').click()
+    reviewPrompt(recipe)
   }
   if (boot)
     sync().then(() => {

@@ -2594,6 +2594,7 @@ body[data-tool='enhancer'] .properties {
 #pickModel:has(span[hidden]) {
   width: 154px;
   padding-inline: 10px;
+  font-size: 14px;
 }
 #pickModel span[hidden] {
   display: none;

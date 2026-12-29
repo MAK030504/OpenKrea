@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from 'lucide'
 import { drawSprite } from '../local/sprite.js'
+import { imageSessions } from './image-sessions.js'
 import { colab } from './colab.js'
 import { blendReferences, dimensions, loadImage, promptWithStyle, styles } from './references.js'
 
@@ -21,6 +22,7 @@ export function imageView({
   ico,
   cards,
   listFiles,
+  db,
   state,
   runner,
   go,
@@ -52,7 +54,7 @@ export function imageView({
       <dialog id="colabDialog"></dialog>
       <button id="openColab">Colab</button>
       <div class="modelbar"><button id="pickModel"><span>Model</span> <b id="currentModel"></b>${ico(ChevronDown)}</button></div>
-      <div class="library imageFeed"><div class="mediaGrid" id="imageHistory"></div></div>
+      <div class="library imageFeed"><div id="imageSessions" aria-label="Saved sessions"></div><div id="imageHistory"></div></div>
       <div class="composer imageComposer">
         <div id="job" role="status"></div>
         <div id="referencePanel">
@@ -128,20 +130,17 @@ export function imageView({
       return blendReferences(images, dimensions(state.aspect, 1024), state.mix)
     },
   })
-  function feed() {
-    const generations = listFiles().filter((f) => f.kind === 'generation')
-    const grid = $('imageHistory')
-    grid.innerHTML = cards(generations)
-    for (const [i, article] of [...grid.children].entries()) {
-      const { title, recipe, prompt } = generations[i]
+  const sessions = imageSessions(
+    { $, db, listFiles, signal, toast, cards },
+    (article, { title, recipe, prompt }) => {
       const reuse = document.createElement('button')
       reuse.textContent = 'Reuse prompt'
       reuse.onclick = () => {
-        state.draft = description.value = prompt || title
+        state.draft = description.value = prompt || recipe?.draft || title
         state.style = $('imageStyle').value = recipe?.style || 'No style'
         if (recipe) {
-          state.seed = $('imageSeed').value = String(recipe.seed)
-          state.aspect = $('imageAspect').value = recipe.aspect
+          state.seed = $('imageSeed').value = recipe.seed == null ? '' : String(recipe.seed)
+          state.aspect = $('imageAspect').value = recipe.aspect || '1:1'
           state.quality = $('imageQuality').value = recipe.quality || '512'
           state.count = $('imageCount').value = '1'
         }
@@ -154,12 +153,14 @@ export function imageView({
         info.textContent = [
           recipe.pixel ? '16 × 16' : recipe.aspect,
           recipe.pixel ? 'Mini Pixel Art' : recipe.style,
-          'Seed ' + recipe.seed,
-        ].join(' · ')
+          recipe.seed == null ? recipe.provider : 'Seed ' + recipe.seed,
+        ]
+          .filter(Boolean)
+          .join(' · ')
         article.querySelector('strong').after(info)
       }
-    }
-  }
+    },
+  )
   function refresh() {
     const hasRefs = !!state.refs.length
     const provider = runner.mode()
@@ -295,14 +296,15 @@ export function imageView({
         : state
     try {
       const prompt = promptWithStyle(draft, style)
-      if (cloud()) return runner.text(prompt)
+      busy = true
+      refresh()
+      const group = await sessions.begin()
+      if (cloud()) return runner.text(prompt, { ...group, draft, style, provider: runner.mode() })
       const initial = readSeed()
       const quality = turbo() ? state.quality : undefined
       const data = { prompt, ...size() }
       if (fullSize()) data.quality = 'full'
       if (withImage) Object.assign(data, { image: mixed().toDataURL(), strength: redraw / 100 })
-      busy = true
-      refresh()
       for (let i = 0; i < +count; i++) {
         const seed = (initial + i) % 2147483648
         $('job').textContent = 'Generating ' + (i + 1) + ' of ' + count + ' · Seed ' + seed
@@ -317,7 +319,7 @@ export function imageView({
               },
             })
           : await runner.local({ ...data, seed })
-        const recipe = { seed, style, aspect, pixel: sprite, quality }
+        const recipe = { ...group, draft, seed, style, aspect, pixel: sprite, quality }
         if (signal.aborted) {
           window.dispatchEvent(
             new CustomEvent('new-image', { detail: { src: image.src, title: draft, recipe } }),
@@ -325,7 +327,7 @@ export function imageView({
           return
         }
         keep(image.src, draft, 'generation', recipe)
-        feed()
+        sessions.draw()
         $('desk').scrollTop = 0
       }
     } catch (err) {
@@ -344,7 +346,7 @@ export function imageView({
       $('submit').click()
     }
   }
-  feed()
+  sessions.draw()
   references()
   if (routeData?.engine) runner.pair(routeData.engine, routeData.checkpoint)
 }

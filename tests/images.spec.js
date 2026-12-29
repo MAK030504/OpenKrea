@@ -545,3 +545,58 @@ test('Phone photo editor adjusts crop, sends a reference redraw and stops a new 
   expect(await pixels(page)).toBe(previous)
   expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
 })
+
+for (const width of [1440, 390]) {
+  test(
+    'sessions group variations and restore rows independently from Files at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.goto('./#image')
+      const calls = await installMock(page)
+      await expect(page.locator('#currentModel')).toHaveText('Choose model')
+      expect(
+        await page.locator('#currentModel').evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
+      await pair(page)
+      const sessions = page.getByLabel('Image session', { exact: true })
+      const group = page.locator('#imageHistory .promptGroup')
+      page.once('dialog', (dialog) => dialog.accept('Harbor sketches'))
+      await page.locator('#newImageSession').click()
+      await expect(sessions.locator('option:checked')).toHaveText('Harbor sketches')
+      await page.locator('#description').fill('Coastal city')
+      await page.locator('#moreSettings').click()
+      await page.locator('#imageCount').selectOption('3')
+      await page.locator('#imageSeed').fill('125')
+      await page.locator('#submit').click()
+      await expect(group.locator('article')).toHaveCount(3)
+      await expect(group).toHaveCount(1)
+      await expect(group.locator('h3')).toHaveText('Coastal city')
+      await expect(group.locator('article small')).toHaveText([/Seed 127/, /Seed 126/, /Seed 125/])
+      page.once('dialog', (dialog) => dialog.accept('Finals'))
+      await page.locator('#renameImageSession').click()
+      await expect(sessions.locator('option:checked')).toHaveText('Finals')
+      await sessions.selectOption({ label: 'My images' })
+      await expect(group).toHaveCount(0)
+      await sessions.selectOption({ label: 'Finals' })
+      await group.getByText('Remove row').click()
+      await expect(group).toHaveCount(0)
+      await page.reload()
+      await expect(sessions.locator('option:checked')).toHaveText('Finals')
+      await expect(group).toHaveCount(0)
+      await page.locator('#showRemoved').check()
+      await expect(group.locator('article')).toHaveCount(3)
+      await page.goto('./#files')
+      await expect(page.locator('#filesList article')).toHaveCount(3)
+      await page.goto('./#image')
+      await page.locator('#showRemoved').check()
+      await group.getByText('Restore row').click()
+      await expect(group).toHaveCount(0)
+      await page.reload()
+      await expect(group.locator('article')).toHaveCount(3)
+      expect(calls.map((c) => c.seed)).toEqual([125, 126, 127])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width + 1,
+      )
+    },
+  )
+}

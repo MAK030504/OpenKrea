@@ -141,9 +141,11 @@ $('cameraFeed').addEventListener('sourcechange', () => {
   if (paused) $('freeze').click()
   schedule()
 })
-function showResult(image, title, remember) {
+function showResult(image, title, remember, recipe) {
   if (remember)
-    window.dispatchEvent(new CustomEvent('new-image', { detail: { src: image.src, title } }))
+    window.dispatchEvent(
+      new CustomEvent('new-image', { detail: { src: image.src, title, recipe } }),
+    )
   output = image
   const preview = $('preview')
   preview.width = image.width

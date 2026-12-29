@@ -192,6 +192,12 @@ The [Realtime tests](../tests/realtime.spec.js) use synthetic streams and simula
 | Image (`#image`) | Choose a canvas, Files item, example, upload or dropped image as a reference. The optional second image is blended into the first after center cropping to the selected ratio. Click the composite preview to save it or edit it in the browser. Seven style presets add visible words to the prompt. References and composer drafts stay in the current tab. |
 | Change region (`#retouch`) | Paint a selection, draw a rectangle, erase or select all. With **Wand**, hover for a preview and tap to add connected pixels of similar color. A lower tolerance limits the selection. This tool does not identify objects. Use Undo for the last eight selection changes. Apply Blur, Pixelate, Tint or Monochrome. Heal interpolates nearby colors across a marked area and works best on small details against a simple background. It cannot reconstruct missing texture. The working edge is capped at 1536 px. The original and up to seven applied revisions remain available until you change the source or leave. Saving and downloading use the chosen revision without its pink mask. |
 
+### Organize generations
+
+In **Image**, select **New session** to group a project under a name. Each submission adds a row with its prompt and variations. Use the session menu to switch projects and **Rename** to update the current name. A request that finishes while you are in another session stays in the session where you started it.
+
+**Remove row** hides a batch from the session and leaves the originals in Files. Select **Removed rows**, choose **Restore row**, then clear **Removed rows** to see the batch again. The wastebasket on an individual picture moves that file to Trash instead. Sessions, Files and favorites live in this browser profile. Download work before clearing site storage or switching devices.
+
 ### Edit a picture
 
 In **Edit**, upload an image, choose an asset or work on the example. The original stays intact. **Compare** reveals the cropped source over the preview. Each slider has a reset button. **Undo** and **Redo** keep up to 16 recent control states while this editor is open. **Save edits** stores one project in this browser including the source, controls, palette, prompt and current local redraw. **Resume edits** reopens it. **Save to Files** or **Download PNG** flattens the preview. The maximum edge is 4096 pixels.
