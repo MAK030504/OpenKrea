@@ -2,6 +2,9 @@ import Drawflow from 'drawflow'
 import { get, set, update } from 'idb-keyval'
 import { decoratePorts, portIssue, outputType } from './graph-ports.js'
 import { portableForm } from './app-schema.js'
+import { mediaNodes } from './graph-media.js'
+import { resultPlayers, attachAudio } from './graph-files.js'
+import './graph-media.css'
 import { graphLayout } from './graph-layout.js'
 import { runProgress } from './run-progress.js'
 import {
@@ -29,6 +32,11 @@ export async function graph({
   signal,
   go,
   routeData,
+  save: download,
+  openTool,
+  openVideo,
+  storeFiles,
+  allFiles,
   params,
 }) {
   // Drawflow checks the first class name when choosing between pan and node drag.
@@ -47,6 +55,16 @@ export async function graph({
   const nodes = () => Object.values(flow.export().drawflow.Home.data)
   const sources = new Map(),
     cache = new Map()
+  const players = resultPlayers({
+    db,
+    save: download,
+    openTool,
+    openVideo,
+    storeFiles,
+    allFiles,
+    signal,
+    toast,
+  })
   flow.start()
   flow.zoom_min = 0.28
   const [minus, fit, plus, save, load, prompts, run, release] =
@@ -61,6 +79,7 @@ export async function graph({
         ? readPrompt(node(n.id))
         : { value: node(n.id).querySelector('select,input,textarea')?.value }),
       ...(n.name === 'print' ? { mix: Number(node(n.id).querySelector('[name=mix]').value) } : {}),
+      ...(n.name === 'wan' ? { seed: node(n.id).querySelector('[name=seed]').valueAsNumber } : {}),
       parents: Object.values(n.inputs).map((p) => p.connections.map((c) => +c.node)),
     }))
   const progress = runProgress($('.graphDesk'), signal, () => execute(true), node)
@@ -77,7 +96,7 @@ export async function graph({
         for (const element of controls) element.inert = true
         job = progress.begin(entries)
       } else progress.clear()
-      await renderGraph({
+      const rendered = await renderGraph({
         entries,
         sources,
         cache,
@@ -88,12 +107,26 @@ export async function graph({
         note,
         onUpdate: (id, canvas) => {
           const el = node(id)
-          el.querySelector('canvas').replaceWith(canvas)
+          if (canvas instanceof Blob) {
+            const actions =
+              el.classList.contains('graph-videoOut') || el.classList.contains('graph-audioOut')
+            players.show(id, el.querySelector('.mediaSlot'), canvas, actions)
+            flow.updateConnectionNodes('node-' + id)
+          } else {
+            canvas.style.aspectRatio = canvas.width + '/' + canvas.height
+            el.querySelector('canvas').replaceWith(canvas)
+            flow.updateConnectionNodes('node-' + id)
+          }
           const fresh = el.querySelector('[data-fresh]')
           if (fresh) fresh.disabled = false
         },
       })
-      note('Rendered ' + entries.length + ' nodes · 1024 × 1024')
+      const format =
+        rendered[0] instanceof Blob
+          ? rendered[0].type
+          : rendered[0].width + ' × ' + rendered[0].height
+      note('Rendered ' + entries.length + ' nodes · ' + format)
+      layout.draw()
       return true
     } catch (e) {
       failed = true
@@ -103,6 +136,7 @@ export async function graph({
       if (allowGeneration) {
         for (const element of controls) element.inert = false
         progress.finish(failed)
+        if (!signal.aborted) fit.click()
         running = false
       }
     }
@@ -175,9 +209,37 @@ export async function graph({
       prompts.hidden = false
       promptControls(el, { ...entry, id }, cache, () => execute())
     } else if (value != null) el.querySelector('input,select,textarea').value = value
+    if (
+      ['audio', 'video'].includes(outputType(spec)) ||
+      type === 'audioOut' ||
+      type === 'videoOut'
+    ) {
+      const slot = document.createElement('div')
+      slot.className = 'mediaSlot'
+      slot.textContent =
+        (spec.ports?.[0] === 'audio' && type === 'audioOut') || spec.output === 'audio'
+          ? 'Audio preview'
+          : 'Video preview'
+      for (const event of ['mousedown', 'touchstart'])
+        slot.addEventListener(event, (e) => e.stopPropagation(), { signal })
+      el.querySelector('canvas').replaceWith(slot)
+    }
+    if (type === 'wan') el.querySelector('[name=seed]').value = entry.seed ?? 1
     if (type === 'print') el.querySelector('[name=mix]').value = entry.mix ?? 82
     for (const field of el.querySelectorAll('textarea,input,select'))
       field.onchange = () => execute()
+    if (type === 'recording') {
+      attachAudio(
+        el.querySelector('input'),
+        signal,
+        (blob) => {
+          sources.set(id, blob)
+          players.show(id, el.querySelector('.mediaSlot'), blob, false)
+          execute()
+        },
+        note,
+      )
+    }
     if (type === 'input') {
       sources.set(id, flatten())
       el.querySelector('.graph-input .drawflow_content_node > button').onclick = () =>
@@ -203,6 +265,7 @@ export async function graph({
   function open(entries, savedLayout, savedForm) {
     progress.clear(true)
     loading = true
+    players.clear()
     flow.clear()
     // Drawflow's clear removes cards but keeps both selection and the ID
     // counter. Start from the same field IDs on every restore of this graph.
@@ -217,6 +280,13 @@ export async function graph({
         flow.addConnection(ids.get(pid), ids.get(n.id), 'output_1', 'input_' + (i + 1)),
       )
     loading = false
+    for (const entry of entries) {
+      if (entry.type === 'recording' && entry.sound instanceof Blob) {
+        const id = ids.get(entry.id)
+        sources.set(id, entry.sound)
+        players.show(id, node(id).querySelector('.mediaSlot'), entry.sound, false)
+      }
+    }
     layout.restore(savedLayout, ids)
     appForm = portableForm(snapshot(), savedForm, { ids })
     fit.click()
@@ -240,14 +310,32 @@ export async function graph({
     note('Drag between matching ports or use the arrow on a card to connect a step.')
     return id
   }
+  const mediaPicker = document.createElement('dialog')
+  mediaPicker.className = 'graphMediaPicker'
+  mediaPicker.setAttribute('aria-label', 'Media nodes')
+  mediaPicker.innerHTML =
+    '<div class="row"><b>Media steps</b><button>Close</button></div><p>Connect matching ports. Speech can download 124 MB. Wan needs local video setup. Run graph to start.</p><section></section>'
+  mediaPicker.querySelector('button').onclick = () => mediaPicker.close()
+  screen.append(mediaPicker)
+  const mediaButton = document.createElement('button')
+  mediaButton.textContent = '+ Media'
+  mediaButton.onclick = () => mediaPicker.showModal()
   for (const [type, spec] of Object.entries(modules)) {
     const button = document.createElement('button')
     button.textContent = '+ ' + spec.label
-    button.onclick = () => create(type)
-    $('.graphTools').append(button)
+    button.onclick = () => {
+      if (mediaPicker.open) mediaPicker.close()
+      create(type)
+    }
+    const container = Object.hasOwn(mediaNodes, type)
+      ? mediaPicker.querySelector('section')
+      : $('.graphTools')
+    container.append(button)
   }
+  $('.graphTools').append(mediaButton)
   const layout = graphLayout({ flow, mount, node, tools: $('.graphTools'), fit, note, signal })
   flow.on('nodeRemoved', (id) => {
+    players.forget(+id)
     sources.delete(+id)
     cache.delete(+id)
     prompts.hidden = !mount.querySelector(
@@ -337,6 +425,7 @@ export async function graph({
       const entries = portableGraph(snapshot())
       for (const n of entries)
         if (n.type === 'input') n.image = processNode(n, [], sources.get(n.id)).toDataURL()
+        else if (n.type === 'recording' && sources.get(n.id)) n.sound = sources.get(n.id)
       const name = title.value.trim() || 'Untitled workflow'
       const project = {
         name,
@@ -367,7 +456,9 @@ export async function graph({
       title.value = record.name || 'Untitled workflow'
       open(entries, record.layout, record.form)
       const inputs = entries.filter((n) => n.type === 'input')
-      for (const [i, id] of [...sources.keys()].entries()) {
+      for (const [i, id] of [...sources.keys()]
+        .filter((id) => node(id).classList.contains('graph-input'))
+        .entries()) {
         if (!inputs[i].image) continue
         const image = new Image()
         image.src = inputs[i].image
@@ -414,7 +505,7 @@ export async function graph({
       getComputedStyle(modes).position === 'absolute'
         ? modes.getBoundingClientRect().right - mount.getBoundingClientRect().left + 8
         : 0
-    const bottom = $('.graphActions').offsetHeight + 70
+    const bottom = $('.graphActions').offsetHeight + 70 + ($('.runProgress').hidden ? 0 : 55)
     flow.zoom = flow.zoom_last_value = Math.max(
       0.28,
       Math.min(1, (mount.clientWidth - side) / w, (mount.clientHeight - top - bottom) / h),

@@ -1,7 +1,7 @@
 import { looks } from '../art.js'
 import { photos } from '../photos.js'
 import { hostedImages, hostedLabel } from './hosted-images.js'
-import { modules, isGenerator } from './pipeline.js'
+import { modules, isGenerator, isOutput } from './pipeline.js'
 
 const gallery = photos.map((_, i) => String(i))
 const ranges = { blend: 100, tone: 200, blur: 40, saturation: 200 }
@@ -24,13 +24,15 @@ export function appFields(entries) {
       })
     }
     const title = modules[type].label + ' #' + id
-    if (type === 'output') field('output', 'Output #' + id, 'output')
+    if (isOutput(node)) field('output', type === 'output' ? 'Output #' + id : title, 'output')
+    if (modules[type].choices) field('value', title, 'select', { choices: modules[type].choices })
     if (type === 'input') field('source', title, 'image', { choices: ['', ...gallery] })
     if (type === 'text' || isGenerator(node))
       field('value', title, 'text', { max: type === 'text' ? 180 : 1200 })
     if (modules[type].hosted)
       field('provider', 'Paid model #' + id, 'select', { choices: Object.keys(hostedImages) })
-    if (modules[type].local) field('seed', 'Seed #' + id, 'number', { min: 0, max: 2147483647 })
+    if (modules[type].local || type === 'wan')
+      field('seed', 'Seed #' + id, 'number', { min: 0, max: 2147483647 })
     if (type === 'redraw') field('strength', 'Redraw #' + id, 'range', { min: 5, max: 100 })
     if (type === 'caption')
       field('value', 'Position #' + id, 'select', { choices: ['Top', 'Center', 'Bottom'] })

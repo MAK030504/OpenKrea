@@ -153,6 +153,18 @@ Choose **Apps**, open **Filter workflows**, then choose **Browser effects**. Pic
 
 Starter links such as `#apps?starter=cool-blue-print` open a fresh form. Sharing this address keeps your pictures private. Pocket icons downloads its model only on request. The three ComfyUI starters require a working local image model. The starter list excludes paid providers.
 
+## Make a clip with narration in a graph
+
+In **Node Editor**, start a blank graph. Select a card’s arrow to see steps that accept its output. **+ Media** adds a separate branch. Only **Run graph** or **Run app** starts generation.
+
+1. Start with **Image input** or **Text to image**. Add **Resize** and choose 512 × 288. Resize crops from the center. Connect **Print filter** and choose a look. Use **AI upscale** for a 2× RGB result from a source up to 1024 px per side. It discards transparency.
+2. Connect **Camera clip** for three seconds of browser camera motion in WebM, up to 1280 px on the long side. For model-generated motion choose **Wan clip** after setting up [local video](#local-video). Connect a **Text** card to its second input. It uses one reference, a movement prompt, a seed and 3–5 seconds. Wide, tall and square inputs give 16∶9, 9∶16 and square outputs.
+3. Connect the clip to **Set soundtrack**. Start a separate **Text** card, add **Speech** for [English narration](#free-english-speech) and connect its audio output to the second port of **Set soundtrack**. First use may download 124 MB. For an existing recording choose **+ Media → Audio input** and supply a playable sound up to 40 MB and 45 seconds long.
+4. Select WebM or MP4 on **Set soundtrack**. It replaces existing audio, cuts long tracks and pads short ones with silence. Attach **Video output**. Add **Audio output** to the sound branch for a separate WAV.
+5. Choose **Run graph**, then preview, download, save to Files or open the output in the matching editor. Encoding depends on browser codecs. Try desktop Chrome and WebM if MP4 fails.
+
+**Save graph** keeps uploaded inputs in this browser. **Save as app** and **Export app** include prompts and settings but exclude uploaded image and sound bytes. Anyone using the app supplies a fresh recording. [Browser checks](../tests/graph-media.spec.js) decode the exported sound and exercise stopping and resuming a simulated Wan request.
+
 ## Track and resume a workflow
 
 Choose **Run graph** or **Run app**. Expand the step count to see which steps ran, reused previous work or failed. The panel keeps the last six run summaries while this project or app stays open. Independent branches can finish even if another step fails. Editing a prompt, image or filter recomputes that step and the steps that depend on it.

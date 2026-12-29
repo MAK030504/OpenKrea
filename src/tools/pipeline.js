@@ -2,7 +2,9 @@ import { drawSprite } from '../local/sprite.js'
 import { render, looks } from '../art.js'
 import { option } from './controls.js'
 import { hostedImages, hostedLabel } from './hosted-images.js'
-import { liveFrame } from './live-frame.js'
+import { liveFrame, printFrame } from './live-frame.js'
+import { dimensions, surface } from './references.js'
+import { mediaNodes, checkWan, mediaStep, validateMedia } from './graph-media.js'
 import { portIssue } from './graph-ports.js'
 
 export const starterGraph = [
@@ -16,6 +18,7 @@ const promptFields =
   promptInput +
   `<label>Seed<input name="seed" type="number" min="0" max="2147483647" value="1" required></label>`
 export const modules = {
+  ...mediaNodes,
   hosted: {
     label: 'Hosted image',
     inputs: 0,
@@ -85,6 +88,7 @@ export const modules = {
   output: { label: 'Image output', inputs: 1, output: null, fields: '<button>Save image</button>' },
 }
 
+export const isOutput = (n) => modules[n.type].output === null
 export const needsComfy = (n) => modules[n.type].local && n.type !== 'sprite'
 export const isGenerator = (n) => !!(modules[n.type].local || modules[n.type].hosted)
 
@@ -115,10 +119,10 @@ export function order(nodes) {
     finished.add(node)
     result.push(node)
   }
-  if (!nodes.some((n) => n.type === 'output')) throw Error('Add an image output.')
-  nodes.filter((n) => n.type === 'output').forEach(visit)
-  const unused = nodes.find((n) => isGenerator(n) && !finished.has(n))
-  if (unused) throw Error('Connect node #' + unused.id + ' to an image output.')
+  if (!nodes.some(isOutput)) throw Error('Add an image, audio or video output.')
+  nodes.filter(isOutput).forEach(visit)
+  const unused = nodes.find((n) => (isGenerator(n) || modules[n.type].run) && !finished.has(n))
+  if (unused) throw Error('Connect node #' + unused.id + ' to a matching output.')
   nodes.forEach(visit)
   return result
 }
@@ -161,20 +165,48 @@ function addCaption(ctx, text, anchor) {
 export function processNode(n, inputs, source) {
   if (n.type === 'text') return n.value
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1024
+  // Keep generated pixels at their actual resolution. The sprite workspace and
+  // original Image input cards retain their square 1024 px canvas.
+  const original = isGenerator(n) && n.type !== 'sprite' && source
+  const scale = original ? Math.min(1, 2048 / Math.max(source.width, source.height)) : 1
+  canvas.width = original ? Math.max(1, Math.round(source.width * scale)) : inputs[0]?.width || 1024
+  canvas.height = original
+    ? Math.max(1, Math.round(source.height * scale))
+    : inputs[0]?.height || 1024
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (n.type === 'print') render(inputs[0], canvas, n.value, (n.mix ?? 82) / 100)
+  if (n.type === 'print' && canvas.width !== canvas.height) {
+    // Render at 1:1 scale on a square plate, then crop the padding.
+    const edge = Math.max(canvas.width, canvas.height)
+    const plate = surface(edge, edge)
+    plate
+      .getContext('2d')
+      .drawImage(inputs[0], (edge - canvas.width) / 2, (edge - canvas.height) / 2)
+    printFrame(
+      plate,
+      canvas,
+      canvas.width + ':' + canvas.height,
+      Math.max(canvas.width, canvas.height),
+      n.value,
+      (n.mix ?? 82) / 100,
+    )
+  } else if (n.type === 'print') render(inputs[0], canvas, n.value, (n.mix ?? 82) / 100)
   else {
     if (n.type === 'tone') ctx.filter = 'brightness(' + Number(n.value) + '%)'
     if (n.type === 'blur') ctx.filter = 'blur(' + Number(n.value) + 'px)'
     if (n.type === 'saturation') ctx.filter = 'saturate(' + Number(n.value) + '%)'
     if (n.type === 'invert') ctx.filter = 'invert(100%)'
     if (n.type === 'sprite') ctx.imageSmoothingEnabled = false
-    ctx.drawImage(source || inputs[0], 0, 0, 1024, 1024)
+    ctx.drawImage(
+      n.type === 'input' ? liveFrame(source, canvas) : source || inputs[0],
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    )
     if (n.type === 'caption') addCaption(ctx, inputs[1], n.value)
     if (n.type === 'blend') {
       ctx.globalAlpha = n.value / 100
-      ctx.drawImage(inputs[1], 0, 0)
+      ctx.drawImage(liveFrame(inputs[1], canvas), 0, 0)
     }
   }
 
@@ -200,7 +232,8 @@ export function portableGraph(nodes) {
     if (![n.x, n.y].every((x) => Number.isFinite(x) && Math.abs(x) < 100000))
       throw Error('Invalid position.')
     const node = { id: n.id, x: n.x, y: n.y, type: n.type, parents: n.parents.map((p) => [...p]) }
-    if (isGenerator(n)) {
+    if (Object.hasOwn(mediaNodes, n.type)) validateMedia(node, n)
+    else if (isGenerator(n)) {
       if (typeof n.value !== 'string' || !n.value.trim() || n.value.length > 1200)
         throw Error('Enter a prompt up to 1200 characters for node #' + n.id + '.')
       if (modules[n.type].hosted) {
@@ -306,7 +339,11 @@ export async function renderGraph({
   if (sorted.some((n) => n.type === 'input' && !sources.has(n.id)))
     throw Error('Choose an image for each input first.')
   signal.throwIfAborted()
+  if (sorted.some((n) => n.type === 'recording' && !sources.get(n.id)))
+    throw Error('Choose a sound on every Audio input card.')
   const checkpoint = runner.checkpoint()
+  if (allowGeneration && sorted.some((n) => n.type === 'wan' && !cache.has(n.id)))
+    await checkWan(runner, signal)
   const paid = sorted.filter(
     (n) => n.type === 'hosted' && cache.get(n.id)?.key !== cacheKey(n, checkpoint),
   )
@@ -346,7 +383,7 @@ export async function renderGraph({
     }
   }
   if (firstFailure) throw firstFailure
-  return sorted.filter((n) => n.type === 'output').map((n) => cache.get(n.id).canvas)
+  return sorted.filter(isOutput).map((n) => cache.get(n.id).value)
 
   async function processStep(n, report) {
     const inputs = n.parents.map(([id]) => cache.get(id).value)
@@ -403,16 +440,30 @@ export async function renderGraph({
       const edge = runner.localSize()
       const request = { width: edge, height: edge, seed: n.seed, prompt: n.value.trim() }
       if (n.type === 'redraw') {
+        if (inputs[0].width !== inputs[0].height)
+          Object.assign(
+            request,
+            dimensions(
+              inputs[0].width + ':' + inputs[0].height,
+              edge,
+              checkpoint === 'Z-Image Turbo' ? 16 : 8,
+            ),
+          )
         request.image = liveFrame(inputs[0], request).toDataURL()
         request.strength = n.strength / 100
       }
       generated = await runner.local({ ...request, signal })
       signal.throwIfAborted()
     }
-    const value = processNode(n, inputs, generated || source)
-    const canvas = typeof value === 'string' ? undefined : value
+    if (modules[n.type].run && !allowGeneration)
+      throw Error('Run graph to start ' + modules[n.type].label + '.')
+    const value = Object.hasOwn(mediaNodes, n.type)
+      ? await mediaStep({ n, inputs, source, runner, signal, note })
+      : processNode(n, inputs, generated || source)
+    signal.throwIfAborted()
+    const canvas = value instanceof HTMLCanvasElement ? value : undefined
     cache.set(n.id, { key, inputs, source, value, canvas })
-    if (canvas) onUpdate?.(n.id, canvas)
+    if (typeof value !== 'string') onUpdate?.(n.id, value)
     report('Done')
   }
 }

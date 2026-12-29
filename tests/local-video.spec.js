@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { measurePlayback } from './video-playback.mjs'
+import { measurePlayback, sample } from './video-playback.mjs'
 
 const origin = 'http://127.0.0.1:47886'
 const model = 'wan-t2v'
@@ -43,34 +43,6 @@ async function setup(page, handle) {
   })
   await page.goto('./#video')
   return calls
-}
-
-async function sample(page) {
-  return page.evaluate(async () => {
-    // A browser-encoded test clip for exercising MP4 handling. This test never invokes a model.
-    const c = document.createElement('canvas')
-    c.width = 512
-    c.height = 288
-    const ctx = c.getContext('2d')
-    const stream = c.captureStream(24)
-    const recorder = new MediaRecorder(stream, { mimeType: 'video/mp4' })
-    const chunks = []
-    recorder.ondataavailable = (e) => chunks.push(e.data)
-    const done = new Promise((resolve) => (recorder.onstop = resolve))
-    recorder.start()
-    for (let i = 0; i < 10; i++) {
-      ctx.fillStyle = i % 2 ? '#243d80' : '#6184da'
-      ctx.fillRect(0, 0, 512, 288)
-      await new Promise((resolve) => setTimeout(resolve, 70))
-    }
-    recorder.stop()
-    await done
-    stream.getTracks().forEach((track) => track.stop())
-    const reader = new FileReader()
-    const read = new Promise((resolve) => (reader.onload = () => resolve(reader.result)))
-    reader.readAsDataURL(new Blob(chunks, { type: 'video/mp4' }))
-    return read
-  })
 }
 
 test('Web studio explains local setup without sending the draft anywhere', async ({ page }) => {

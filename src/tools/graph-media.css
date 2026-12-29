@@ -1,0 +1,85 @@
+.graphMediaPicker {
+  width: min(430px, 94vw);
+  max-height: 82dvh;
+  border: 1px solid #35353b;
+  border-radius: 18px;
+  background: #202024;
+  color: #f5f6f8;
+}
+.graphMediaPicker .row {
+  justify-content: space-between;
+}
+.graphMediaPicker p {
+  color: #c5c6cf;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.graphMediaPicker section {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.graphDesk [data-kind='audio']:is(.input, .output) {
+  background: #1c9469;
+}
+.graphDesk [data-kind='video']:is(.input, .output) {
+  background: #c97921;
+}
+.graphDesk .drawflow-node .mediaSlot {
+  margin: 8px 0;
+  border-radius: 10px;
+  background: #e4e6ea;
+  min-height: 64px;
+  display: grid;
+  padding: 6px;
+  align-items: center;
+  font-size: 12px;
+  overflow: hidden;
+  color: #4a5269;
+}
+.graphDesk .drawflow-node small {
+  font-size: 11px;
+  display: block;
+  margin-block: 5px;
+  line-height: 1.45;
+}
+.graphDesk .drawflow-node input[type='file'] {
+  width: 100%;
+  min-width: 0;
+}
+.graphDesk .drawflow-node select {
+  max-width: 118px;
+}
+.mediaSlot audio,
+.mediaSlot video {
+  width: 100%;
+  max-height: 58dvh;
+  border-radius: 8px;
+}
+.mediaSlot .outputActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.graphDesk .mediaSlot .outputActions button {
+  padding: 5px;
+}
+.graphDesk .drawflow-node .mediaSlot video {
+  height: 110px;
+  object-fit: contain;
+  background: #141518;
+}
+.graphDesk .drawflow-node:is(.graph-motion, .graph-wan, .graph-mux) .mediaSlot {
+  min-height: 122px;
+}
+.graphDesk .drawflow-node.graph-videoOut .mediaSlot {
+  min-height: 240px;
+}
+.graphDesk .drawflow-node.graph-audioOut .mediaSlot {
+  min-height: 188px;
+}
+.graphDesk .drawflow-node canvas {
+  height: 174px;
+  object-fit: contain;
+}

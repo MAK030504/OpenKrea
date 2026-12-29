@@ -1,6 +1,8 @@
 import { ListFilter, createElement, ArrowLeft, ImageDown, Images } from 'lucide'
 import { get, update } from 'idb-keyval'
 import { portableForm } from './app-schema.js'
+import { attachAudio, resultPlayers } from './graph-files.js'
+import './graph-media.css'
 import { appInputs } from './app-fields.js'
 import { appHistory, deleteHistory } from './app-history.js'
 import './app-fields.css'
@@ -11,6 +13,7 @@ import {
   promptControls,
   readPrompt,
   isGenerator,
+  isOutput,
   needsComfy,
   portableGraph,
   projectsKey,
@@ -464,7 +467,9 @@ export async function apps(ctx) {
       toast(e.message)
     }
   }
+  const players = resultPlayers(ctx)
   function run(row) {
+    players.clear()
     panel.innerHTML =
       '<div class="appInputs"><h2>Inputs</h2><button class="primary" data-run>Run app</button></div><div class="appOutput"><p>Choose your inputs to render locally.</p></div>'
     const cache = new Map(),
@@ -547,6 +552,43 @@ export async function apps(ctx) {
         fields.set(n.id, group)
       }
     }
+    for (const n of row.entries.filter((n) => n.type === 'recording')) {
+      const group = document.createElement('div')
+      group.className = 'localPrompt'
+      group.innerHTML =
+        '<b>Audio input #' +
+        n.id +
+        '</b>' +
+        modules.recording.fields +
+        '<div class="mediaSlot"></div>'
+      attachAudio(
+        group.querySelector('input'),
+        signal,
+        (blob) => {
+          inputs.set(n.id, blob)
+          players.show(n.id, group.querySelector('.mediaSlot'), blob, false)
+        },
+        toast,
+      )
+      button.before(group)
+    }
+    if (
+      row.entries.some((n) => n.type === 'wan' || n.type === 'narration' || n.type === 'upscale')
+    ) {
+      const warning = document.createElement('small')
+      warning.textContent = [
+        row.entries.some((n) => n.type === 'wan')
+          ? 'Set up Wan in Video → Local video before running.'
+          : '',
+        row.entries.some((n) => n.type === 'narration')
+          ? 'Speech may download 124 MB on first use.'
+          : '',
+        row.entries.some((n) => n.type === 'upscale') ? 'RDN uses the bundled 2× upscaler.' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+      button.before(warning)
+    }
     const paid = row.entries.filter((n) => modules[n.type].hosted).length
     result.setAttribute('aria-live', 'polite')
     if (paid) {
@@ -576,9 +618,10 @@ export async function apps(ctx) {
     result.replaceChildren(intro)
     const outputs =
       custom?.outputs ||
-      row.entries
-        .filter((n) => n.type === 'output')
-        .map((n) => ({ id: n.id, label: 'Output #' + n.id }))
+      row.entries.filter(isOutput).map((n) => ({
+        id: n.id,
+        label: (n.type === 'output' ? 'Output' : modules[n.type].label) + ' #' + n.id,
+      }))
     function showOutput(id, canvas) {
       const index = outputs.findIndex((n) => n.id === id)
       if (index < 0) return
@@ -587,29 +630,37 @@ export async function apps(ctx) {
       wrap.dataset.order = String(index)
       const heading = document.createElement('h2')
       heading.textContent = outputs[index].label
-      canvas.setAttribute('aria-label', heading.textContent)
-      const actions = document.createElement('div')
-      actions.className = 'row'
-      actions.innerHTML =
-        '<button>Save to Files</button><button>Enhance</button><button>Use in Image</button>'
-      const [store, enhance, image] = actions.children
-      const download = document.createElement('button')
-      download.append(createElement(ImageDown), 'Download PNG')
-      download.onclick = () => canvas.toBlob((blob) => save(blob, 'app-output-' + id + '.png'))
-      actions.append(download)
-      store.onclick = () => {
-        keep(canvas.toDataURL(), row.name + ' · v' + row.version)
-        toast('Saved in Files.')
-      }
-      enhance.onclick = () => openAsset('enhancer', canvas.toDataURL())
-      image.onclick = () => openAsset('image', canvas.toDataURL())
       wrap.append(heading)
       if (outputs[index].description) {
         const note = document.createElement('small')
         note.textContent = outputs[index].description
         wrap.append(note)
       }
-      wrap.append(canvas, actions)
+      if (canvas instanceof Blob) {
+        const slot = document.createElement('div')
+        slot.className = 'mediaSlot'
+        players.show(id, slot, canvas)
+        wrap.append(slot)
+      } else {
+        canvas.setAttribute('aria-label', heading.textContent)
+        const actions = document.createElement('div')
+        actions.className = 'row'
+        actions.innerHTML =
+          '<button>Save to Files</button><button>Enhance</button><button>Use in Image</button>'
+        const [store, enhance, image] = actions.children
+        const download = document.createElement('button')
+        download.append(createElement(ImageDown), 'Download PNG')
+        download.onclick = () => canvas.toBlob((blob) => save(blob, 'app-output-' + id + '.png'))
+        actions.append(download)
+        store.onclick = () => {
+          keep(canvas.toDataURL(), row.name + ' · v' + row.version)
+          toast('Saved in Files.')
+        }
+        enhance.onclick = () => openAsset('enhancer', canvas.toDataURL())
+        image.onclick = () => openAsset('image', canvas.toDataURL())
+
+        wrap.append(canvas, actions)
+      }
       const next = [...result.querySelectorAll('.appRendered')].find(
         (el) => Number(el.dataset.order) > index,
       )
@@ -617,6 +668,7 @@ export async function apps(ctx) {
     }
     button.onclick = async () => {
       const message = document.createElement('p')
+      for (const output of outputs) players.forget(output.id)
       result.replaceChildren(message)
       const note = (text) => (message.textContent = text)
       const started = performance.now()
@@ -644,12 +696,8 @@ export async function apps(ctx) {
             progress.step(entry, state, index, total)
             // Only outputs reached during this run are eligible. A failed branch
             // may still have an older canvas in the retry cache.
-            if (
-              !signal.aborted &&
-              entry.type === 'output' &&
-              (state === 'Done' || state === 'Reused')
-            )
-              showOutput(entry.id, cache.get(entry.id).canvas)
+            if (!signal.aborted && isOutput(entry) && (state === 'Done' || state === 'Reused'))
+              showOutput(entry.id, cache.get(entry.id).value)
           },
           allowGeneration: true,
           note,

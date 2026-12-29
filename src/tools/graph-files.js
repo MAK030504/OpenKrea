@@ -1,0 +1,104 @@
+import { update } from 'idb-keyval'
+import { soundFile } from './graph-media.js'
+
+export function attachAudio(input, signal, onFile, note) {
+  let revision = 0
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (!file) return
+    const version = ++revision
+    input.disabled = true
+    try {
+      const blob = await soundFile(file)
+      if (!signal.aborted && input.isConnected && revision === version) onFile(blob)
+    } catch (error) {
+      if (!signal.aborted && input.isConnected && revision === version) {
+        input.value = ''
+        note(error.message)
+      }
+    } finally {
+      input.disabled = false
+    }
+  }
+}
+
+export function resultPlayers({
+  db,
+  save,
+  openTool,
+  openVideo,
+  storeFiles,
+  allFiles,
+  signal,
+  toast,
+}) {
+  const active = new Map()
+  const forget = (id) => {
+    const prior = active.get(id)
+    if (!prior) return
+    prior.player.pause()
+    prior.player.removeAttribute('src')
+    URL.revokeObjectURL(prior.url)
+    active.delete(id)
+  }
+  const clear = () => {
+    for (const id of active.keys()) forget(id)
+  }
+  signal.addEventListener('abort', clear, { once: true })
+  function show(id, host, blob, actions = true) {
+    if (signal.aborted) return
+    forget(id)
+    const video = blob.type.startsWith('video/')
+    const player = document.createElement(video ? 'video' : 'audio')
+    const url = URL.createObjectURL(blob)
+    active.set(id, { player, url })
+    player.controls = true
+    player.preload = 'metadata'
+    if (video) player.playsInline = true
+    player.src = url
+    host.replaceChildren(player)
+    if (!actions) return
+    const controls = document.createElement('div')
+    controls.className = 'outputActions'
+    const ext = video ? (blob.type === 'video/mp4' ? 'mp4' : 'webm') : 'wav'
+    const name = 'Workflow-' + id + '-' + Date.now() + '.' + ext
+    const action = (title, click) => {
+      const b = document.createElement('button')
+      b.textContent = title
+      b.onclick = click
+      controls.append(b)
+      return b
+    }
+    const keep = action('Save to Files', async () => {
+      keep.disabled = true
+      const key = crypto.randomUUID()
+      try {
+        if (video) {
+          await update('video-library-v1', (items = []) => [{ id: key, blob, name }, ...items], db)
+        } else {
+          const item = {
+            id: key,
+            created: Date.now(),
+            title: name,
+            size: blob.size,
+            mime: blob.type,
+            kind: 'attachment',
+            blobKey: 'attachment-' + key,
+          }
+          await storeFiles([item, ...allFiles()], [[item.blobKey, blob]])
+        }
+        keep.textContent = 'Saved'
+        toast('Saved in Files.')
+      } catch {
+        keep.disabled = false
+        toast('Storage is full. Download this result instead.')
+      }
+    })
+    action('Download ' + ext.toUpperCase(), () => save(blob, name))
+    action(video ? 'Edit video' : 'Edit audio', () =>
+      video ? openVideo(blob) : openTool('audio', { audio: blob }),
+    )
+    host.append(controls)
+  }
+  return { clear, forget, show }
+}

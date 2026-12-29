@@ -1,0 +1,238 @@
+import { option } from './controls.js'
+import { liveFrame } from './live-frame.js'
+import { surface } from './references.js'
+import { cameras, shot, drawSequence, encodeFrames } from './shot-render.js'
+import { readMovie } from './movie-reader.js'
+import { wav } from './wave-file.js'
+
+const sizes = [
+  '512 × 288',
+  '288 × 512',
+  '256 × 256',
+  '512 × 512',
+  '768 × 768',
+  '1024 × 768',
+  '768 × 1024',
+  '1024 × 1024',
+]
+const select = (title, choices) => ({ choices, fields: option('', title, choices) })
+const outlet = (label, kind) => ({ label, inputs: 1, ports: [kind], output: null, fields: '' })
+export const mediaNodes = {
+  resize: { label: 'Resize', inputs: 1, ...select('Crop to', sizes) },
+  upscale: {
+    label: 'AI upscale',
+    inputs: 1,
+    fields: '<small>RDN · 2× · up to 1024 px in</small>',
+    run: true,
+  },
+  motion: {
+    label: 'Camera clip',
+    inputs: 1,
+    output: 'video',
+    ...select('Move', Object.keys(cameras)),
+    run: true,
+  },
+  recording: {
+    label: 'Audio input',
+    inputs: 0,
+    output: 'audio',
+    fields:
+      '<input type="file" aria-label="Choose sound" accept="audio/*"><small>WAV, MP3 or compatible sound · up to 45 s</small>',
+  },
+  narration: {
+    label: 'Speech',
+    inputs: 1,
+    ports: ['text'],
+    output: 'audio',
+    ...select('Speed', ['1', '0.75', '1.25', '1.5']),
+    run: true,
+  },
+  wan: {
+    label: 'Wan clip',
+    inputs: 2,
+    ports: ['image', 'text'],
+    output: 'video',
+    ...select('Seconds', ['3', '4', '5']),
+    run: true,
+  },
+  mux: {
+    label: 'Set soundtrack',
+    inputs: 2,
+    ports: ['video', 'audio'],
+    output: 'video',
+    ...select('Format', ['WebM', 'MP4']),
+    run: true,
+  },
+  audioOut: outlet('Audio output', 'audio'),
+  videoOut: outlet('Video output', 'video'),
+}
+mediaNodes.motion.fields += '<small>Browser · 3 s · WebM</small>'
+mediaNodes.narration.fields += '<small>English · 124 MB on first use</small>'
+mediaNodes.wan.fields +=
+  '<label>Seed<input name="seed" type="number" min="0" max="2147483647" value="1" required></label><small>Local model · Silent MP4</small>'
+mediaNodes.mux.fields += '<small>Replaces sound, cut to clip length</small>'
+
+export function validateMedia(node, n) {
+  const spec = mediaNodes[n.type]
+  if (spec.choices) {
+    if (!spec.choices.includes(n.value))
+      throw Error('Choose a valid setting for ' + spec.label + '.')
+    node.value = n.value
+  }
+  if (n.type === 'wan') {
+    if (!Number.isInteger(n.seed) || n.seed < 0 || n.seed > 2147483647)
+      throw Error('Choose an integer seed from 0 to 2147483647.')
+    node.seed = n.seed
+  }
+}
+export async function soundFile(file) {
+  if (!file || file.size > 40000000) throw Error('Choose an audio file under 40 MB.')
+  const context = new OfflineAudioContext(2, 1, 48000)
+  const decoded = await context.decodeAudioData(await file.arrayBuffer()).catch(() => null)
+  if (!decoded || decoded.duration < 0.01 || decoded.duration > 45)
+    throw Error('Use a playable sound from 0.01 to 45 seconds long.')
+  return wav(decoded, 0, decoded.duration, 1, false)
+}
+async function encodeTrack(video, sound, format, signal, progress) {
+  const reader = await readMovie(video, signal)
+  try {
+    if (reader.duration > 45) throw Error('Use a video of 45 seconds or less.')
+    const canvas = surface(reader.video.videoWidth, reader.video.videoHeight)
+    const context = new OfflineAudioContext(2, Math.ceil(reader.duration * 48000), 48000)
+    const source = context.createBufferSource()
+    source.buffer = await context.decodeAudioData(await sound.arrayBuffer())
+    source.connect(context.destination)
+    source.start()
+    const audio = await context.startRendering()
+    signal.throwIfAborted()
+    return await encodeFrames({
+      canvas,
+      total: reader.duration,
+      format: format.toLowerCase(),
+      audio,
+      signal,
+      progress,
+      draw: async (time) => canvas.getContext('2d').drawImage(await reader.seek(time), 0, 0),
+    })
+  } finally {
+    reader.close()
+  }
+}
+function delay(signal, ms) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted()
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel)
+      resolve()
+    }, ms)
+    function cancel() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+}
+export async function checkWan(runner, signal) {
+  if (!runner.launched())
+    throw Error('Open the local app and choose Video → Local video to set up Wan.')
+  const status = await runner.videoRequest({ action: 'inspect' }, signal)
+  if (status.model !== 'wan-t2v' || status.license !== 'Apache-2.0' || !status.ready)
+    throw Error('Open Video → Local video to set up Wan, then retry.')
+}
+async function wanClip(n, [image, prompt], runner, signal, note) {
+  const ratio = image.width === image.height ? '1:1' : image.width > image.height ? '16:9' : '9:16'
+  const scale = Math.min(1, 1024 / Math.max(image.width, image.height))
+  const frame = liveFrame(image, {
+    width: Math.round(image.width * scale),
+    height: Math.round(image.height * scale),
+  })
+  const ref = frame.toDataURL('image/jpeg', 0.95)
+  signal.throwIfAborted()
+  // Let acceptance finish so Stop can use the returned handle even if the
+  // user closes the workspace while the local service is accepting the job.
+  const answer = await runner.videoRequest({
+    action: 'submit',
+    prompt,
+    ratio,
+    seconds: +n.value,
+    seed: n.seed,
+    images: [ref],
+  })
+  if (!/^[\w-]{1,128}$/.test(answer?.id || ''))
+    throw Error('The video service did not accept the clip.')
+  const id = answer.id
+  try {
+    for (let i = 0; i < 1200; i++) {
+      signal.throwIfAborted()
+      const response = await runner.videoRequest({ action: 'status', id }, signal)
+      if (response.state === 'completed' && response.video?.startsWith('data:video/mp4;base64,')) {
+        const video = await (await fetch(response.video)).blob()
+        if (video.size > 0) return video
+      }
+      if (response.state !== 'pending') throw Error('The local clip failed. Retry the video step.')
+      note('Rendering local video · ' + i * 2 + ' s')
+      await delay(signal, 2000)
+    }
+    throw Error('The local video is taking too long. Check the local queue.')
+  } catch (error) {
+    await runner.videoRequest({ action: 'cancel', id }).catch(() => {})
+    throw error
+  }
+}
+export async function mediaStep({ n, inputs, source, runner, signal, note }) {
+  const progress = (p) => note(mediaNodes[n.type].label + ' · ' + p + '%')
+  switch (n.type) {
+    case 'resize': {
+      const [width, height] = n.value.split(' × ').map(Number)
+      const canvas = surface(width, height)
+      canvas.getContext('2d').drawImage(liveFrame(inputs[0], { width, height }), 0, 0)
+      return canvas
+    }
+    case 'upscale': {
+      if (Math.max(inputs[0].width, inputs[0].height) > 1024)
+        throw Error('Add Resize before AI upscale and choose up to 1024 pixels.')
+      const { upscale } = await import('./upscale.js')
+      signal.throwIfAborted()
+      return upscale(inputs[0], signal, progress)
+    }
+    case 'motion': {
+      const image = inputs[0]
+      const scale = Math.min(1, 1280 / Math.max(image.width, image.height))
+      const canvas = surface(
+        2 * Math.round((image.width * scale) / 2),
+        2 * Math.round((image.height * scale) / 2),
+      )
+      const shots = [shot('source', n.value)],
+        images = new Map([['source', image]])
+      return encodeFrames({
+        canvas,
+        total: 3,
+        format: 'webm',
+        signal,
+        progress,
+        draw: (time) => drawSequence(canvas, shots, images, time),
+      })
+    }
+    case 'recording':
+      return source
+    case 'narration': {
+      const { speak } = await import('../local/voice/client.ts')
+      signal.throwIfAborted()
+      return speak({
+        text: inputs[0],
+        voice: 'af_heart',
+        speed: +n.value,
+        signal,
+        localFiles: runner.launched(),
+        onStatus: note,
+      })
+    }
+    case 'wan':
+      return wanClip(n, inputs, runner, signal, note)
+    case 'mux':
+      return encodeTrack(inputs[0], inputs[1], n.value, signal, progress)
+    case 'audioOut':
+    case 'videoOut':
+      return inputs[0]
+  }
+}
