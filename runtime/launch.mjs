@@ -105,6 +105,7 @@ async function discover() {
 const localAssets = new Map([
   ['kokoro/cmudict.dict', ['kokoro/cmudict.dict', 3618488]],
   ['kokoro/voices/af_heart.bin', ['kokoro/af_heart.bin', 522240]],
+  ['kokoro/onnx/model_quantized.onnx', ['kokoro/model_quantized.onnx', 92361116]],
   ['kokoro/onnx/model_q8f16.onnx', ['kokoro/model_q8f16.onnx', 86033585]],
   ['mini-pixel-art/model.onnx', ['mini-pixel-art/model.onnx', 35359894]],
   ['mini-pixel-art/palette.bin', ['mini-pixel-art/palette.bin', 12291]],

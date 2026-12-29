@@ -69,7 +69,7 @@ test('launcher keeps pairing out of public responses and restricts ComfyUI to th
   const bytes = await get(voice, { 'sec-fetch-site': 'same-origin' })
   assert.equal(bytes.data.length, 522240)
   assert.equal(bytes.headers['cache-control'], 'no-store')
-  for (const name of ['private', 'voices/../private', 'cmudict.dict', 'onnx/model_q8f16.onnx'])
+  for (const name of ['private', 'voices/../private', 'cmudict.dict', 'onnx/model_q8f16.onnx', 'onnx/model_quantized.onnx'])
     assert.equal((await get('/__models/kokoro/' + name, script)).code, 404)
   const palette = '/__models/mini-pixel-art/palette.bin'
   assert.equal((await get(palette, script)).data, 'P'.repeat(12291))
