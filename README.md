@@ -45,7 +45,7 @@ Choose **Node Editor → New Workflow** to edit the connected cards in the banne
 
 [Open Motion Studio](https://imagine-art.github.io/OpenKrea/#motion-studio) and choose **Orbit** or **High country**. Drag a layer at a new time, press **Play**, then choose **Export**. [Tween.js](https://github.com/tweenjs/tween.js) animates the layers and [Mediabunny](https://github.com/Vanilagy/mediabunny) encodes MP4 or WebM in compatible browsers. Record narration or import sound, then trim the recording on a [WaveSurfer.js](https://github.com/katspaugh/wavesurfer.js) timeline. Audio is optional. Download keyframes as PNGs or reopen the editable JSON. [See the controls and limits](docs/creative-tools.md#motion-studio).
 
-Open [Text to speech](https://imagine-art.github.io/OpenKrea/#speech), enter an English script, choose a voice and press **Generate speech**. The free Kokoro model runs in the browser. The first run can load up to 117 MB. Download a WAV or transfer the narration to **Audio** or **Motion Studio**.
+Open [Text to speech](https://imagine-art.github.io/OpenKrea/#speech), enter an English script, choose a voice and press **Generate speech**. The free Kokoro model runs in the browser. The first run can load up to 124 MB. [Listen to a verified local sample](docs/runs/speech/output.wav). Download a WAV or transfer the narration to **Audio** or **Motion Studio**.
 
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 

@@ -28,7 +28,7 @@ export function speech(ctx) {
         <label>Speed<input type="range" id="voiceSpeed" min="0.6" max="1.6" step="0.05" value="1">
           <output id="speedNote" for="voiceSpeed">1×</output></label>
       </div>
-      <small>Kokoro processes your text here. The first time you use it, your browser may download up to 117 MB of model and speech tools. Your script stays on this device.</small>
+      <small>Kokoro processes your text here. The first time you use it, your browser may download up to 124 MB of model and speech tools. Your script stays on this device.</small>
       <div class="row">
         <button type="submit" class="primary" id="makeSpeech">Generate speech</button>
         <button type="button" hidden id="stopSpeech">Stop</button>

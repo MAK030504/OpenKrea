@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-12-29T01:51:48.923Z",
+  "model": "Kokoro-82M v1.0 quantized ONNX",
+  "license": "Apache-2.0",
+  "text": "A little blue teapot sits beside the window. Outside, the first lemons are ready to pick.",
+  "voice": "Heart",
+  "seconds": 11.423737583,
+  "duration": 6.335,
+  "playback": "completed",
+  "sha256": "14c34ef6029437d585777563f2e9a28f1e4696de85ab1d3583082c7e49af1486"
+}

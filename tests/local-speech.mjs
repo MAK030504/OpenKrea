@@ -54,7 +54,7 @@ async function capture() {
       }
     })
     await page.goto(url + '#audio')
-    const files = ['cmudict.dict', 'voices/af_heart.bin', 'onnx/model_q8f16.onnx']
+    const files = ['cmudict.dict', 'voices/af_heart.bin', 'onnx/model_quantized.onnx']
     const stored = await page.evaluate(
       (paths) =>
         Promise.all(
@@ -75,7 +75,14 @@ async function capture() {
     const player = page.locator('#voicePlayer')
     await player.evaluate(async (el) => {
       await el.play()
-      el.pause()
+      await new Promise((resolve, reject) => {
+        const deadline = setTimeout(() => reject(Error('Playback did not finish')), 45_000)
+        el.onended = () => {
+          clearTimeout(deadline)
+          resolve()
+        }
+      })
+      if (!el.ended || el.currentTime < 1) throw Error('Playback stopped prematurely.')
     })
     const screenshot = await page.screenshot()
     const download = page.waitForEvent('download')
@@ -88,12 +95,13 @@ async function capture() {
     assert.deepEqual(failures, [])
     const receipt = {
       timestamp: new Date().toISOString(),
-      model: 'Kokoro-82M v1.0 ONNX',
+      model: 'Kokoro-82M v1.0 quantized ONNX',
       license: 'Apache-2.0',
       text,
       voice: 'Heart',
       seconds,
       duration: length,
+      playback: 'completed',
       sha256: digest(wav),
     }
     await mkdir(folder, { recursive: true })
@@ -108,11 +116,12 @@ async function capture() {
 if (process.argv[2] === '--capture') await capture()
 const receipt = JSON.parse(await readFile(output('receipt.json'), 'utf8'))
 const wav = await readFile(output('output.wav'))
-assert.equal(receipt.model, 'Kokoro-82M v1.0 ONNX')
+assert.equal(receipt.model, 'Kokoro-82M v1.0 quantized ONNX')
 assert.equal(receipt.license, 'Apache-2.0')
 assert.equal(receipt.text, text)
 assert.equal(receipt.sha256, digest(wav))
 assert.equal(receipt.duration, duration(wav))
+assert.equal(receipt.playback, 'completed')
 assert(receipt.seconds > 0 && Number.isFinite(Date.parse(receipt.timestamp)))
 console.log(
   'Verified a ' +

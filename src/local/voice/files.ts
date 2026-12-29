@@ -2,7 +2,7 @@ import type { FileSpec } from '../vendor/massless/model-runtime.js';
 
 // Apache-2.0. The Hub's LFS digests cover the file contents, not the pointer files.
 const root = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
-const weights = { url: root + 'onnx/model_q8f16.onnx', size: 86033585, sha256: '04c658aec1b6008857c2ad10f8c589d4180d0ec427e7e6118ceb487e215c3cd0' };
+const weights = { url: root + 'onnx/model_quantized.onnx', size: 92361116, sha256: 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478' };
 export const kokoro = { name: 'Kokoro', files: { webgpu: weights, wasm: weights } };
 const voice = (id: string, sha256: string): FileSpec => ({ url: root + 'voices/' + id + '.bin', size: 522240, sha256 });
 export const voices = {
@@ -17,7 +17,7 @@ export const dictionary = { url: 'https://cdn.jsdelivr.net/gh/cmusphinx/cmudict@
 /** The desktop launcher can expose these three exact, checksum-pinned files. */
 export function speechFiles(id: keyof typeof voices, local = false) {
   const source = (file: FileSpec, path: string) => local ? { ...file, localPath: '/__models/kokoro/' + path } : file;
-  const model = source(weights, 'onnx/model_q8f16.onnx');
+  const model = source(weights, 'onnx/model_quantized.onnx');
   return {
     dictionary: source(dictionary, 'cmudict.dict'),
     voice: id === 'af_heart' ? source(voices.af_heart, 'voices/af_heart.bin') : voices[id],
