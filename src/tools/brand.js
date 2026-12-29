@@ -51,30 +51,36 @@ export async function brand({
   toast,
 }) {
   screen.innerHTML = `<div class="kitDesk">
- <div class="kitHead"><b>Ad Studio</b><span>Brand kit</span><button data-import-brand>Import from website</button><a href="#ads" data-single>Single image editor ↗</a></div>
+ <div class="kitHead"><a href="#ads">Ad Studio</a><span aria-hidden="true">›</span><span>Brand kit</span><button data-import-brand>Import from website</button><a href="#ads" data-single>Single image editor ↗</a></div>
  <div class="kitGrid">
  <section class="kitForm">
- <h2>Brand identity</h2>
- <label>Name<input maxlength="44" name="brand" placeholder="Your brand"></label>
- <div class="row"><button data-logo>Choose logo</button><button data-add>Upload logo</button><button data-clear>Clear</button></div>
- <label>Typeface<select name="font"><option>Inter Variable</option><option>Georgia</option><option>Arial</option><option>Courier New</option></select></label>
- <label>Accent<input name="accent" type="color" value="#ff572e"></label>
- <div class="kitPalette"></div>
- <button data-store>Save brand kit</button>
- <h2>Campaign</h2>
- <div class="row"><button data-asset>Select asset</button><button data-upload>Upload product</button></div>
- <label>Headline<input name="title" maxlength="56" value="Meet the new collection"></label>
- <label>Call to action<input name="cta" maxlength="28" value="Shop now"></label>
- <label>Text color<input name="ink" type="color" value="#ffffff"></label>
- <label>Shade<input type="range" min="0" max="100" name="shade" value="80"></label>
- <label>Focus<input type="range" min="0" max="100" name="focus" value="50"></label>
+ <div class="kitIntro"><h1>Build your brand kit</h1><p>Review the details before creating your campaign.</p></div>
+ <section class="kitLogo"><b>Logo</b>
+ <button data-logo><img hidden alt="Current brand logo"><span>Choose logo</span></button>
+ <div class="row"><button data-add>Upload logo</button><button data-clear>Clear</button></div>
  </section>
- <div class="kitResults">
- <h1>One campaign, three formats.</h1>
- <p>Import brand details from a website or saved HTML. You can also sample a logo or product photo. Choose a swatch to set the accent.</p>
+ <section class="kitName"><label>Name<input maxlength="44" name="brand" placeholder="Your brand"></label>
+ <label>Website<input type="url" name="website" placeholder="https://example.org" maxlength="180"></label></section>
+ <label class="kitTitle">Campaign headline<textarea name="title" maxlength="56" rows="3">Meet the new collection</textarea></label>
+ <label>About this brand<textarea name="description" maxlength="700" rows="7" placeholder="What do you make? What makes it different?"></textarea></label>
+ <section><b>Palette</b><div class="kitPalette"></div>
+ <div class="row"><label>Accent<input name="accent" type="color" value="#ff572e"></label>
+ <label>Text<input name="ink" type="color" value="#ffffff"></label></div></section>
+ <section><label>Typeface<select name="font"><option>Inter Variable</option><option>Georgia</option><option>Arial</option><option>Courier New</option></select></label>
+ <label>Call to action<input name="cta" maxlength="28" value="Shop now"></label></section>
+ <label>Audience<textarea name="audience" maxlength="260" placeholder="Who is this for?" rows="3"></textarea></label>
+ <label>Voice<textarea name="voice" maxlength="260" placeholder="How should the brand sound?" rows="3"></textarea></label>
+ <label class="kitClaims">Approved claims<textarea name="claims" rows="4" maxlength="1200" placeholder="One verified statement per line"></textarea></label>
+ <div class="kitFoot"><small role="status">Brand notes stay in this browser. Save your changes before leaving.</small>
+ <div class="row"><button data-store>Save brand kit</button><button data-preview class="primary">Campaign ↓</button></div></div>
+ </section>
+ <div class="kitResults" tabindex="-1">
+ <h2>One campaign, three formats.</h2>
+ <div class="row"><button data-asset>Select asset</button><button data-upload>Upload product</button><button data-back>Brand details ↑</button></div>
  <div class="kitFrames"></div>
+ <div class="row"><label>Shade<input type="range" min="0" max="100" name="shade" value="80"></label>
+ <label>Focus<input type="range" min="0" max="100" name="focus" value="50"></label></div>
  <div class="row"><button data-all class="primary">Save all to Files</button><button data-zip>Download campaign ZIP</button></div>
- <small role="status">Local previews · Website and logo requests are optional.</small>
  </div></div></div>`
   const $ = (s) => screen.querySelector(s)
   const value = (name) => $('[name="' + name + '"]').value
@@ -84,7 +90,8 @@ export async function brand({
   let image = await load(src || photos[14]),
     logo = kit.logo ? await load(kit.logo) : null
   if (signal.aborted) return
-  for (const name of ['brand', 'accent', 'ink', 'font', 'title', 'cta'])
+  const profile = ['description', 'website', 'audience', 'voice', 'claims']
+  for (const name of ['brand', 'accent', 'ink', 'font', 'title', 'cta', ...profile])
     if (kit[name] != null) $('[name="' + name + '"]').value = kit[name]
   const frames = [
     [1080, 1080, 'Post'],
@@ -102,6 +109,10 @@ export async function brand({
     return { canvas, name }
   })
   function draw() {
+    const preview = $('[data-logo] img')
+    if (logo && preview.src !== logo.src) preview.src = logo.src
+    preview.hidden = !logo
+    $('[data-logo] span').textContent = logo ? 'Change logo' : 'Choose logo'
     for (const { canvas } of frames) {
       const { width: w, height: h } = canvas,
         ctx = canvas.getContext('2d')
@@ -183,12 +194,24 @@ export async function brand({
   }
   $('[data-asset]').onclick = () => assets((src) => pick(src, false))
   $('[data-upload]').onclick = () => upload((src) => pick(src, false))
-  $('.kitForm').oninput = draw
+  $('.kitGrid').oninput = (event) => {
+    if (!profile.includes(event.target.name)) draw()
+    if (event.target.closest('.kitForm')) note('Save this kit to keep your changes.')
+  }
+  $('[data-preview]').onclick = () => {
+    $('.kitResults').focus({ preventScroll: true })
+    $('.kitResults').scrollIntoView({ block: 'start' })
+  }
+  $('[data-back]').onclick = () => {
+    $('[name=brand]').focus({ preventScroll: true })
+    $('.kitDesk').scrollIntoView({ block: 'start' })
+  }
   const record = () =>
     Object.fromEntries(['brand', 'accent', 'ink', 'font', 'title', 'cta'].map((k) => [k, value(k)]))
   $('[data-store]').onclick = async () => {
     try {
-      await set('brand-v1', { ...record(), colors, logo: logo?.src }, db)
+      const notes = Object.fromEntries(profile.map((name) => [name, value(name)]))
+      await set('brand-v1', { ...record(), ...notes, colors, logo: logo?.src }, db)
       if (!signal.aborted) note('Brand kit saved in this browser.')
     } catch (e) {
       toast(e.message)
@@ -224,7 +247,7 @@ export async function brand({
     apply: async (draft) => {
       if (draft.logo) logo = await load(draft.logo)
       if (signal.aborted) return
-      for (const name of ['brand', 'title', 'cta', 'accent'])
+      for (const name of ['brand', 'title', 'cta', 'accent', 'website', 'description'])
         if (draft[name]) $('[name=' + name + ']').value = draft[name]
       swatches(logo || image, draft.colors)
       draw()

@@ -1,93 +1,195 @@
 .kitDesk {
-  background: #101010;
+  background: #0b0b0b;
   min-height: calc(100dvh - 16px);
 }
 .kitHead {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 18px 24px;
-  border-bottom: 1px solid #2a2a2a;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  font-size: 13px;
 }
-.kitHead b {
-  font-size: 18px;
-}
-.kitHead span {
+.kitHead a,
+.kitHead span:first-of-type,
+.kitDesk p,
+.kitDesk small {
   color: #aaa;
 }
-.kitHead a {
+.kitHead button {
   margin-left: auto;
+  font-size: 13px;
 }
 .kitGrid {
-  display: grid;
-  grid-template-columns: 310px 1fr;
+  max-width: 900px;
+  padding: 34px 24px 70px;
+  margin: 0 auto;
 }
 .kitForm {
   display: grid;
-  grid-template-columns: 100%;
-  gap: 12px;
-  padding: 20px;
-  background: #181818;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
 }
-.kitForm h2 {
+.kitForm > * {
+  grid-column: span 3;
+}
+.kitForm :is(.kitIntro, .kitClaims, .kitFoot) {
+  grid-column: 1/-1;
+}
+.kitForm .kitLogo {
+  grid-column: span 2;
+}
+.kitForm .kitName {
+  grid-column: span 4;
+}
+.kitIntro {
+  margin-bottom: 30px;
+}
+.kitDesk :is(h1, h2) {
+  margin: 0;
+  font-size: 31px;
+  font-weight: 550;
+  letter-spacing: -0.035em;
+}
+.kitIntro p {
   font-size: 15px;
-  margin: 8px 0;
+  margin: 10px 0 0;
 }
-.kitForm label {
-  font-size: 12px;
-  justify-content: space-between;
-}
-.kitForm input,
-.kitForm select {
-  max-width: 166px;
+.kitForm > :is(section, label) {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  border-radius: 19px;
+  background: #171717;
+  gap: 18px;
+  padding: 26px;
   min-width: 0;
 }
-.kitDesk [type='color'] {
-  padding: 2px;
-  height: 28px;
+.kitForm :is(b, label) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 13px;
+  color: #aaa;
+}
+.kitForm :is(input, textarea, select) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #fafafa;
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 4px 0;
+}
+.kitForm select {
+  background: #262626;
+  padding: 8px;
+}
+.kitForm textarea {
+  resize: vertical;
+}
+.kitForm :is(input, textarea, button):focus-visible {
+  outline: 2px solid #7aafff;
+  outline-offset: 2px;
+}
+.kitForm .kitName {
+  justify-content: space-between;
+}
+.kitForm .kitName label:first-child {
+  flex: 1;
+}
+.kitForm [name='brand'] {
+  flex: 1;
+  height: auto;
+  font-size: clamp(31px, 4vw, 56px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+.kitForm [name='title'] {
+  margin-top: auto;
+  font-size: 26px;
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.kitForm .kitLogo {
+  aspect-ratio: 1;
+  min-height: 229px;
+}
+.kitLogo [data-logo] {
+  flex: 1;
+  min-height: 54px;
+  flex-direction: column;
+  background: transparent;
+}
+.kitLogo img {
+  width: 100%;
+  height: 90px;
+  object-fit: contain;
+}
+.kitLogo img[hidden] {
+  display: none;
+}
+.kitForm button {
+  font-size: 13px;
+  padding: 9px 11px;
 }
 .kitDesk .row {
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
+  justify-content: center;
 }
-.kitForm button {
-  font-size: 12px;
-  padding: 8px;
+.kitForm [type='color'] {
+  width: 64px;
+  height: 32px;
+  cursor: pointer;
 }
 .kitPalette {
   display: flex;
-  gap: 6px;
-}
-.kitPalette button {
-  width: 34px;
-  border-radius: 50%;
-  border-color: #fff4;
-}
-.kitResults {
-  padding: clamp(16px, 4vw, 80px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-  gap: 20px;
+  gap: 5px;
   min-width: 0;
 }
-.kitResults h1 {
-  font-size: clamp(28px, 3vw, 60px);
-  letter-spacing: -0.05em;
-  margin: 0;
+.kitPalette button {
+  width: clamp(22px, 12%, 54px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border-color: #fff3;
+  padding: 0;
 }
-.kitResults p,
-.kitResults small {
-  color: #aaa;
-  line-height: 1.55;
-  margin: 0;
-  max-width: 460px;
+.kitFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+}
+.kitFoot small {
+  max-width: 380px;
+  line-height: 1.4;
+}
+.kitResults {
+  margin-top: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  min-width: 0;
+  text-align: center;
+  scroll-margin: 48px;
+  outline: none;
+}
+.kitResults label {
+  gap: 8px;
 }
 .kitFrames {
   display: grid;
-  grid-template-columns: 1fr 0.83fr 1.2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.83fr) minmax(0, 1.2fr);
   width: 100%;
   align-items: center;
   gap: 14px;
@@ -104,16 +206,15 @@
   box-shadow: 0 12px 28px #0008;
 }
 @media (max-width: 1060px) {
-  .kitGrid {
-    grid-template-columns: 1fr;
+  .kitForm .kitLogo,
+  .kitForm .kitName {
+    grid-column: span 3;
   }
-  .kitResults {
-    grid-row: 1;
+  .kitForm .kitLogo {
+    aspect-ratio: auto;
   }
-  .kitForm input,
-  .kitForm select {
-    width: 56%;
-    max-width: 440px;
+  .kitForm > :is(section, label) {
+    padding: 18px;
   }
   .kitFrames {
     gap: 8px;
@@ -123,12 +224,31 @@
     font-size: 11px;
   }
 }
-.kitHead {
-  flex-wrap: wrap;
-}
-.kitHead button {
-  background: #fbfbfb;
-  color: #121212;
+@media (max-width: 650px) {
+  .kitGrid {
+    padding: 18px 14px 88px;
+  }
+  .kitForm > *,
+  .kitForm .kitLogo,
+  .kitForm .kitName {
+    grid-column: 1/-1;
+  }
+  .kitDesk :is(h1, h2) {
+    font-size: 25px;
+  }
+  .kitIntro {
+    margin-bottom: 14px;
+  }
+  .kitForm .kitLogo {
+    min-height: 150px;
+    gap: 10px;
+  }
+  .kitHead [data-single] {
+    margin-left: auto;
+  }
+  .kitResults :is(label, button) {
+    font-size: 12px;
+  }
 }
 .brandImport {
   width: min(540px, 94vw);

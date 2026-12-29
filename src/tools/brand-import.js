@@ -165,7 +165,10 @@ export function brandImporter({ screen, signal, apply }) {
       review.hidden = true
       const base = siteURL(url.value.trim())
       const response = await readResource(base, false, current)
-      display(await analyze(await response.text(), base, current))
+      display({
+        ...(await analyze(await response.text(), base, current)),
+        website: new URL(base).origin,
+      })
     },
     'Try importing a saved HTML file instead.',
   )
@@ -189,7 +192,14 @@ export function brandImporter({ screen, signal, apply }) {
       const values = Object.fromEntries(
         fields.map((field) => [field.dataset.field, field.value.trim()]),
       )
-      await apply({ ...values, colors: draft.colors, accent, logo })
+      await apply({
+        ...values,
+        colors: draft.colors,
+        accent,
+        logo,
+        website: draft.website,
+        description: draft.description,
+      })
       if (!current.aborted) modal.close()
     },
     'Try a different logo.',

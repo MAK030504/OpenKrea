@@ -61,6 +61,8 @@ test('website and logo each require an action, imported copy persists and reache
   await expect(page.locator('.kitDesk [role=status]')).toContainText('saved')
   await page.reload()
   await expect(page.locator('[name=brand]')).toHaveValue('Cloud & Sky')
+  await expect(page.locator('.kitForm [name=description]')).toHaveValue('Summer travel')
+  await expect(page.locator('[name=website]')).toHaveValue('https://brand.example')
   await expect(page.locator('.kitForm .kitPalette button')).toHaveCount(2)
   await page.locator('[data-single]').click()
   await expect(page.locator('#headline')).toHaveValue('Travel lighter')
@@ -119,3 +121,44 @@ test('invalid addresses are refused and a blocked website can fall back to saved
   await expect(page.locator('[name=brand]')).toHaveValue('Fallback')
   expect(calls).toHaveLength(1)
 })
+
+for (const width of [1440, 390]) {
+  test('Brand details and campaign navigation at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('./#ad-studio')
+    const brand = page.locator('.kitForm [name=brand]')
+    await expect(brand).toBeInViewport()
+    await expect(page.locator('[data-logo]')).toBeInViewport()
+    const logo = await page.locator('.kitLogo').boundingBox()
+    const name = await page.locator('.kitName').boundingBox()
+    if (width === 390) expect(name.y).toBeGreaterThan(logo.y + logo.height)
+    else {
+      expect(logo.y).toBe(name.y)
+      expect(name.width).toBeGreaterThan(1.9 * logo.width)
+    }
+    await brand.fill('Cape')
+    for (const name of ['description', 'claims', 'audience', 'voice']) {
+      await page.locator('.kitForm [name=' + name + ']').fill('For review · ' + name)
+    }
+    await page.locator('[data-store]').click()
+    await expect(page.locator('.kitDesk [role=status]')).toContainText('saved')
+    await page.reload()
+    await expect(brand).toHaveValue('Cape')
+    for (const name of ['description', 'claims', 'audience', 'voice'])
+      await expect(page.locator('.kitForm [name=' + name + ']')).toHaveValue('For review · ' + name)
+    await page.locator('[data-preview]').click()
+    await expect(page.locator('.kitFrames canvas').last()).toBeInViewport()
+    const download = page.waitForEvent('download')
+    await page.locator('[data-zip]').click()
+    const { readFile } = await import('node:fs/promises')
+    const { unzipSync, strFromU8 } = await import('fflate')
+    const archive = unzipSync(await readFile(await (await download).path()))
+    const settings = strFromU8(archive['campaign.json'])
+    expect(settings).toContain('Cape')
+    expect(settings).not.toContain('For review')
+    await page.locator('[data-back]').click()
+    await expect(brand).toBeFocused()
+    await expect(brand).toBeInViewport()
+    expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+  })
+}
