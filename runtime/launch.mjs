@@ -1,0 +1,234 @@
+import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { homedir } from 'node:os'
+import { join, isAbsolute } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readFile, stat } from 'node:fs/promises'
+import { once } from 'node:events'
+import { readlink } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { portToPid } from 'pid-port'
+import open from 'open'
+import sirv from 'sirv'
+import { createProxyServer } from 'http-proxy-3'
+
+const studio = 'OpenKrea'
+const port = 4932
+const file = (name) => fileURLToPath(new URL(name, import.meta.url))
+const host = '127.0.0.1'
+
+// For a manually launched copy of ComfyUI, check only the active listener's
+// working directory. Do not accept arbitrary download paths in HTTP responses.
+async function manualDirectory(origin) {
+  if (!['linux', 'darwin'].includes(process.platform)) return
+  try {
+    const pid = await portToPid(Number(new URL(origin).port))
+    if (!Number.isSafeInteger(pid) || pid <= 0) return
+    const cwd =
+      process.platform === 'linux'
+        ? await readlink('/proc/' + pid + '/cwd')
+        : (
+            await promisify(execFile)('/usr/sbin/lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], {
+              timeout: 2500,
+            })
+          ).stdout
+            .split('\n')
+            .find((line) => line.startsWith('n/'))
+            ?.slice(1)
+    if (!cwd || !isAbsolute(cwd)) return
+    const root = await stat(cwd)
+    if (
+      root.uid !== process.getuid() ||
+      !(await stat(join(cwd, 'main.py'))).isFile() ||
+      !(await stat(join(cwd, 'comfy'))).isDirectory()
+    )
+      return
+    const checkpoints = await stat(join(cwd, 'models', 'checkpoints'))
+    if (checkpoints.isDirectory() && checkpoints.uid === process.getuid()) return cwd
+  } catch {
+    /* Fall back to known folders on systems without process access. */
+  }
+}
+
+async function discover() {
+  const env = process.env
+  if (!env.COMFYUI_DIR) {
+    const folder =
+      process.platform === 'win32'
+        ? env.APPDATA
+        : process.platform === 'darwin'
+          ? join(homedir(), 'Library', 'Application Support')
+          : env.XDG_CONFIG_HOME || join(homedir(), '.config')
+    if (folder) {
+      try {
+        const config = JSON.parse(await readFile(join(folder, 'ComfyUI', 'config.json'), 'utf8'))
+        if (
+          typeof config.basePath === 'string' &&
+          isAbsolute(config.basePath) &&
+          (await stat(join(config.basePath, 'models', 'checkpoints'))).isDirectory()
+        ) {
+          env.COMFYUI_DIR = config.basePath
+        }
+      } catch {
+        /* A manual install may have no Desktop configuration. */
+      }
+    }
+  }
+  if (!env.COMFYUI_URL) {
+    const origins = ['http://127.0.0.1:8188', 'http://127.0.0.1:8000']
+    const available = await Promise.all(
+      origins.map(async (origin) => {
+        try {
+          const res = await fetch(origin + '/system_stats', {
+            signal: AbortSignal.timeout(1800),
+            redirect: 'error',
+          })
+          return res.ok && Array.isArray((await res.json()).devices)
+        } catch {
+          return false
+        }
+      }),
+    )
+    env.COMFYUI_URL = origins[available.indexOf(true)] || origins[0]
+    if (!env.COMFYUI_DIR && available.includes(true)) {
+      const local = await manualDirectory(env.COMFYUI_URL)
+      if (local) env.COMFYUI_DIR = local
+    }
+  }
+}
+
+// Keep the studio's private session out of public builds, URLs, logs and saved settings.
+export function serve({ directory, html, token, origin, comfyOrigin }) {
+  const assets = sirv(directory, { etag: true, maxAge: 0 })
+  const page = html.replace(/<head>/i, '<head><script src="/.studio.js"></script>')
+  const proxy = createProxyServer({
+    target: comfyOrigin,
+    changeOrigin: true,
+    followRedirects: false,
+    proxyTimeout: 120000,
+  })
+  proxy.on('proxyRes', (upstream) => {
+    for (const key of Object.keys(upstream.headers)) {
+      if (/^(access-control-|set-cookie|location|refresh|content-security-policy)/i.test(key))
+        delete upstream.headers[key]
+    }
+    upstream.headers['content-security-policy'] = "default-src 'none'; sandbox"
+    upstream.headers['cache-control'] = 'no-store'
+  })
+  proxy.on('error', (_err, _req, res) => {
+    if (res.headersSent) return res.destroy()
+    res
+      .writeHead(502, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ error: 'Open ComfyUI, then try again.' }))
+  })
+  return createServer((req, res) => {
+    const local = host + ':' + req.socket.localPort
+    const base = 'http://' + local
+    const headers = req.headers
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Frame-Options', 'DENY')
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+    const deny = () => res.writeHead(403).end('Open the studio on this computer.')
+    if (headers.host !== local || (headers.origin && headers.origin !== base) || !/^\/(?!\/)/.test(req.url))
+      return deny()
+    const path = req.url.split('?')[0]
+    const same = headers['sec-fetch-site'] === 'same-origin'
+    if (path === '/.studio.js') {
+      if (!same || req.method !== 'GET' || headers['sec-fetch-dest'] !== 'script') return deny()
+      const config = { token, origin, comfy: base + '/__comfy' }
+      return res
+        .writeHead(200, { 'Content-Type': 'text/javascript' })
+        .end('window.__OPEN_STUDIO__=Object.freeze(' + JSON.stringify(config) + ');')
+    }
+    if (path.startsWith('/__comfy/')) {
+      if (!same || (headers['x-open-studio'] !== '1' && headers.authorization !== 'Bearer ' + token))
+        return deny()
+      const route = path.slice('/__comfy'.length)
+      const allowed =
+        req.method === 'GET'
+          ? /^\/(system_stats|object_info\/[\w.:-]+|history\/[\w-]+|view)$/
+          : req.method === 'POST'
+            ? /^\/(prompt|upload\/image)$/
+            : null
+      if (!allowed?.test(route)) return deny()
+      for (const key of [
+        'origin',
+        'referer',
+        'authorization',
+        'cookie',
+        'x-open-studio',
+        'proxy-authorization',
+      ])
+        delete headers[key]
+      req.url = req.url.slice('/__comfy'.length)
+      return proxy.web(req, res)
+    }
+    if (!['GET', 'HEAD'].includes(req.method)) return deny()
+    if (path === '/' || path === '/index.html')
+      return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page)
+    assets(req, res)
+  })
+}
+
+export async function launch() {
+  process.umask(0o077)
+  const directory = (await stat(file('../site')).catch(() => null))?.isDirectory()
+    ? file('../site')
+    : file('../dist')
+  const html = await readFile(join(directory, 'index.html'), 'utf8').catch(() => {
+    throw Error('Build the web app first or download the complete studio ZIP.')
+  })
+  await discover()
+  const { runner } = await import('./server.mjs')
+  const { comfyOrigin } = await import('./transport.mjs')
+  const token = randomBytes(32).toString('base64url')
+  const api = runner(token, { env: process.env })
+  api.listen(0, host)
+  await once(api, 'listening')
+  try {
+    const ui = serve({
+      directory,
+      html,
+      token,
+      origin: 'http://' + host + ':' + api.address().port,
+      comfyOrigin,
+    })
+    ui.listen(port, host)
+    await once(ui, 'listening')
+    const url = 'http://' + host + ':' + port + '/'
+    console.log(
+      studio +
+        ' is ready. Open ' +
+        url +
+        '\nKeep this window open while using the studio. Press Ctrl+C to quit.',
+    )
+    if (!process.env.STUDIO_NO_OPEN)
+      open(url).catch(() => console.warn('Open the link above in your browser.'))
+    function stop() {
+      for (const server of [ui, api]) {
+        server.close()
+        server.closeAllConnections()
+      }
+    }
+    process.once('SIGINT', stop)
+    process.once('SIGTERM', stop)
+    return { url, stop }
+  } catch (error) {
+    api.close()
+    throw error
+  }
+}
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  launch().catch((err) => {
+    console.error(
+      err.code === 'EADDRINUSE'
+        ? studio + ' may already be running. Close the previous window before restarting.'
+        : err.message,
+    )
+    process.exitCode = 1
+  })
+}

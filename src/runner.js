@@ -1,3 +1,5 @@
+import { automaticModel, launcherSession, localName } from './tools/model-choice.js'
+import { modelGuide } from './tools/model-guide.js'
 import { hostedImages, reviewHosted } from './tools/hosted-images.js'
 import { dimensions } from './tools/references.js'
 import { liveFrame } from './tools/live-frame.js'
@@ -11,7 +13,11 @@ const names = {
 const keys = { fal: 'FAL_KEY', replicate: 'REPLICATE_API_TOKEN', imagineart: 'IMAGINEART_API_KEY' }
 
 export function setupEngine({ $, flatten, toast, decode, showResult, changeEngine }) {
-  let token = '',
+  const boot = launcherSession(location, window.__OPEN_STUDIO__)
+  Reflect.deleteProperty(window, '__OPEN_STUDIO__')
+  const defaultOrigin = 'http://127.0.0.1:8789'
+  let origin = boot?.origin || defaultOrigin
+  let token = boot?.token || '',
     status = null,
     timer,
     active = 'browser',
@@ -19,6 +25,18 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     pending = false,
     installedId,
     requestedCheckpoint
+  let applied = false
+  const guide = modelGuide({
+    $,
+    sync,
+    apply,
+    display,
+    getStatus: () => status,
+    select: (provider, checkpoint) => {
+      requestedCheckpoint = checkpoint
+      $('provider').value = provider
+    },
+  })
   let sourceVersion = 0
   let revision = 0,
     redrawTimer
@@ -42,7 +60,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   const chosen = () => $('provider').value
   const setMessage = (text) => ($('connection').textContent = text)
   async function request(path, data) {
-    const res = await fetch('http://127.0.0.1:8789/' + path, {
+    const res = await fetch(origin + '/' + path, {
       method: data ? 'POST' : 'GET',
       headers: {
         Authorization: 'Bearer ' + token,
@@ -59,6 +77,10 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     return json
   }
   function display() {
+    details()
+    guide.render()
+  }
+  function details() {
     const provider = chosen(),
       local = provider === 'comfyui',
       browser = provider === 'browser'
@@ -102,14 +124,6 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       ? 'Recommended · ' + rec.name + ' (' + rec.gb + ' GB)'
       : 'Model recommendation'
     $('reason').textContent = status.reason
-    const url = rec && /^https:\/\//.test(rec.url) ? rec.url : ''
-    $('offer').hidden = !url || rec.installed || status.installing || status.diskGB === null
-    if (url) {
-      $('terms').href = url
-      $('terms').textContent = rec.license + ' terms'
-    }
-    $('progress').hidden = !status.installing
-    $('progress').value = status.progress || 0
     const previous = $('checkpoint').value
     $('checkpoint').replaceChildren(...status.models.map((m) => new Option(m, m)))
     if (status.models.includes(previous)) $('checkpoint').value = previous
@@ -146,19 +160,28 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
         $('install').disabled = true
       }
       status = next
+      guide.feedback(
+        status.error ? 'The local app reported a problem. Open Advanced for details.' : '',
+      )
       display()
       if (status.installing) timer = setTimeout(sync, 1400)
     } catch (err) {
       if (session !== token) return
       token = ''
       status = null
+      if (active !== 'browser') apply('browser')
       display()
+      guide.feedback(
+        'Could not connect. Reopen the local app or check your connection in Advanced.',
+      )
       setMessage(
         'Check the token and allow local network access, or open the app locally. ' + err.message,
       )
     }
   }
   $('provider').onchange = () => {
+    requestedCheckpoint = undefined
+    guide.manual(chosen())
     setMessage('')
     display()
   }
@@ -171,7 +194,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   }
   $('consent').onchange = () => ($('install').disabled = !$('consent').checked)
   $('install').onclick = async () => {
-    if (!$('consent').checked || !status?.recommendation || status.installing) return
+    if ($('offer').hidden || !$('consent').checked || !status?.recommendation || status.installing)
+      return
     $('install').disabled = true
     $('consent').checked = false
     installedId = status.recommendation.id
@@ -179,43 +203,48 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       await request('install', { id: installedId, acceptLicense: true })
       await sync()
     } catch (err) {
+      guide.feedback('The download could not start. Check Advanced for details and try again.')
       setMessage(err.message)
     }
   }
-  function apply(provider) {
+  function apply(provider, file) {
+    applied = true
     clearTimeout(redrawTimer)
     $('auto').checked = false
     active = provider
-    model = provider === 'comfyui' ? $('checkpoint').value : ''
+    model = provider === 'comfyui' ? file || $('checkpoint').value : ''
     $('filters').hidden = provider !== 'browser'
     $('generation').hidden = provider === 'browser'
     $('advice').hidden = provider !== 'browser'
     $('autoWrap').hidden = $('strengthWrap').hidden = $('seedWrap').hidden = provider !== 'comfyui'
     $('sourceNote').textContent =
       provider === 'comfyui' ? 'Canvas + prompt · Local' : 'Text only · Paid request'
-    $('engine').querySelector('span').textContent = names[provider] + (model ? ' · ' + model : '')
+    $('engine').querySelector('span').textContent = model ? localName(model) : names[provider]
     changeEngine(active)
     window.dispatchEvent(new Event('enginechange'))
   }
   $('disconnect').onclick = () => {
+    origin = defaultOrigin
     clearTimeout(timer)
     token = ''
     status = null
     apply('browser')
     display()
+    guide.feedback()
     setMessage('Disconnected.')
   }
   $('apply').onclick = () => {
     apply(chosen())
     $('settings').close()
   }
-  $('engine').onclick = $('connect').onclick = () => {
+  function openSettings(provider, file) {
     $('auto').checked = false
     clearTimeout(redrawTimer)
-    $('provider').value = active
-    display()
-    $('settings').showModal()
+    requestedCheckpoint = file
+    $('provider').value = provider || (active === 'browser' ? 'comfyui' : active)
+    guide.open(provider, file)
   }
+  $('engine').onclick = $('connect').onclick = () => openSettings()
   $('cancel').onclick = () => $('bill').close()
   $('generate').onclick = () => {
     if (!$('prompt').value.trim()) return toast('Write a prompt first.')
@@ -319,14 +348,12 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   redraw.media = (input) => request('media', input)
   redraw.agent = (input) => request('agent', input)
   $('settings').addEventListener('close', () => {
+    if ($('settings').open) return
     requestedCheckpoint = undefined
+    $('token').value = ''
+    guide.reset()
   })
-  redraw.pair = (provider, checkpoint) => {
-    requestedCheckpoint = checkpoint
-    $('connect').click()
-    $('provider').value = provider
-    $('provider').onchange()
-  }
+  redraw.pair = openSettings
   // Local tools never fall through to a paid provider, even after a settings change.
   redraw.localSize = () => (model === 'sd_xl_base_1.0.safetensors' ? 1024 : 512)
   redraw.local = async ({ prompt, image, strength, seed, width, height }) => {
@@ -357,5 +384,10 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $('prompt').value = prompt
     $('generate').click()
   }
+  if (boot)
+    sync().then(() => {
+      const best = automaticModel(status)
+      if (best && !applied) apply('comfyui', best.file)
+    })
   return redraw
 }

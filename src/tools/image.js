@@ -63,7 +63,7 @@ export function imageView({
         </div>
         <textarea id="description" placeholder="Describe an image..." aria-label="Image prompt" rows="2" maxlength="2000"></textarea>
         <div class="imageControls">
-          <button id="imageModel">Choose engine</button>
+          <button id="imageModel">Choose model</button>
           <button id="pickRef" title="Current canvas, Files or examples">${ico(ImagePlus)} Image prompt</button>
           <button id="uploadRef" title="Upload reference">${ico(Upload)}</button>
           <select id="imageAspect" aria-label="Aspect ratio">${options(['1:1', '4:5', '5:4', '2:3', '3:2', '9:16', '16:9'])}</select>
@@ -140,9 +140,9 @@ export function imageView({
     const hasRefs = !!state.refs.length
     const provider = runner.mode()
     $('currentModel').textContent =
-      provider === 'browser' ? 'Choose engine' : $('engine').querySelector('span').textContent
+      provider === 'browser' ? 'Choose model' : $('engine').querySelector('span').textContent
     $('imageModel').textContent =
-      provider === 'browser' ? 'Choose engine' : local() ? 'ComfyUI' : $('currentModel').textContent
+      provider === 'browser' ? 'Choose model' : $('currentModel').textContent
     $('pickRef').disabled = $('uploadRef').disabled = state.refs.length === 2 || cloud() || busy
     $('referencePanel').hidden = !hasRefs
     $('blendControl').hidden = state.refs.length < 2
@@ -152,7 +152,7 @@ export function imageView({
     $('styleText').textContent = styles[state.style] ? 'Adds “' + styles[state.style] + '”' : ''
     $('imageHint').textContent =
       hasRefs && !local()
-        ? 'Use ComfyUI or Colab for image prompts. You can also edit or download this mix.'
+        ? 'Choose a local model or Colab for image prompts. You can also edit or download this mix.'
         : cloud()
           ? 'Text only · One paid request per confirmation'
           : local()
@@ -160,9 +160,11 @@ export function imageView({
               state.count +
               (state.count === '1' ? ' image' : ' images') +
               ' · Saved to Files'
-            : 'Connect ComfyUI for local generation or choose a provider for text prompts.'
+            : 'Choose a model to generate images or open Colab to use a notebook.'
     const dims = size()
-    $('outputSize').textContent = local() ? dims.width + ' × ' + dims.height : 'ComfyUI settings'
+    $('outputSize').textContent = local()
+      ? dims.width + ' × ' + dims.height
+      : 'Local model settings'
     $('submit').disabled = busy || (hasRefs && !ready)
     $('editMix').disabled = $('dropMix').disabled = !ready
     $('referenceMix').nextElementSibling.value = state.mix + '%'

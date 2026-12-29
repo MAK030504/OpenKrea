@@ -13,6 +13,18 @@ globalThis.screenGuide = [
   ],
   [
     "OpenKrea",
+    "#image?setup=auto",
+    "preview/image-setup-auto-1440.jpg",
+    "preview/image-setup-auto-390.jpg"
+  ],
+  [
+    "OpenKrea",
+    "#image?setup=manual",
+    "preview/image-setup-manual-1440.jpg",
+    "preview/image-setup-manual-390.jpg"
+  ],
+  [
+    "OpenKrea",
     "#video",
     "preview/video-1440.jpg",
     "preview/video-390.jpg"

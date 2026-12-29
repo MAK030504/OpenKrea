@@ -20,7 +20,7 @@
           <button id="project" title="Open or save a project">
             <i data-lucide="folder-open"></i><span>Project</span>
           </button>
-          <button id="connect"><i data-lucide="cpu"></i><span>Engines</span></button>
+          <button id="connect"><i data-lucide="cpu"></i><span>Models</span></button>
           <button id="download" class="primary"><i data-lucide="download"></i>Export</button>
         </header>
         <main>
@@ -167,56 +167,105 @@
       <h2>Select asset</h2>
       <div id="assetGrid"></div>
     </dialog>
-    <dialog id="settings">
-      <h2>Rendering engine</h2>
-      <div class="stack">
-        <label
-          >Run with<select id="provider">
-            <option value="browser">Browser filters</option>
-            <option value="comfyui">ComfyUI · Local GPU</option>
-            <option value="fal">fal · Cloud</option>
-            <option value="replicate">Replicate · Cloud</option>
-            <option value="imagineart">ImagineArt · Cloud</option>
+    <dialog id="settings" aria-labelledby="modelTitle">
+      <h2 id="modelTitle">Choose how to create</h2>
+      <div class="modelWizard">
+        <div role="group" aria-label="Model selection" class="choiceModes">
+          <button id="automaticChoice" aria-pressed="true">
+            <i data-lucide="sparkles"></i>Pick the best available model
+          </button>
+          <button id="manualChoice" aria-pressed="false">Choose a model</button>
+        </div>
+        <label id="modelList" hidden
+          >Model<select id="friendlyModel">
+            <option value="browser">Browser filters · Free</option>
+            <option value="sdxl">SDXL Base · Local</option>
+            <option value="sd15">Stable Diffusion 1.5 · Local</option>
+            <option value="fal">FLUX.1 Schnell · fal · Paid</option>
+            <option value="replicate">FLUX.1 Schnell · Replicate · Paid</option>
+            <option value="imagineart">ImagineArt 1.5 · Paid</option>
           </select></label
         >
-        <p id="engineInfo"></p>
-        <div id="runner" class="stack" hidden>
-          <p id="setupHelp">
-            In your OpenKrea folder, run <code>npm ci --prefix runtime</code> once for model
-            downloads, then <code>node runtime/server.mjs</code>. Paste its session token below. It
-            stays in memory until you disconnect or reload.
-          </p>
-          <div class="row">
-            <input
-              type="password"
-              id="token"
-              placeholder="Runner token"
-              autocomplete="off"
-              aria-label="Runner token"
-            /><button id="pair">Connect</button><button id="disconnect" hidden>Disconnect</button>
-          </div>
-          <div id="hardware" class="stack" hidden>
-            <p id="gpu"></p>
-            <div id="localOptions" class="stack">
-              <label id="checkpointChoice">Checkpoint<select id="checkpoint"></select></label>
-              <div class="card stack">
-                <strong id="recommended"></strong>
-                <p id="reason"></p>
-                <div id="offer" class="stack">
-                  <label
-                    ><input type="checkbox" id="consent" />
-                    <span>I accept the <a target="_blank" rel="noopener noreferrer" id="terms">model terms</a>
-                    and agree to the download.</span></label
-                  >
-                  <button id="install" disabled>Install model</button>
-                </div>
-                <progress id="progress" max="100" hidden></progress>
-              </div>
-            </div>
-          </div>
-          <p id="connection" role="status"></p>
+        <div class="modelSummary">
+          <small id="modelConnection" role="status">Browser ready</small>
+          <h3 id="guidedName">Browser filters</h3>
+          <p id="modelSummary"></p>
+          <button id="useModel" class="primary"></button>
+          <button id="checkModel" hidden>Check again</button>
         </div>
-        <button id="apply" class="primary">Use engine</button>
+        <p id="modelFeedback" role="alert" hidden></p>
+        <div id="modelNext">
+          <b id="nextTitle"></b>
+          <p id="modelGuidance"></p>
+          <a
+            id="getLocal"
+            href="https://github.com/imagine-art/OpenKrea/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Get the local app ↗</a
+          >
+          <button id="reviewInstall" hidden>Review download</button>
+          <button id="useNotebook" hidden>Open Colab options</button>
+        </div>
+        <div id="downloadReview" class="stack" hidden>
+          <strong id="downloadName"></strong>
+          <div id="offer" class="stack">
+            <label
+              ><input type="checkbox" id="consent" />
+              <span
+                >I accept the
+                <a target="_blank" rel="noopener noreferrer" id="terms">model terms</a> and agree to
+                the download.</span
+              ></label
+            >
+            <button id="install" disabled>Install model</button>
+          </div>
+          <progress id="progress" max="100" hidden></progress>
+        </div>
+        <details id="modelAdvanced">
+          <summary>Advanced</summary>
+          <div class="stack">
+            <label
+              >Run with<select id="provider">
+                <option value="browser">Browser filters</option>
+                <option value="comfyui">ComfyUI · Local GPU</option>
+                <option value="fal">fal · Cloud</option>
+                <option value="replicate">Replicate · Cloud</option>
+                <option value="imagineart">ImagineArt · Cloud</option>
+              </select></label
+            >
+            <p id="engineInfo"></p>
+            <div id="runner" class="stack" hidden>
+              <p id="setupHelp">
+                In your OpenKrea folder, run <code>npm ci --prefix runtime</code> once for model
+                downloads, then <code>node runtime/server.mjs</code>. Paste its session token below.
+                It stays in memory until you disconnect or reload.
+              </p>
+              <div class="row">
+                <input
+                  type="password"
+                  id="token"
+                  placeholder="Runner token"
+                  autocomplete="off"
+                  aria-label="Runner token"
+                /><button id="pair">Connect</button
+                ><button id="disconnect" hidden>Disconnect</button>
+              </div>
+              <div id="hardware" class="stack" hidden>
+                <p id="gpu"></p>
+                <div id="localOptions" class="stack">
+                  <label id="checkpointChoice">Checkpoint<select id="checkpoint"></select></label>
+                  <div class="card stack">
+                    <strong id="recommended"></strong>
+                    <p id="reason"></p>
+                  </div>
+                </div>
+              </div>
+              <p id="connection" role="status"></p>
+            </div>
+            <button id="apply">Use these settings</button>
+          </div>
+        </details>
       </div>
     </dialog>
     <dialog id="projectDialog">

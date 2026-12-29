@@ -17,7 +17,7 @@
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-Local_GPU-FFFFFF?style=flat-square&labelColor=141418)](#use-your-own-gpu)
 [![Discord](https://img.shields.io/badge/Discord-Join_Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ETFn9MzWvG)
 
-[**Open the studio**](https://imagine-art.github.io/OpenKrea/) · [Browse desktop and mobile screens](https://imagine-art.github.io/OpenKrea/screen-guide/)
+[**Open the studio**](https://imagine-art.github.io/OpenKrea/) · [**Get the local app**](https://github.com/imagine-art/OpenKrea/releases/latest) · [Browse desktop and mobile screens](https://imagine-art.github.io/OpenKrea/screen-guide/)
 
 [Start drawing](#start-drawing) · [Pick a local model](#use-your-own-gpu) · [Use an API key](#generate-from-text-with-your-own-api-key) · [GitHub Pages](#github-pages) · [Roadmap](#roadmap)
 
@@ -43,15 +43,20 @@ Choose **Node Editor → New Workflow** to edit the connected cards in the banne
 
 [![Motion Studio with a live canvas, four editable tracks and a keyframe timeline](docs/screens/preview/motion-studio-1440.jpg)](docs/creative-tools.md#motion-studio)
 
-[Open Motion Studio](https://imagine-art.github.io/OpenKrea/#motion-studio) and choose **Orbit** or **High country**. Drag a layer at a new time, press **Play**, then choose **Export**. [Tween.js](https://github.com/tweenjs/tween.js) animates the layers and [Mediabunny](https://github.com/Vanilagy/mediabunny) encodes MP4 or WebM in compatible browsers. You can also download keyframes as PNGs or reopen the editable JSON. [See the controls and limits](docs/creative-tools.md#motion-studio).
+[Open Motion Studio](https://imagine-art.github.io/OpenKrea/#motion-studio) and choose **Orbit** or **High country**. Drag a layer at a new time, press **Play**, then choose **Export**. [Tween.js](https://github.com/tweenjs/tween.js) animates the layers and [Mediabunny](https://github.com/Vanilagy/mediabunny) encodes MP4 or WebM in compatible browsers. Record narration or import sound, then trim the recording on a [WaveSurfer.js](https://github.com/katspaugh/wavesurfer.js) timeline. Audio is optional. Download keyframes as PNGs or reopen the editable JSON. [See the controls and limits](docs/creative-tools.md#motion-studio).
 
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
-[Browse 35 screen states on desktop and mobile](docs/local-screen-check.md)
+[Browse 37 screen states on desktop and mobile](docs/local-screen-check.md)
 
 ## Start drawing
 
-Use Node.js 22.12 or newer. If you already have the latest release, start at `npm ci`.
+[Start in Realtime](https://imagine-art.github.io/OpenKrea/#realtime) for free drawing and live effects. Choose **Examples → Poppies** or **Project → Start blank canvas**. Try the controls below on the left canvas and watch the right preview.
+
+<details>
+<summary>Advanced · Run a development copy from source</summary>
+
+Use Node.js 22.12 or newer. If you already have the source, start at `npm ci`.
 
 ```sh
 git clone https://github.com/imagine-art/OpenKrea.git
@@ -60,7 +65,9 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Home has a tool gallery and a searchable sidebar. Select **Realtime canvas**. Choose **Examples → Poppies** or **Project → Start blank canvas**. Try these controls on the left canvas and watch the right preview.
+Open the local URL printed by Vite. Choose **Realtime canvas** from Home.
+
+</details>
 
 | Action | Control |
 |---|---|
@@ -87,11 +94,21 @@ The browser keeps one current canvas per origin. Save a project file before clea
 
 ## Use your own GPU
 
-From Realtime canvas, open **Engines** and choose **ComfyUI**. A successful connection shows a suggestion even before you have a checkpoint.
+Open [Image → Choose model](https://imagine-art.github.io/OpenKrea/#image?setup=auto) or **Models** in Realtime.
 
-![Example of Rendering engine showing the suggested SDXL model and license](docs/screens/model-picker.png)
+- **Pick the best available model** checks the local app for a compatible installed image model. Without one, it offers free browser filters for drawing and preview. For image generation you can also [use Colab](#use-a-private-colab-notebook).
+- **Choose a model** lets you [select an image model yourself](https://imagine-art.github.io/OpenKrea/#image?setup=manual). Each choice shows whether it runs locally or may incur provider charges. You must approve each paid request.
 
-*Example with a sample hardware report. A separate live check on a Mac with 24 GB of unified memory also suggested SDXL Base. The check stopped before downloading the weights.*
+[![Choose automatic or manual setup on desktop](docs/screens/preview/image-setup-auto-1440.jpg)](https://imagine-art.github.io/OpenKrea/#image?setup=auto)
+
+1. [Get the local app](https://github.com/imagine-art/OpenKrea/releases/latest) for your computer and unzip it. The app includes its runtime. Start [ComfyUI](https://github.com/Comfy-Org/ComfyUI) separately to generate on your GPU.
+2. Open **Start OpenKrea.command** on Mac, **Start OpenKrea.cmd** on Windows or **Start OpenKrea.sh** on Linux. In the window it opens, **Model setup** should say **Local app connected**. The session stays in memory. An installed SDXL Base or Stable Diffusion 1.5 model that fits can be selected automatically.
+3. If prompted, choose **Review download** to check the size and license. Downloading requires your agreement. After installation, check again if needed, choose **Use** for that model and enter a prompt.
+
+Project storage is separate for each browser origin. Export work you want to move between the web studio and local app. The app package excludes ComfyUI and model weights.
+
+<details>
+<summary>Advanced · Connect manually, inspect hardware or choose a custom checkpoint</summary>
 
 **OpenKrea automatically checks GPU memory, system RAM, installed checkpoints and free disk space to recommend SDXL or Stable Diffusion 1.5.** You decide whether to install the model. Existing compatible catalog checkpoints take priority.
 
@@ -103,7 +120,7 @@ From Realtime canvas, open **Engines** and choose **ComfyUI**. A successful conn
    npm run runner
    ```
 
-3. Open **Engines → ComfyUI**, paste the runner’s temporary token and select **Connect**. Review the hardware report and recommendation.
+3. Open **Model setup → Advanced → ComfyUI**, paste the runner’s temporary token and select **Connect**. Review the hardware report and recommendation.
 
    | Checkpoint | Dedicated GPU | Apple Silicon unified memory | Download | Free disk required | Render size |
    |---|---:|---:|---:|---:|---:|
@@ -112,13 +129,20 @@ From Realtime canvas, open **Engines** and choose **ComfyUI**. A successful conn
 
    Dedicated GPUs also require at least 8 GB of system RAM for an automatic recommendation. These thresholds are estimates. Other workloads and drivers affect available memory. If disk space is unknown, configure the ComfyUI directory before downloading.
 4. Choose an installed compatible checkpoint, or open the recommended model’s license, accept its terms and click **Install model**. The runner downloads a pinned revision from Hugging Face and verifies the byte count and SHA-256 before placing it in the checkpoint folder. Refresh after installation if the new file is missing.
-5. Select **Use engine**, enter a prompt, set **Redraw** strength and **Seed**, then click **Generate**. **Auto redraw** optionally sends the latest canvas and prompt to local ComfyUI after a pause. It skips superseded edits while a render is running. Speed depends on your GPU.
+5. Select **Use these settings**, enter a prompt, set **Redraw** strength and **Seed**, then click **Generate**. **Auto redraw** optionally sends the latest canvas and prompt to local ComfyUI after a pause. It skips superseded edits while a render is running. Speed depends on your GPU.
 
 In **Realtime**, ComfyUI also supports **Text only** and a **New seed** button. For live capture, **Generate** sends one frame to local ComfyUI. Enable **Auto redraw** to send a fresh frame after each completed job. Changing sources disables automatic requests. ComfyUI can retain the frames and generated outputs on disk. Select **Save to Files** to keep a live result in your browser.
 
 The local workflow uses standard checkpoint, text encoder and VAE nodes. A custom checkpoint may need a different workflow. See the [runner guide](runtime/README.md) and [model selection rules](runtime/models.mjs).
 
+</details>
+
 ## Generate from text with your own API key
+
+Open **Choose a model** and select a paid option after configuring your own account on the local runner. Each request requires confirmation. Image and Realtime send the text prompt. The canvas stays local. Check your provider’s history before retrying a timeout.
+
+<details>
+<summary>Advanced · Configure provider credentials and manual pairing</summary>
 
 Set the appropriate environment variable in the terminal that runs `npm run runner`. Restart the runner after changing a key.
 
@@ -128,9 +152,11 @@ Set the appropriate environment variable in the terminal that runs `npm run runn
 | Replicate | `REPLICATE_API_TOKEN` | FLUX.1 Schnell |
 | ImagineArt | `IMAGINEART_API_KEY` | ImagineArt 1.5 |
 
-Choose the provider in **Engines**, paste only the local pairing token, click **Connect** and **Use engine**, then enter a prompt. Cloud requests send text only and require confirmation each time. The canvas stays local. Providers may charge for accepted jobs. Check the provider’s history before retrying a timeout.
+For manual pairing, choose the provider in **Model setup → Advanced**, paste only the local pairing token, click **Connect** and **Use these settings**, then enter a prompt.
 
 Keep provider keys in the runner environment. Pair only with a trusted studio page. Stop the runner to revoke the session token.
+
+</details>
 
 To use a provider in a workflow, open **Node Editor → Templates → Hosted print** or **Provider comparison**. Choose **Prompts** to edit each model and its text. **Run graph** asks you to review each new paid request separately. Files keeps the original image and prompt. You can adjust downstream filters and reuse the result while the graph stays open. [Learn how to mix hosted images with local ComfyUI and saved apps](docs/creative-tools.md#hosted-images-in-workflows).
 
@@ -173,7 +199,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 [Browse the studio screenshots](docs/browser-review.md) and [module and service guide](docs/creative-tools.md). Use **More** or **Ctrl / Cmd + K** to find a tool.
 
 - **Realtime** captures a webcam or shared screen. **Enhancer** offers tiled neural upscaling and optional prompt-guided ComfyUI details with color matching. **Files** supports named collections and ZIP handoff.
-- **Home** has ten brief templates, a searchable local image gallery and 14 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu to pair a runner.
+- **Home** has ten brief templates, a searchable local image gallery and 14 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
 - **Node Editor → Templates** has nine starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
 - **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.

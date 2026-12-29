@@ -43,6 +43,7 @@ async function mock(page) {
 }
 async function pair(page, provider = 'comfyui') {
   await page.locator('#hardwareButton').click()
+  await page.locator('#modelAdvanced summary').click()
   await page.locator('#provider').selectOption(provider)
   await page.locator('#token').fill('test')
   await page.locator('#pair').click()
@@ -90,11 +91,12 @@ test('model search opens settings for the installed checkpoint without submittin
   await page.getByLabel('Search models').fill('sdxl')
   await page.locator('.modelTile').click()
   await expect(page.locator('#provider')).toHaveValue('comfyui')
+  await page.locator('#modelAdvanced summary').click()
   await page.locator('#token').fill('test')
   await page.locator('#pair').click()
   await expect(page.locator('#checkpoint')).toHaveValue(model)
   await page.locator('#apply').click()
-  await expect(page.locator('#currentModel')).toContainText('ComfyUI')
+  await expect(page.locator('#currentModel')).toContainText('SDXL Base')
   expect(jobs).toHaveLength(0)
 })
 test('Home agent brief through Ollama to an editable video draft', async ({ page }) => {
@@ -184,6 +186,7 @@ test('redraw nodes never fall back to a paid engine and validate the source befo
   await pair(page, 'fal')
   await button(page, 'Run graph').click()
   await expect(page.locator('#provider')).toHaveValue('comfyui')
+  await page.locator('#modelAdvanced summary').click()
   await page.locator('#apply').click()
   await button(page, 'Save as app').click()
   await button(page, 'Run app').click()

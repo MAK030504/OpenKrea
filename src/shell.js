@@ -83,7 +83,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     ico(Menu) +
     '</button>' +
     rail.map(([id, s]) => link(id, ico(s))).join('') +
-    '<hr><button title="Engines" id="hardwareButton">' +
+    '<hr><button title="Model setup" id="hardwareButton">' +
     ico(Cpu) +
     '</button><button title="More" id="findMore">' +
     ico(Ellipsis) +
@@ -198,7 +198,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       link('apps', 'Apps') +
       link('files', 'Files') +
       link('realtime', 'Realtime canvas') +
-      '<button id="setup">Local models & API keys ' +
+      '<button id="setup">Model setup ' +
       ico(ChevronRight) +
       '</button><button id="start">Get started</button></div>'
     if (nodes) {
@@ -426,6 +426,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   }
   function show() {
     registry.dispose()
+    if ($('settings').open) $('settings').close()
     $('auto').checked = false
     const [requested, query] = location.hash.slice(1).replace(/^\//, '').split('?')
     routeParams = new URLSearchParams(query)
@@ -461,6 +462,10 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     mount(target?.id === route ? target.src : undefined)
     target = null
     setSidebar(narrow.matches || desktopCollapsed)
+    if (route === 'image' && ['auto', 'manual'].includes(routeParams.get('setup'))) {
+      $('connect').click()
+      if (routeParams.get('setup') === 'manual') $('manualChoice').click()
+    }
   }
   screen.ondrop = (e) =>
     read(e.dataTransfer.files[0], (src) =>

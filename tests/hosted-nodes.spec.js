@@ -30,6 +30,7 @@ async function runner(page, baseURL, providers = ['fal', 'replicate', 'imaginear
 
 async function connect(page, provider = 'fal') {
   await expect(page.locator('#provider')).toHaveValue(provider)
+  await page.locator('#modelAdvanced summary').click()
   await page.locator('#token').fill('private-test-pairing')
   await page.locator('#pair').click()
   await page.locator('#apply').click()
@@ -230,6 +231,7 @@ test('hosted output passes into local redraw with independent engine settings', 
   await connect(page, 'replicate')
   await button(page, 'Run app').click()
   await expect(page.locator('#provider')).toHaveValue('comfyui')
+  await page.locator('#modelAdvanced summary').click()
   await page.locator('#apply').click()
   expect(jobs).toHaveLength(0)
   await button(page, 'Run app').click()

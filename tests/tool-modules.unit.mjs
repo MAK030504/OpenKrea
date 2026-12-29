@@ -1,3 +1,5 @@
+import { mixChannel, parseTrack, rate } from '../src/tools/motion-audio-model.js'
+import { wav } from '../src/tools/wave-file.js'
 import {
   createMotion,
   parseMotion,
@@ -222,4 +224,116 @@ test('motion project import validates limits and only accepts local photos', () 
     mutate(data)
     assert.throws(() => parseMotion(data), /Invalid Motion/)
   }
+})
+
+test('soundtrack mixing clips peaks, pads offsets with silence and ends at the video boundary', () => {
+  const source = Float32Array.of(0, 0.75, -0.75, 0.2, 1)
+  const dest = new Float32Array(5)
+  mixChannel(source, dest, { start: 1 / rate, end: 5 / rate, offset: 2 / rate, volume: 200 })
+  assert.deepEqual(dest, Float32Array.of(0, 0, 1, -1, 0.4))
+  mixChannel(source, dest.fill(0), { start: 1 / rate, end: 3 / rate, offset: 1 / rate, volume: 50 })
+  assert.deepEqual(dest, Float32Array.of(0, 0.375, -0.375, 0, 0))
+})
+
+test('silent Motion projects stay portable and invalid audio is rejected before decoding', async () => {
+  const data = createMotion()
+  assert.deepEqual(parseMotion(data), data)
+  const file = wav(
+    {
+      length: rate,
+      sampleRate: rate,
+      numberOfChannels: 1,
+      getChannelData: () => new Float32Array(rate),
+    },
+    0,
+    1,
+    1,
+    false,
+  )
+  const track = {
+    name: 'Voice',
+    src: 'data:audio/wav;base64,' + Buffer.from(await file.arrayBuffer()).toString('base64'),
+    start: 0,
+    end: 1,
+    offset: 0.5,
+    volume: 75,
+  }
+  const withAudio = { ...data, audio: track }
+  assert.deepEqual(parseMotion(withAudio), withAudio)
+  for (const edit of [
+    { src: 'https://outside.example/audio.wav' },
+    { src: track.src.slice(0, -4) },
+    { src: track.src.replace('UklG', 'AAAA') },
+    { start: 1 },
+    { end: 1.2 },
+    { volume: -1 },
+    { volume: 201 },
+    { offset: 4 },
+    { offset: NaN },
+  ]) {
+    assert.throws(() => parseTrack({ ...track, ...edit }, data.seconds), /Invalid audio/)
+  }
+})
+
+import {
+  automaticModel,
+  launcherSession,
+  localModels,
+  suggestedDownload,
+} from '../src/tools/model-choice.js'
+
+test('only HTTP loopback launcher sessions with an exact runner origin are eligible', () => {
+  const location = new URL('http://127.0.0.1:40812')
+  const session = { token: 'pair', origin: 'http://127.0.0.1:45678' }
+  assert.deepEqual(launcherSession(location, session), session)
+  for (const origin of [
+    'https://127.0.0.1:8000',
+    'http://localhost:45678',
+    'http://127.0.0.1:45678/',
+    'http://127.0.0.1:45678@localhost',
+    'http://127.0.0.1:99999',
+    'http://127.0.0.1:45678?x=1',
+  ])
+    assert.equal(launcherSession(location, { ...session, origin }), null)
+  for (const host of [
+    'https://127.0.0.1',
+    'http://localhost',
+    'https://imagine-art.github.io/OpenKrea/',
+  ])
+    assert.equal(launcherSession(new URL(host), session), null)
+  assert.equal(launcherSession(location, { ...session, token: ' ' }), null)
+})
+test('automatic choice checks hardware, availability and download headroom with no hosted fallback', () => {
+  const status = {
+    comfy: true,
+    models: localModels.map((m) => m.file),
+    memoryGB: 16,
+    vramGB: 4,
+    providers: ['fal'],
+  }
+  assert.equal(automaticModel(status)?.id, 'sd15')
+  assert.equal(automaticModel({ ...status, unified: true, memoryGB: 24 })?.id, 'sdxl')
+  for (const patch of [
+    { comfy: false },
+    { installing: true },
+    { vramGB: 2 },
+    { memoryGB: 4 },
+    { models: ['other.safetensors'] },
+  ])
+    assert.equal(automaticModel({ ...status, ...patch }), null)
+  const empty = {
+    ...status,
+    models: [],
+    diskGB: 6,
+    recommendation: {
+      id: 'sd15',
+      name: localModels[1].file,
+      gb: 4.3,
+      url: 'https://huggingface.co/fixture',
+      license: 'example',
+    },
+  }
+  assert.equal(suggestedDownload(empty)?.id, 'sd15')
+  for (const patch of [{ diskGB: 5 }, { diskGB: null }, { comfy: false }, { vramGB: 2 }])
+    assert.equal(suggestedDownload({ ...empty, ...patch }), null)
 })

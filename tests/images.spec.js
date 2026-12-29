@@ -30,6 +30,7 @@ async function installMock(page, delay) {
 }
 async function pair(page, provider = 'comfyui') {
   await page.locator('#hardwareButton').click()
+  await page.locator('#modelAdvanced summary').click()
   await page.locator('#provider').selectOption(provider)
   await page.locator('#token').fill('test')
   await page.locator('#pair').click()

@@ -1,4 +1,12 @@
-import { CanvasSource, Output, BufferTarget, WebMOutputFormat, Mp4OutputFormat } from 'mediabunny'
+import {
+  AudioBufferSource,
+  canEncodeAudio,
+  CanvasSource,
+  Output,
+  BufferTarget,
+  WebMOutputFormat,
+  Mp4OutputFormat,
+} from 'mediabunny'
 
 export const cameras = {
   'Push in': [100, 130, 50, 50, 50, 50],
@@ -92,7 +100,7 @@ export async function encodeSequence({ canvas, shots, images, total, format, sig
   })
 }
 
-export async function encodeFrames({ canvas, total, format, signal, progress, draw }) {
+export async function encodeFrames({ canvas, total, format, signal, progress, draw, audio }) {
   if (typeof VideoEncoder === 'undefined')
     throw Error('Video encoding needs WebCodecs. Try a current version of Chrome.')
   signal.throwIfAborted()
@@ -106,14 +114,40 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
     bitrate: Math.max(1000000, canvas.width * canvas.height * 4),
   })
   output.addVideoTrack(source, { frameRate: fps })
-  try {
-    await output.start()
+  let soundtrack
+  if (audio) {
+    const codec = webm ? 'opus' : 'aac'
+    const bitrate = 128000
+    if (
+      !(await canEncodeAudio(codec, {
+        sampleRate: audio.sampleRate,
+        numberOfChannels: audio.numberOfChannels,
+        bitrate,
+      }))
+    ) {
+      throw Error(
+        (webm ? 'Opus' : 'AAC') +
+          ' audio encoding is unavailable. Choose ' +
+          (webm ? 'MP4' : 'WebM') +
+          ' or uncheck Include audio.',
+      )
+    }
+    soundtrack = new AudioBufferSource({ codec, bitrate })
+    output.addAudioTrack(soundtrack)
+  }
+  async function video() {
     for (let f = 0; f < total * fps; f++) {
       signal.throwIfAborted()
       draw(f / fps)
       await source.add(f / fps, 1 / fps, { keyFrame: f % 48 === 0 })
       if (f % 6 === 0) progress(Math.floor(((f + 1) * 100) / (total * fps)))
     }
+  }
+  try {
+    signal.throwIfAborted()
+    await output.start()
+    // WebM and MP4 interleave packets. Keep both encoders draining concurrently.
+    await Promise.all([video(), soundtrack?.add(audio)])
     signal.throwIfAborted()
     await output.finalize()
     return new Blob([output.target.buffer], { type: webm ? 'video/webm' : 'video/mp4' })

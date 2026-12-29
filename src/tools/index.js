@@ -210,7 +210,7 @@ export const builtinTools = {
   },
   audio: {
     contract: 1,
-    version: '1.1.0',
+    version: '1.2.0',
     label: 'Audio',
     icon: AudioLines,
     color: '#dc693c',
@@ -317,7 +317,7 @@ export const builtinTools = {
   },
   'motion-studio': {
     contract: 1,
-    version: '1.0.0',
+    version: '1.1.0',
     label: 'Motion Studio',
     icon: BetweenHorizontalStart,
     color: '#7051ff',

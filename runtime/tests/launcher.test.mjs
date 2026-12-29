@@ -1,0 +1,89 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer, request } from 'node:http'
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { serve } from '../launch.mjs'
+
+test('launcher keeps pairing out of public responses and restricts ComfyUI to this studio', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'studio-launch-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  await writeFile(join(directory, 'asset.js'), 'public')
+  const listen = async (server) => {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => {
+      server.close()
+      server.closeAllConnections()
+    })
+    return 'http://127.0.0.1:' + server.address().port
+  }
+  const comfyOrigin = await listen(
+    createServer((req, res) => {
+      res.setHeader('set-cookie', 'unexpected=yes')
+      res.end(
+        JSON.stringify({
+          url: req.url,
+          method: req.method,
+          auth: req.headers.authorization,
+          cookie: req.headers.cookie,
+        }),
+      )
+    }),
+  )
+  const origin = 'http://127.0.0.1:8789'
+  const base = await listen(
+    serve({ directory, html: '<head></head>', token: 'test-session', origin, comfyOrigin }),
+  )
+  const get = (path, headers = {}, method = 'GET') =>
+    new Promise((resolve, reject) => {
+      request(base + path, { method, headers }, (res) => {
+        let data = ''
+        res.on('data', (chunk) => (data += chunk))
+        res.on('end', () => resolve({ code: res.statusCode, headers: res.headers, data }))
+      })
+        .on('error', reject)
+        .end()
+    })
+  assert.equal((await get('/')).data, '<head><script src="/.studio.js"></script></head>')
+  assert.equal((await get('/asset.js')).data, 'public')
+  assert.equal((await get('/runtime/server.mjs')).code, 404)
+  const script = { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' }
+  const entry = '/.studio.js'
+  for (const bad of [
+    {},
+    { ...script, host: 'example.org' },
+    { ...script, origin: 'https://example.org' },
+    { ...script, 'sec-fetch-site': 'cross-site' },
+  ])
+    assert.equal((await get(entry, bad)).code, 403)
+  const session = await get(entry, script)
+  assert.equal(session.headers['cache-control'], 'no-store')
+  assert.match(session.data, /test-session/)
+  assert.ok(session.data.includes(base + '/__comfy'))
+  const authorized = {
+    'sec-fetch-site': 'same-origin',
+    'x-open-studio': '1',
+    cookie: 'private=yes',
+    authorization: 'Bearer test-session',
+  }
+  assert.equal((await get('/__comfy/system_stats', script)).code, 403)
+  assert.equal((await get('/__comfy/admin', authorized)).code, 403)
+  assert.equal((await get('/__comfy/prompt', authorized)).code, 403)
+  assert.equal(
+    (await get('/__comfy/prompt', { ...authorized, origin: 'https://example.org' }, 'POST')).code,
+    403,
+  )
+  for (const [url, method] of [
+    ['/prompt', 'POST'],
+    ['/system_stats', 'GET'],
+    ['/object_info/Example', 'GET'],
+    ['/view?filename=x.png', 'GET'],
+  ]) {
+    const data = await get('/__comfy' + url, authorized, method)
+    assert.deepEqual(JSON.parse(data.data), { url, method })
+    assert.equal(data.headers['set-cookie'], undefined)
+  }
+})

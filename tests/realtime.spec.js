@@ -48,6 +48,7 @@ async function local(page) {
     return route.fulfill({ json: { image } })
   })
   await page.locator('#engine').click()
+  await page.locator('#modelAdvanced summary').click()
   await page.locator('#provider').selectOption('comfyui')
   await page.locator('#token').fill('test')
   await page.locator('#pair').click()

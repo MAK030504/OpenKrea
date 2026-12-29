@@ -1,6 +1,6 @@
 # Static build screen check
 
-29 December 2026 · 35 screen states across 31 tools · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+29 December 2026 · 37 screen states across 31 tools · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
 Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The 390 px profile uses mobile layout and touch emulation. Each profile opens the page at its target width, so a phone link to a Nodes tab displays the selected collection. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
 
@@ -12,11 +12,11 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-105 checks passed across 70 browser cases, 19 runner tests, 13 module tests and three notebook checks. Seven [Motion Studio tests](../tests/motion-studio.spec.js) checked real video tracks, PNG and JSON exports, mobile controls, cancellation and editor handoffs. Five [navigation cases](../tests/node-navigation.spec.js) checked both editors, history, project search, example sources and Agent templates. Seven [hosted workflow cases](../tests/hosted-nodes.spec.js) used simulated runner responses to check payment review, caching, app reuse and recovery. Live camera and screen inputs used synthetic media. Real GPU speed remains unmeasured. [See evidence and remaining differences](browser-review.md).
+121 checks passed across 81 browser cases, 20 runner tests, 17 module tests and three notebook checks. Five [setup tests](../tests/model-setup.spec.js) checked local app pairing, compatible model selection, fallback, consent and mobile navigation with simulated runner responses. Six [Motion audio tests](../tests/motion-audio.spec.js) checked decoded AAC and Opus tracks, waveform and playback controls, project persistence, microphone cleanup and the silent export option. Seven [Motion Studio tests](../tests/motion-studio.spec.js) checked real video tracks, PNG and JSON exports, mobile controls, cancellation and editor handoffs. Five [navigation cases](../tests/node-navigation.spec.js) checked both editors, history, project search, example sources and Agent templates. Seven [hosted workflow cases](../tests/hosted-nodes.spec.js) used simulated runner responses to check payment review, caching, app reuse and recovery. Live camera and screen inputs used synthetic media. Real GPU speed remains unmeasured. [See evidence and remaining differences](browser-review.md).
 
 ### Hardware recommendation
 
-The production build connected to the shared image runner at `127.0.0.1:8789` in Chrome. One status check on an Apple Silicon Mac with 24 GB of unified memory returned SDXL Base, a 1024 px target and batch size 1. The test confirmed that the pairing token stayed out of local storage and session storage. It made no install or generation request. The [phone example](screens/model-picker.png) uses a sample status response with illustrative free disk space.
+The production build connected to the shared image runner at `127.0.0.1:8789` in Chrome. One status check on an Apple Silicon Mac with 24 GB of unified memory returned SDXL Base, a 1024 px target and batch size 1. The test confirmed that the pairing token stayed out of local storage and session storage. It made no install or generation request. The [current phone setup](screens/preview/image-setup-auto-390.jpg) shows an unpaired browser. The [earlier hardware example](screens/model-picker.png) used a sample status response with illustrative free disk space.
 
 ## Repeat the screen check
 
@@ -33,6 +33,8 @@ node docs/check-screens.mjs '#realtime'
 |---|---|---|---|
 | `#home` | [1440](screens/preview/home-1440.jpg) | [390](screens/preview/home-390.jpg) | Rendered |
 | `#image` | [1440](screens/preview/image-1440.jpg) | [390](screens/preview/image-390.jpg) | Rendered |
+| `#image?setup=auto` | [1440](screens/preview/image-setup-auto-1440.jpg) | [390](screens/preview/image-setup-auto-390.jpg) | Rendered |
+| `#image?setup=manual` | [1440](screens/preview/image-setup-manual-1440.jpg) | [390](screens/preview/image-setup-manual-390.jpg) | Rendered |
 | `#video` | [1440](screens/preview/video-1440.jpg) | [390](screens/preview/video-390.jpg) | Rendered |
 | `#enhancer` | [1440](screens/preview/enhancer-1440.jpg) | [390](screens/preview/enhancer-390.jpg) | Rendered |
 | `#ads` | [1440](screens/preview/ads-1440.jpg) | [390](screens/preview/ads-390.jpg) | Rendered |

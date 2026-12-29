@@ -1,3 +1,4 @@
+import { audioLane } from './motion-audio.js'
 import { get, set, update } from 'idb-keyval'
 import { zipSync } from 'fflate'
 import { loadImage, surface } from './references.js'
@@ -69,6 +70,7 @@ export async function motionStudio({
           <button data-key>+ Key</button><button data-unkey>Remove key</button>
         </div>
         <div class="motionTracks" aria-label="Layer timeline"></div>
+        <section class="motionAudio" aria-label="Soundtrack"></section>
         <div class="motionActions"><button data-text>+ Text</button><button data-circle>+ Circle</button><button data-bar>+ Bar</button><button data-asset>+ Asset</button><button data-upload>Upload photo</button></div>
       </div>
       <section class="motionProps">
@@ -109,11 +111,12 @@ export async function motionStudio({
       <div class="row"><h2>Export motion</h2><span class="space"></span><button data-close aria-label="Close export">×</button></div>
       <label>Format<select aria-label="Video format"><option value="webm">WebM</option><option value="mp4">MP4</option></select></label>
       <label>Resolution<select aria-label="Export resolution">${options([360, 720, 1080])}</select></label>
-      <small>24 fps · Silent video · Codec support varies by browser.</small>
+      <label data-audio-option hidden>Include audio<input data-include-audio type="checkbox" checked></label>
+      <small data-codecs>24 fps · Silent video · Codec support varies by browser.</small>
       <button class="primary" data-render>Render video</button>
       <button data-png>Download frame PNG</button><button data-zip>Keyframe PNGs (ZIP)</button>
       <button data-json>Export keyframes (JSON)</button>
-      <small>JSON includes uploaded photos and layer text. Review your project before sharing.</small>
+      <small>JSON includes the whole recording, uploaded photos and layer text. Review your project before sharing.</small>
     </dialog>
   </div>`
   const $ = (s) => screen.querySelector(s)
@@ -139,6 +142,26 @@ export async function motionStudio({
     result,
     drag,
     editing
+  const audio = audioLane({
+    host: $('.motionAudio'),
+    signal,
+    stop,
+    save,
+    note,
+    task,
+    seek: (value) => {
+      stop()
+      editing = null
+      position(value)
+      controls()
+    },
+    commit: (track, target) => {
+      remember(target)
+      if (track) data.audio = track
+      else delete data.audio
+      refresh()
+    },
+  })
   const history = [],
     redo = []
   const active = () => data.layers[index]
@@ -147,6 +170,7 @@ export async function motionStudio({
   }
   const clock = (t) => ((t * data.seconds) / 1000).toFixed(2) + 's'
   function stop() {
+    audio.pause()
     cancelAnimationFrame(raf)
     raf = 0
     btn('play').textContent = 'Play'
@@ -192,6 +216,7 @@ export async function motionStudio({
   function position(t) {
     time = clamp(Math.round(t), 0, 1000)
     seek.value = time
+    audio.position(time)
     $('.motionTransport output').textContent = clock(time)
     $('.motionTracks').style.setProperty('--time', time / 10 + '%')
     repaint()
@@ -263,6 +288,9 @@ export async function motionStudio({
   }
   function refresh() {
     size()
+    if (data.audio && data.audio.offset > data.seconds - 0.01)
+      data.audio = { ...data.audio, offset: 0 }
+    audio.sync(data.audio, data.seconds)
     field('Motion name').value = data.name
     field('Seconds').value = data.seconds
     field('Motion aspect').value = data.ratio
@@ -434,17 +462,27 @@ export async function motionStudio({
     position(+seek.value)
     controls()
   }
-  btn('play').onclick = () => {
+  btn('play').onclick = async () => {
     if (raf) {
       stop()
       controls()
       return
     }
     editing = null
-    const start = performance.now() - (time >= 1000 ? 0 : time) * data.seconds
+    const from = ((time >= 1000 ? 0 : time) * data.seconds) / 1000
+    const start = performance.now()
+    let clock = () => from + (performance.now() - start) / 1000
+    if (data.audio) {
+      try {
+        clock = await audio.play(from)
+      } catch {
+        return note('Audio playback unavailable. Check browser permissions.')
+      }
+      if (!clock || signal.aborted) return
+    }
     btn('play').textContent = 'Pause'
-    function frame(now) {
-      position((now - start) / data.seconds)
+    function frame() {
+      position((clock() * 1000) / data.seconds)
       controls()
       if (time < 1000) raf = requestAnimationFrame(frame)
       else stop()
@@ -518,8 +556,19 @@ export async function motionStudio({
     keep(canvas.toDataURL(), stem() + ' · ' + clock(time))
     note('Frame saved in Files.')
   }
+  function codecs() {
+    const codec = field('Video format').value === 'webm' ? 'Opus' : 'AAC'
+    btn('codecs').textContent =
+      '24 fps · ' +
+      (data.audio && btn('include-audio').checked ? codec + ' audio' : 'Silent video') +
+      ' · Codec support varies by browser.'
+  }
+  field('Video format').onchange = btn('include-audio').onchange = codecs
   btn('export').onclick = () => {
     stop()
+    btn('audio-option').hidden = !data.audio
+    btn('include-audio').checked = !!data.audio
+    codecs()
     dialog.showModal()
   }
   btn('close').onclick = () => dialog.close()
@@ -573,6 +622,7 @@ export async function motionStudio({
         const blob = await encodeFrames({
           canvas: out,
           total: data.seconds,
+          audio: btn('include-audio').checked ? audio.mixed() : undefined,
           format,
           signal: abort,
           progress: (p) => note('Rendering ' + p + '%'),
@@ -585,7 +635,11 @@ export async function motionStudio({
         note('Ready · ' + format.toUpperCase() + ' · ' + (blob.size / 1e6).toFixed(2) + ' MB')
       }
     } catch (e) {
-      note(abort.aborted ? 'Render cancelled.' : e.message + (zip ? '' : ' Try WebM or 360p.'))
+      note(
+        abort.aborted
+          ? 'Render cancelled.'
+          : e.message + (zip || /audio/.test(e.message) ? '' : ' Try WebM or 360p.'),
+      )
     } finally {
       job = null
       if (!signal.aborted) {
@@ -632,4 +686,6 @@ export async function motionStudio({
     signal.throwIfAborted()
     await install(initial)
   })
+  if (!signal.aborted && routeData?.audio && data)
+    await audio.attach(routeData.audio, 'Audio selection')
 }

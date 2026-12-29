@@ -1,5 +1,21 @@
 # Run an image model on your hardware
 
+## Start without a terminal
+
+[Download OpenKrea](https://github.com/imagine-art/OpenKrea/releases/latest), unzip the folder and open **Start OpenKrea**. Choose the file for your machine. Windows uses x64, Linux uses x64 with glibc, and Mac offers Apple silicon and Intel. The files include Node.js, the local server and the web app. The launch scripts are unsigned. If system policy blocks them, use the browser app or the source setup below.
+
+Open [ComfyUI Desktop](https://github.com/Comfy-Org/desktop) or a manual ComfyUI install for local AI images. The studio looks for a running copy on this computer and checks the Desktop model directory. Keep the launcher window open. When you close the server the session ends. A downloaded studio and the public website have separate browser storage. Open the same local address to return to saved work.
+
+### How the launcher works
+
+[launch.mjs](launch.mjs) serves the built site on loopback with [sirv](https://github.com/lukeed/sirv), opens the browser with [open](https://github.com/sindresorhus/open) and routes supported local ComfyUI requests through [http-proxy-3](https://github.com/sagemathinc/http-proxy-3). It checks ports 8188 and 8000. On Mac and Linux it can use [pid-port](https://github.com/sindresorhus/pid-port) to find a manually launched copy owned by the current user. Explicit COMFYUI_URL and COMFYUI_DIR settings have priority. A temporary pairing secret is provided only to a same-origin script. Browser tools and online providers have their own requirements. No provider credentials, ComfyUI installation or large model weights ship in the ZIP.
+
+For source checkouts, build the web app first. Then from the repository root run `npm ci --prefix runtime --ignore-scripts` and `npm run launch --prefix runtime`. Set `STUDIO_NO_OPEN=1` to print the address without opening a browser.
+
+To reproduce the portable archives on macOS or Linux, put the trusted OpenKrea-source.zip and OpenKrea-pages.zip from the same release into a directory named `release`. From the repository root run `python3 runtime/portable.py release --cache /tmp/open-studio-node` with npm 10 and Python 3.10+. The packager verifies [Node.js distribution hashes](https://nodejs.org/dist/v22.24.0/SHASUMS256.txt), installs dependencies from the runtime lockfile and checks each ZIP.
+
+## Manual pairing and provider settings
+
 Use the studio's browser tools without a server on GitHub Pages. For local image generation or private provider keys, run this helper on your own computer. One copy can serve image and shared media requests from all four studios. Use the OpenFal runner when also using its console or hosted catalog.
 
 ## Pair once per session
