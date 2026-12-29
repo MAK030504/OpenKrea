@@ -22,9 +22,17 @@ Select **Choose a model** to pick a specific image model. **Check again** refres
 
 Open **Home** and filter the 16 model choices by name, use or provider. Cards lead to the matching setup panel or tool. SDXL and Stable Diffusion 1.5 select the requested checkpoint when it is installed. Check the displayed selection before applying it. A card never starts a download or a provider job. The pictures are bundled examples. In **Video**, the model button opens local camera motion or one of four paid video forms. All paid submissions require review.
 
-On a phone, open the upper-left menu for **Model setup**. Use the bottom bar to switch among Home, Video, Image, Agent and More. Pick one of ten **Create with Agent** templates or enter a desktop Home brief. Open Agent, connect an installed Ollama model and review the brief before sending it. **Use in Image** and **Use in Video** transfer up to 2,000 characters of the last reply as editable drafts.
+On a phone, open the upper-left menu for **Model setup**. Use the bottom bar to switch among Home, Video, Image, Agent and More. Pick one of ten **Create with Agent** templates or enter a desktop Home brief. Review the brief in Agent and choose a local writer. **Use in Image** and **Use in Video** transfer up to 2,000 characters of the last reply as editable drafts.
 
-In **Agent**, filter templates by category, edit the draft and send it to a paired Ollama model. **New chat** creates an independent conversation. Select previous conversations from the sidebar. History is local and the model receives the latest 15 messages including your new brief. **Clear chat** removes the active conversation.
+## Writing with Agent
+
+Open **Agent**, choose a template or type a request. From **Image**, open the sliders and choose **Draft with Agent** to bring your current prompt. Review it and press the arrow. **Use local writer** runs [SmolLM2-360M-Instruct Q8](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/a10cc1512eabd3dde888204e902eca88bddb4951). First use can download 367 MB from Hugging Face. The launcher uses already installed files when available. File checks cover size and SHA-256. The brief stays on your device. **Stop** cancels the worker and keeps your request for retry.
+
+Use **+** for a picture or a draft length. The small English writer sees image dimensions as a framing hint and a sampled color palette. It cannot identify objects. Check the output for invented details. **Use in Image** sends the last reply and attached reference into the composer. Review the draft there. A separate click is needed to generate. **Use in Video** sends the text to the video form.
+
+The microphone button asks before starting browser dictation. Your browser may send audio to its own recognition service. Decline and type instead to keep the brief local. A physical microphone and speech service were not used in the browser tests.
+
+**New chat** starts an independent thread. The sidebar lists saved conversations. **Clear chat** deletes the current thread from browser storage. Uploaded originals also appear in Files. SmolLM2 sees up to 15 recent messages with a short history capped at 2,200 characters and a 6,000-byte total input budget. The [worker](../src/local/writer/worker.js) uses the SHA-checked browser distribution of [Transformers.js 4.3.2](https://github.com/huggingface/transformers.js), the existing ONNX Runtime Web and the model’s Apache-2.0 export. [Browser tests](../tests/local-writer.spec.js) simulate responses, verify cancellation and send invalid model bytes to the actual worker. Live inference remains unverified.
 
 ## Motion Studio
 
@@ -174,7 +182,7 @@ The [browser tests](../tests/images.spec.js) cover reference blending, local bat
 
 Start the local app, or install dependencies with `npm ci --prefix runtime` and start `npm run runner` for manual setup. Use the manual pairing token in **Model setup → Advanced**. A successful connection remains active until disconnect or reload. Close the settings dialog after pairing if you do not need an image engine.
 
-**Creative agent** uses [Ollama](https://github.com/ollama/ollama) at 127.0.0.1 port 11434 on the runner machine. Install a local chat model, pair the runner, then click **Connect Ollama** to list models. Choose one and send a brief. The local conversation retains the latest sixteen messages. **Use in Image** transfers the response as a draft. Generation is a separate user action.
+**Creative agent** also supports [Ollama](https://github.com/ollama/ollama) at 127.0.0.1 port 11434 on the runner machine. Install a local chat model, pair the runner, then click **Connect Ollama** to list models. Choose one and send a brief. The runner receives the last fifteen messages. Use a vision model for a picture. The selected picture goes with the current request as a JPEG up to 640 px across. Later requests retain only its palette and framing description. Stopping cancels the browser request, although Ollama may finish in the background. **Use in Image** transfers the response as a draft. Generation is a separate user action.
 
 **Hosted media** requires `FAL_KEY` in the runner environment. The nine forms share a [versioned adapter](../runtime/adapters/media.mjs) and the [fal JavaScript SDK](https://github.com/fal-ai/fal-js). Each submission asks before uploading inputs or incurring provider charges. Save request IDs separately when needed. **Check status** fetches the result without resubmission. Cancellation can still incur charges. Result links can expire.
 

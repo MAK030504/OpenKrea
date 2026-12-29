@@ -1,4 +1,18 @@
-import { Grid2X2, Megaphone, Smartphone, Palette, Film, Presentation } from 'lucide'
+import {
+  Grid2X2,
+  Megaphone,
+  Smartphone,
+  Palette,
+  Film,
+  Presentation,
+  Plus,
+  Mic,
+  Cable,
+  ArrowUp,
+} from 'lucide'
+import { chatInputs } from './agent-inputs.js'
+import { draftText, writerId, writerLabel, writerApproval } from '../local/writer/draft.js'
+import './agent.css'
 import { zipSync } from 'fflate'
 import { del, get, set, update } from 'idb-keyval'
 import { concepts, categories } from './discover.js'
@@ -362,17 +376,40 @@ export async function agent({
   signal,
   toast,
   sendPrompt,
+  assets,
+  upload,
   state,
   routeData,
   openTool,
 }) {
   screen.innerHTML = `<div class="agentView">
   <div id="conversation"></div>
-  <div class="composer"><textarea id="brief" rows="2" maxlength="2000" aria-label="Agent brief" placeholder="What would you like to create?"></textarea>
-  <div class="row"><button id="agentConnect">Connect Ollama</button><span class="space"></span><select aria-label="Chat model" id="agentModel"><option value="">Choose model</option></select><button id="askAgent" class="primary" title="Send">↑</button></div>
+  <div class="composer">
+  <div id="agentPhoto" hidden><img alt="Attached picture"><small></small><button id="agentDetach" aria-label="Remove picture">×</button></div>
+  <textarea id="brief" rows="2" maxlength="2000" aria-label="Agent brief" placeholder="What would you like to create?"></textarea>
+  <div class="row agentTools">
+    <button id="agentAdd" title="Attach a picture or change response length" aria-controls="agentOptions" aria-expanded="false">${ico(Plus)}</button>
+    <span class="space"></span><button id="agentConnect" title="Connect Ollama">${ico(Cable)}</button>
+    <select aria-label="Chat model" id="agentModel"><option value="${writerId}">${writerLabel}</option></select>
+    <button id="agentDictate" title="Dictate request" aria-pressed="false">${ico(Mic)}</button>
+    <button id="askAgent" class="primary" title="Send">${ico(ArrowUp)}</button>
+    <button id="stopAgent" hidden>Stop</button>
+  </div>
+  <section id="agentOptions" hidden>
+    <div class="row"><button id="agentAssets">Select asset</button><button id="agentFile">Upload image</button>
+    <select id="agentLength" aria-label="Draft length"><option value="64">Brief</option><option selected value="128">Standard</option><option value="256">Longer</option></select></div>
+    <small>Local drafts use the picture’s proportions and colors. Ollama receives the picture with your request and needs a vision model. Attach only images you have permission to share.</small>
+  </section>
+  <div id="agentStatus" role="status" hidden></div>
+  <dialog id="writerStart"><form method="dialog"><h2>Write on this device</h2>
+  <p>SmolLM2 writes short English drafts. First use downloads 367 MB from Hugging Face if the files are missing. Your request stays in this browser.</p>
+  <p>Check the result for mistakes before using it.</p>
+  <div class="row"><button value="cancel">Cancel</button><button value="start" class="primary">Use local writer</button></div>
+  </form></dialog>
   <div class="row" id="chatActions" hidden><button id="resetDialog">Clear chat</button><button id="agentImage">Use in Image</button><button id="agentFilm">Use in Video</button></div></div>
   <section class="agentTemplates"><div class="agentFilters"></div><div class="templateGrid"></div></section></div>`
   const brief = $('brief')
+  const inputs = chatInputs({ $, brief, assets, upload, signal, toast, state })
   brief.value = state.draft = routeData?.brief ?? state.draft ?? ''
   brief.oninput = () => (state.draft = brief.value)
   const [records, legacy] = await Promise.all([get('agent-chats-v2', db), get('conversation', db)])
@@ -391,6 +428,8 @@ export async function agent({
   function showTemplates(category = 'All') {
     const grid = screen.querySelector('.templateGrid')
     grid.replaceChildren()
+    const columns = Array.from({ length: 4 }, () => document.createElement('div'))
+    let index = 0
     for (const b of screen.querySelectorAll('.agentFilters button'))
       b.setAttribute('aria-pressed', b.textContent === category)
     concepts.forEach(([label, index, text], i) => {
@@ -411,8 +450,12 @@ export async function agent({
         brief.focus()
         brief.scrollIntoView({ block: 'center' })
       }
-      grid.append(card)
+      const column = index++ % columns.length
+      card.title = label
+      card.className = (column + columns[column].childElementCount) % 4 === 1 ? 'wide' : 'tall'
+      columns[column].append(card)
     })
+    grid.append(...columns.filter((column) => column.childElementCount))
   }
   const groupIcons = {
     All: Grid2X2,
@@ -430,6 +473,8 @@ export async function agent({
   }
   showTemplates()
   function switchChat(item) {
+    inputs.clear()
+    $('agentStatus').hidden = true
     current = item
     state.id = item?.id ?? null
     history = item?.messages || []
@@ -465,13 +510,21 @@ export async function agent({
       const row = document.createElement('div')
       row.className = 'studioPanel ' + m.role
       row.textContent = m.content
+      if (m.photo?.image?.startsWith('data:image/jpeg;base64,')) {
+        const picture = new Image()
+        picture.src = m.photo.image
+        picture.alt = 'Reference picture'
+        row.prepend(picture)
+      }
       list.append(row)
     }
     if (!history.length) {
       const cover = new Image()
       cover.alt = ''
       cover.src = photos[1]
-      list.append(cover, 'What would you like to create?')
+      const title = document.createElement('h2')
+      title.textContent = 'What would you like to create?'
+      list.append(cover, title)
     }
     screen.querySelector('.agentView').classList.toggle('empty', !history.length)
     screen.querySelector('.agentTemplates').hidden = !!history.length
@@ -485,48 +538,108 @@ export async function agent({
     try {
       const { models } = await runner.agent({})
       if (signal.aborted) return
-      $('agentModel').replaceChildren(...models.map((model) => new Option(model, model)))
+      $('agentModel').replaceChildren(
+        ...models.map((model) => new Option(model, model)),
+        new Option(writerLabel, writerId),
+      )
+      $('agentModel').onchange()
       if (!models.length) toast('Install a local chat model in Ollama.')
     } catch (e) {
       toast(e.message)
     }
   }
   $('agentFilm').onclick = () => openTool('film', { prompt: history.at(-1).content.slice(0, 2000) })
-  $('agentImage').onclick = () => sendPrompt(history.at(-1).content.slice(0, 2000))
+  $('agentImage').onclick = () =>
+    sendPrompt(history.at(-1).content.slice(0, 2000), history.at(-2)?.photo?.image)
   $('resetDialog').onclick = async () => {
     if (current) threads.splice(threads.indexOf(current), 1)
     switchChat()
     await saveChats().catch(() => toast('Could not remove the stored chat.'))
   }
+  let active
+  const live = $('agentStatus')
+  const say = (message) => {
+    if (signal.aborted) return
+    live.hidden = !message
+    live.textContent = message
+  }
+  $('agentModel').onchange = () => {
+    $('agentLength').hidden = $('agentModel').value !== writerId
+    say('')
+  }
+  $('stopAgent').onclick = () => active?.abort()
   $('askAgent').onclick = async () => {
+    if (active) return
     const model = $('agentModel').value,
-      content = $('brief').value.trim()
+      local = model === writerId,
+      content = brief.value.trim()
     if (!content) return toast('Describe your idea first.')
     if (!model) return $('agentConnect').click()
-    const ask = $('askAgent'),
-      clear = $('resetDialog')
-    $('agentThreads').inert = ask.disabled = clear.disabled = true
-    brief.disabled = true
-    ask.textContent = 'Thinking…'
+    inputs.stop()
+    const photo = inputs.photo()
+    const rows = Array.from(
+      screen.querySelectorAll(
+        '.agentTools, #agentOptions, #agentPhoto, #chatActions, .agentTemplates',
+      ),
+    )
+    const threadsMenu = $('agentThreads')
+    const request = new AbortController()
+    active = request
+    const abort = AbortSignal.any([signal, request.signal])
+    function busy(value) {
+      threadsMenu.inert = brief.disabled = value
+      $('askAgent').hidden = value
+      $('stopAgent').hidden = !value
+      for (const row of rows)
+        for (const item of row.querySelectorAll('button, select')) {
+          if (item.id !== 'stopAgent') item.disabled = value
+        }
+    }
+    busy(true)
     try {
-      const messages = [...history, { role: 'user', content }].slice(-15)
-      const { text } = await runner.agent({ model, messages })
-      if (signal.aborted) return
-      history = [...history, { role: 'user', content }, { role: 'assistant', content: text }]
+      if (local && !state.writerReady && !(await writerApproval($('writerStart'), abort))) return
+      abort.throwIfAborted()
+      const user = { role: 'user', content, ...(photo && { photo }) }
+      const messages = [...history, user].slice(-15).map((entry) => ({
+        role: entry.role,
+        content: entry.content + (entry.photo ? '\nReference: ' + entry.photo.text : ''),
+      }))
+      let text
+      if (local) {
+        say('Preparing writer…')
+        text = await draftText({
+          messages,
+          signal: abort,
+          maxTokens: +$('agentLength').value,
+          localFiles: runner.launched(),
+          onProgress: (percent, label) =>
+            say(percent < 100 ? label + ' · ' + percent + '%' : label),
+        })
+        state.writerReady = true
+      } else {
+        say('Waiting for Ollama…')
+        if (photo) messages.at(-1).images = [photo.image.split(',')[1]]
+        text = (await runner.agent({ model, messages }, abort)).text
+      }
+      abort.throwIfAborted()
+      if (!text?.trim()) throw Error('No draft came back. Try sending your request again.')
+      history = [...history, user, { role: 'assistant', content: text }]
       state.draft = brief.value = ''
+      inputs.clear()
       if (current) threads.splice(threads.indexOf(current), 1)
       current = { id: current?.id || crypto.randomUUID(), messages: history }
       state.id = current.id
       threads.unshift(current)
       draw()
+      say('')
       brief.scrollIntoView({ block: 'nearest' })
-      await saveChats()
+      await saveChats().catch(() => say('Storage is full. Copy your draft before leaving.'))
     } catch (e) {
-      toast(e.message)
+      if (signal.aborted) return
+      say(request.signal.aborted ? 'Stopped. Edit the request or send it again.' : e.message)
     } finally {
-      if (!signal.aborted) $('agentThreads').inert = false
-      brief.disabled = ask.disabled = clear.disabled = false
-      ask.textContent = '↑'
+      active = undefined
+      if (!signal.aborted) busy(false)
     }
   }
 }

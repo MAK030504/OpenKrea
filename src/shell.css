@@ -2106,23 +2106,33 @@ nav a,
   min-height: calc(100dvh - 16px);
 }
 .agentView.empty #conversation {
-  height: 40dvh;
+  height: calc(40dvh + 10px);
   min-height: 175px;
+  gap: 14px;
   justify-content: end;
   align-items: center;
   text-align: center;
   font-size: 24px;
-  padding: 0 0 12px;
+  padding: 0 0 13px;
+}
+.agentView.empty #conversation h2 {
+  font-size: 24px;
+  line-height: 32px;
+  margin: 0;
+  font-weight: 460;
+  letter-spacing: -0.02em;
 }
 .agentView .composer {
   width: min(792px, 100%);
   margin: 12px auto;
   position: relative;
   bottom: auto;
-  border-radius: 26px;
-  padding: 12px 14px;
+  padding: 12px;
+  border-radius: 30px;
 }
 .agentView .composer textarea {
+  display: block;
+  height: 50px;
   width: 100%;
   padding: 6px 10px;
   margin-bottom: 6px;
@@ -2137,25 +2147,27 @@ nav a,
   cursor: pointer;
 }
 .agentView .composer #askAgent {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   font-size: 20px;
 }
 #chatActions {
   margin-top: 12px;
 }
 .agentTemplates {
-  margin-top: clamp(58px, 17dvh, 156px);
+  margin-top: clamp(58px, 18.22dvh, 175px);
 }
 .agentFilters {
   display: flex;
   gap: 6px;
   overflow: auto;
   justify-content: safe center;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
   scrollbar-width: none;
 }
 .agentFilters button {
+  height: 36px;
+  min-height: 36px;
   border-radius: 24px;
   background: none;
   border: 1px solid transparent;
@@ -2169,28 +2181,54 @@ nav a,
 .templateGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
+}
+.templateGrid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .templateGrid button {
-  display: grid;
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
   text-align: left;
-  justify-content: stretch;
-  white-space: normal;
-  gap: 4px;
-  padding: 0 0 12px;
-  border: none;
-  background: #191919;
   border-radius: 16px;
+  background: #191919;
+  aspect-ratio: 9/16;
+}
+.templateGrid button.wide {
+  aspect-ratio: 16/9;
 }
 .templateGrid img {
   width: 100%;
-  aspect-ratio: 16/9;
+  height: 100%;
   object-fit: cover;
-  border-radius: 16px 16px 0 0;
-  margin-bottom: 8px;
+  display: block;
 }
-.templateGrid :is(b, small) {
-  padding-inline: 12px;
+.templateGrid b,
+.templateGrid small {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.templateGrid b {
+  padding: 42px 12px 36px;
+  background: linear-gradient(transparent, #000d);
+}
+.templateGrid small {
+  padding: 0 12px 14px;
+  color: #eee;
+}
+.templateGrid button:hover img {
+  transform: scale(1.05);
 }
 @media (min-width: 801px) {
   #hero {
@@ -2249,10 +2287,20 @@ nav a,
     padding-inline: 9px;
   }
   .agentTemplates {
-    margin-top: 90px;
+    margin-top: 12.2dvh;
   }
-  .templateGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .templateGrid b {
+    font-size: 11px;
+    padding: 24px 6px 7px;
+  }
+  .templateGrid small {
+    display: none;
+  }
+  .templateGrid button {
+    border-radius: 11px;
+  }
+  .agentView.empty #conversation h2 {
+    max-width: 245px;
   }
   body:is([data-tool='enhancer'], [data-tool='image']) .modelbar {
     position: fixed;
@@ -2309,7 +2357,7 @@ body[data-tool='enhancer'] .properties {
 }
 @media (max-width: 800px) {
   .agentView.empty #conversation {
-    height: 44dvh;
+    height: clamp(270px, 46.33dvh, 410px);
   }
   body[data-tool='enhancer'] .intro {
     width: min(312px, 100%);
@@ -2532,8 +2580,8 @@ body[data-tool='enhancer'] .properties {
 }
 @media (max-width: 800px) {
   .agentView.empty #conversation img {
-    width: calc(100% + 52px);
-    max-width: calc(100% + 52px);
+    width: calc(100% + 56px);
+    max-width: calc(100% + 56px);
     height: min(150px, 19dvh);
   }
 }

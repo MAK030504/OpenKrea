@@ -32,6 +32,7 @@ export function imageView({
   src,
   routeData,
   openAsset,
+  openTool,
   save,
 }) {
   if (!state.refs)
@@ -77,7 +78,7 @@ export function imageView({
           <label>Variations<select id="imageCount">${options([1, 2, 3, 4])}</select></label>
           <label>Seed<input id="imageSeed" type="number" min="0" max="2147483647" placeholder="Random"></label>
           <button id="randomSeed" title="Shuffle seed">${ico(Dices)}</button>
-          <small id="outputSize"></small>
+          <button id="assistPrompt">Draft with Agent</button><small id="outputSize"></small>
         </div>
         <small id="styleText"></small>
         <small id="imageHint"></small>
@@ -236,6 +237,12 @@ export function imageView({
   $('editMix').onclick = () => openAsset('edit', mixed().toDataURL())
   description.value = state.draft || ''
   description.oninput = () => (state.draft = description.value)
+  $('assistPrompt').onclick = () =>
+    openTool('agent', {
+      brief: description.value.trim()
+        ? ('Write one concise image prompt for ' + description.value.trim()).slice(0, 2000)
+        : '',
+    })
   for (const [id, key] of Object.entries({
     imageStyle: 'style',
     imageAspect: 'aspect',

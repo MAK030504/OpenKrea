@@ -1,0 +1,124 @@
+.agentView [hidden],
+.agentView .composer [hidden] {
+  display: none !important;
+}
+.agentView .composer .agentTools {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.agentView .composer .agentTools button {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.agentTools button svg {
+  width: 17px;
+  height: 17px;
+}
+.agentTools #agentModel {
+  font-size: 13px;
+  max-width: 165px;
+  min-width: 0;
+  line-height: 20px;
+}
+.agentTools .space {
+  display: block;
+  flex-grow: 1;
+}
+.agentView .composer #stopAgent {
+  width: auto;
+  padding-inline: 10px;
+  border-radius: 18px;
+  background: #eee;
+  color: #191919;
+}
+#agentPhoto {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+#agentPhoto img,
+#conversation .user img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+#conversation .user img {
+  margin-bottom: 10px;
+}
+#agentPhoto small {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#agentDictate[aria-pressed='true'] {
+  background: #c44444;
+}
+#agentOptions {
+  margin-top: 12px;
+  border-top: 1px solid #444;
+  padding: 12px 0 0;
+}
+#agentOptions .row {
+  gap: 6px;
+}
+#agentOptions small,
+#agentStatus {
+  display: block;
+  line-height: 1.5;
+  font-size: 12px;
+  margin-top: 10px;
+  color: #ccc;
+}
+#writerStart {
+  width: min(92vw, 432px);
+  padding: 22px;
+  border: 1px solid #414141;
+  background: #181818;
+  color: #fff;
+  border-radius: 18px;
+}
+#writerStart h2 {
+  font-size: 22px;
+  margin: 0;
+}
+#writerStart p {
+  line-height: 1.5;
+  color: #ccc;
+  font-size: 14px;
+}
+#writerStart .row {
+  justify-content: end;
+}
+#writerStart::backdrop {
+  background: #0008;
+}
+@media (max-width: 800px) {
+  .agentView .composer .agentTools button {
+    min-width: 32px;
+  }
+  .agentView .composer #agentModel {
+    width: 124px;
+    font-size: 12px;
+  }
+  .agentView .composer #agentOptions select {
+    width: 95px;
+    font-size: 12px;
+  }
+}
+.agentView .composer .agentTools button {
+  min-height: 36px;
+}
+.agentView .composer .agentTools :is(#agentConnect, #agentDictate) {
+  background: transparent;
+  border-color: transparent;
+}
+.agentView .composer .agentTools #agentDictate[aria-pressed='true'] {
+  background: #c44444;
+}

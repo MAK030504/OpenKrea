@@ -64,3 +64,9 @@ When opened by [the launcher](../runtime/launch.mjs), the studio reads and remov
 [movie-reader.js](../src/tools/movie-reader.js) uses an isolated video element for decoding and frame seeks. It reads duration even for MediaRecorder files without a duration header. The file remains on the device. Unmuted export requires a browser-readable audio track when sound is present.
 
 Mediabunny remains an independent packet inspector in the Node tests under its [original terms](../tests/tool-notices.txt). It is a development dependency. The [production dependency check](../tests/browser-licenses.mjs) verifies the application dependency licenses and checks for accidental imports of the inspector. The [audio checks](../tests/motion-audio.spec.js) cover actual exports, decoded waveform timing, cancellation and Video Editor trim with sound or mute.
+
+## English writing
+
+The [writer adapter](../src/local/writer/draft.js) limits context for the [local worker](../src/local/writer/worker.js). Its five model files are pinned in [model.js](../src/local/writer/model.js). The launcher and browser share the existing massless download verifier. The worker loads the project’s ONNX Runtime Web assets through Vite and does not require a CDN.
+
+Vite imports the browser entry of the pinned npm package `@huggingface/transformers@4.3.2`. It includes Jinja and tokenizers and shares the installed ONNX Runtime Web version. Package overrides substitute [empty-module](https://github.com/Calvein/empty-module) for the unused Node-only image processor and native inference runtime. The browser app does not need server binaries. [License notices](../public/third-party-notices.txt) cover the packages and their embedded libraries. Verify both distributed browser files and test a corrupt download with `npx playwright test tests/local-writer.spec.js`.

@@ -408,9 +408,10 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       write,
       listFiles: () => files,
       filesReady,
-      sendPrompt: (text) => {
+      sendPrompt: (text, reference) => {
         states.get('image').draft = text
-        go('image')
+        if (reference) openAsset('image', reference)
+        else go('image')
       },
       cards,
       upload,

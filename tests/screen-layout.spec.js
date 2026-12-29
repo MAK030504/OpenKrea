@@ -210,3 +210,45 @@ for (const viewport of sizes)
     await expect(page.locator('.kitFrames canvas')).toHaveCount(3)
     await expect(page.locator('.brandImport')).toBeHidden()
   })
+
+for (const viewport of sizes)
+  test('Agent attachments, composer and template layout at ' + viewport.width, async ({ page }) => {
+    const phone = viewport.width === 390
+    await page.setViewportSize(viewport)
+    await page.goto('./#agent')
+    await page.locator('#conversation h2').waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    await landmark(
+      page,
+      '#conversation h2',
+      phone ? { y: 394, height: 64 } : { y: 349, height: 32 },
+    )
+    await landmark(
+      page,
+      '#conversation img',
+      phone
+        ? { x: 20, y: 229, width: 350, height: 150 }
+        : { x: 695, y: 170, width: 382, height: 165 },
+    )
+    await landmark(
+      page,
+      '.agentView .composer',
+      phone
+        ? { x: 16, y: 483, width: 358, height: 118 }
+        : { x: 490, y: 406, width: 792, height: 118 },
+    )
+    await landmark(page, '#askAgent', phone ? { y: 551, height: 36 } : { y: 474, height: 36 })
+    await landmark(page, '.agentFilters', phone ? { y: 704, height: 36 } : { y: 688, height: 36 })
+    await landmark(
+      page,
+      '.templateGrid button',
+      phone
+        ? { x: 16, y: 760, width: 84, height: 148 }
+        : { x: 356, y: 744, width: 259, height: 460 },
+    )
+    await page.locator('#agentAdd').click()
+    await expect(page.locator('#agentAssets')).toBeVisible()
+    await expect(page.locator('#agentFile')).toBeVisible()
+    await expect(page.locator('#agentLength')).toBeVisible()
+    expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+  })

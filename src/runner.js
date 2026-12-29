@@ -433,7 +433,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       : request('status', undefined, signal)
   }
   redraw.media = (input) => request('media', input)
-  redraw.agent = (input) => request('agent', input)
+  redraw.agent = (input, signal) => request('agent', input, signal)
   $('settings').addEventListener('close', () => {
     if ($('settings').open) return
     requestedCheckpoint = undefined
