@@ -13,7 +13,7 @@ export function localDrawing({ $, runner, signal, toast }) {
       <p>Turn your drawing into a picture that updates as you paint. Your words and frames stay on this computer.</p>
       <div class="stack card">
         <b>StreamDiffusion · 512 pixels</b>
-        <p data-size>5.5 GB model plus drawing tools. Allow 16 GB of disk space and 16 GB of memory. Apple silicon or an NVIDIA graphics card with 8 GB of memory is recommended. A processor alone can be slow.</p>
+        <p>5.5 GB model plus drawing tools. We recommend 16 GB of memory and Apple silicon or an NVIDIA graphics card with 8 GB of memory. A processor alone can be slow.</p>
         <p><a href="https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7" target="_blank" rel="noopener noreferrer">LCM Dreamshaper v7</a> · Listed as MIT. Derived from DreamShaper and Stable Diffusion 1.5.</p>
       </div>
       <div data-pairing class="stack" hidden>
@@ -95,7 +95,7 @@ export function localDrawing({ $, runner, signal, toast }) {
     const client = crypto.randomUUID()
     current = new AbortController()
     const abort = current.signal
-    start.hidden = true
+    retry.hidden = start.hidden = true
     prompt.disabled = true
     cancel.textContent = 'Cancel'
     try {
@@ -129,8 +129,9 @@ export function localDrawing({ $, runner, signal, toast }) {
 
   button.onclick = () => {
     if (runner.mode() === 'stream') return runner.stopStream()
-    if (!$('stopRedraw').hidden) return toast('Stop the current redraw before changing models.')
-    prompt.value = $('prompt').value.trim() || 'A little lighthouse on a rocky coast, painted in soft evening light'
+    if ($('generate').disabled) return toast('Wait for the current job or stop the redraw before changing models.')
+    runner.sourceChanged()
+    prompt.value = $('prompt').value.trim() || 'Red poppies in a blue vase, painted in soft evening light'
     dialog.showModal()
     inspect()
   }
@@ -142,12 +143,15 @@ export function localDrawing({ $, runner, signal, toast }) {
     $('modelAdvanced').scrollIntoView({ block: 'nearest' })
   }
   retry.onclick = inspect
-  cancel.onclick = () => dialog.close()
   function stopSetup() {
     check?.abort()
     current?.abort()
   }
-  dialog.onclose = stopSetup
+  cancel.onclick = () => {
+    stopSetup()
+    dialog.close()
+  }
+  dialog.oncancel = stopSetup
   window.addEventListener('enginechange', update, { signal })
   function release() {
     stopSetup()

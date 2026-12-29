@@ -215,9 +215,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     } catch (err) {
       if (session !== token) return
       forgetConnections()
+      if (active !== 'browser') apply('browser')
       token = ''
       status = null
-      if (active !== 'browser') apply('browser')
       display()
       guide.feedback(
         'Could not connect. Reopen the local app or check your connection in Advanced.',
@@ -341,7 +341,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   window.addEventListener('pagehide', forgetConnections)
   $('disconnect').onclick = () => {
     forgetConnections()
-    if (active === 'stream') apply('browser')
+    apply('browser')
     origin = defaultOrigin
     clearTimeout(timer)
     openingUntil = 0
@@ -349,7 +349,6 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     status = null
     installation = undefined
     installedId = undefined
-    apply('browser')
     display()
     guide.feedback()
     setMessage('Disconnected.')
