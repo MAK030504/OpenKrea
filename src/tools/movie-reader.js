@@ -1,3 +1,5 @@
+import { stereo } from './surround.js'
+
 // The browser decodes the same local file for the scrubber and for export.
 // A separate element keeps rendering independent of playback and seeks.
 function waitFor(video, event, signal, start) {
@@ -105,13 +107,13 @@ export async function readSound(video, file, { start, end, mute }, signal) {
   signal.throwIfAborted()
   const offset = Math.round(start * rate)
   const frames = Math.max(1, Math.round((end - start) * rate))
+  const channels = stereo(decoded)
   const audio = new AudioBuffer({
-    numberOfChannels: decoded.numberOfChannels,
+    numberOfChannels: channels.length,
     length: frames,
     sampleRate: rate,
   })
-  for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
-    audio.copyToChannel(decoded.getChannelData(channel).subarray(offset, offset + frames), channel)
-  }
+  for (const [i, samples] of channels.entries())
+    audio.copyToChannel(samples.subarray(offset, offset + frames), i)
   return audio
 }
