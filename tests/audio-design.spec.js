@@ -158,3 +158,30 @@ test('fal audio sends only reviewed requests and preserves job status, output, c
   expect((await download(page,button(board,'Download text'))).toString()).toBe('The morning train.')
   expect(jobs.filter((job) => job.action === 'submit')).toHaveLength(3)
 })
+
+test('local Whisper receives only the selection and the corrected transcript exports as text', async ({page}) => {
+  await page.addInitScript(() => {
+    window.Worker = class {
+      postMessage({task, input}) {
+        window.lastInput = { task, samples:input.length }
+        this.onmessage({data:{text:'The morning train.'}})
+      }
+      terminate() {}
+    }
+  })
+  await page.goto('./#audio')
+  await mode(page,'edit').click()
+  await page.locator('#soundFile').setInputFiles(await fixture())
+  const transcribe = page.locator('#transcribeSelection')
+  await expect(transcribe).toBeEnabled()
+  await page.locator('#startAt').fill('0.2')
+  await page.locator('#endAt').fill('0.7')
+  await transcribe.click()
+  const text = page.getByLabel('Selection transcript')
+  await expect(text).toHaveValue('The morning train.')
+  expect(await page.evaluate(() => window.lastInput)).toEqual({task:'speech',samples:8000})
+  await text.fill('The evening train.')
+  expect((await download(page,page.locator('#downloadTranscript'))).toString()).toBe('The evening train.')
+  await page.locator('#voiceTranscript').click()
+  await expect(page.locator('#voiceText')).toHaveValue('The evening train.')
+})

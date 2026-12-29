@@ -13,7 +13,7 @@ const modes = [
   ['mix', 'Mix', 'Layer two recordings, set their timing and save a WAV.'],
   ['effects', 'Effects', 'Choose a recording and shape its sound in the browser.'],
   ['create', 'Create', 'Make a score or effects, add sound to video, transcribe or match a voice with your fal key. Charges apply.'],
-  ['edit', 'Trim audio', 'Trim, fade or extract sound from a video.'],
+  ['edit', 'Trim audio', 'Trim, transcribe or fade a recording, or extract sound from a video.'],
 ]
 export function audio(ctx) {
   const { screen, signal, routeData } = ctx
@@ -76,5 +76,5 @@ export function audio(ctx) {
   )
   const pauseVoice = voicePane(ctx, voice, tabs, (blob) => editor.load(blob), addMix)
   if (routeData?.audio instanceof Blob) editor.load(routeData.audio)
-  else show(isAudioTask(ctx.params.get('mode')) ? 'create' : 'voice')
+  else show(!routeData?.voiceover && isAudioTask(ctx.params.get('mode')) ? 'create' : 'voice')
 }

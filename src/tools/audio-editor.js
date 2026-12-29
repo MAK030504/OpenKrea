@@ -1,3 +1,5 @@
+import { readInput } from '../local/writer/client.js'
+import { samples } from './agent-recorder.js'
 import { audioHistory } from './audio-history.js'
 import WaveSurfer from 'wavesurfer.js'
 import { wav } from './wave-file.js'
@@ -23,15 +25,30 @@ export function audioEditor(ctx, host, reveal, mix) {
     <button disabled id="storeAudio">Save to Files</button>
     <button disabled id="sendAudioMix">Add to mix</button>
     <button disabled id="toMotion">Use in Motion Studio</button></div>
+    <div class="row">
+      <button disabled id="transcribeSelection">Transcribe selection</button>
+      <button hidden id="cancelTranscript">Stop transcription</button>
+      <small>English · up to 30 seconds · free on this device · 43 MB on first use</small>
+    </div>
+    <section id="localTranscript" hidden>
+      <textarea aria-label="Selection transcript" rows="4"></textarea>
+      <div class="row">
+        <button id="saveTranscript">Save text to Files</button>
+        <button id="downloadTranscript">Download text</button>
+        <button id="voiceTranscript">Use in Voiceover</button>
+      </div>
+    </section>
     <small id="soundStatus" role="status"></small></div>`
   const player = $('audioResult'),
-    controls = host.querySelectorAll('.soundActions button'),
+    transcript = $('localTranscript').querySelector('textarea'),
+    controls = host.querySelectorAll('.soundActions button, #transcribeSelection'),
     status = $('soundStatus')
-  let source, wave,
+  let transcribing, source, wave,
     url,
     revision = 0
   function stop() {
     revision++
+    transcribing?.abort()
     wave?.pause()
     player.pause()
     player.removeAttribute('src')
@@ -48,6 +65,8 @@ export function audioEditor(ctx, host, reveal, mix) {
     if (file.size > 40000000) return note('Use a file under 40 MB.')
     stop()
     for (const button of controls) button.disabled = true
+    transcript.value = ''
+    $('localTranscript').hidden = true
     source = null
     note('Reading audio…')
     wave?.destroy()
@@ -80,7 +99,7 @@ export function audioEditor(ctx, host, reveal, mix) {
   const history = audioHistory({
     host: host.querySelector('.studioPanel'), db: ctx.db, signal, key: 'sound-edit-v1', note, limit: 20,
     read: () => source && ({
-      source, fade: $('fade').checked, effects: !$('audioEffects').hidden, position: wave.getCurrentTime(),
+      source, text: transcript.value, fade: $('fade').checked, effects: !$('audioEffects').hidden, position: wave.getCurrentTime(),
       ...Object.fromEntries(fields.map((id) => [id, $(id).value])),
     }),
     apply: async (draft) => {
@@ -90,6 +109,8 @@ export function audioEditor(ctx, host, reveal, mix) {
       reveal(true, draft.effects)
       for (const id of fields) $(id).value = draft[id]
       $('fade').checked = draft.fade
+      transcript.value = draft.text || ''
+      $('localTranscript').hidden = !transcript.value
       wave.setTime(draft.position)
     },
   })
@@ -97,6 +118,7 @@ export function audioEditor(ctx, host, reveal, mix) {
     stop()
     history.change()
   }
+  transcript.onchange = history.change
   $('soundFile').onchange = (e) => {
     const file = e.target.files[0]
     e.target.value = ''
@@ -111,6 +133,8 @@ export function audioEditor(ctx, host, reveal, mix) {
           to = +$('endAt').value
         let buffer = wave.getDecodedData()
         if (!buffer) throw Error('Open a sound first.')
+        if (id === 'transcribeSelection' && to - from > 30)
+          return note('Choose up to 30 seconds for English transcription.')
         if (id === 'toMotion' && to - from > 45)
           return note('Trim the selection to 45 seconds or less.')
         const effects = !$('audioEffects').hidden
@@ -133,6 +157,49 @@ export function audioEditor(ctx, host, reveal, mix) {
         note(error.message)
       }
     }
+  }
+  action('transcribeSelection', async (blob) => {
+    const request = new AbortController()
+    transcribing = request
+    $('cancelTranscript').hidden = false
+    $('transcribeSelection').disabled = true
+    try {
+      note('Reading the selection…')
+      const input = await samples(blob)
+      request.signal.throwIfAborted()
+      const text = await readInput('speech', input, request.signal, note)
+      request.signal.throwIfAborted()
+      transcript.value = text
+      $('localTranscript').hidden = false
+      note('Check the transcript before using it.')
+      history.change()
+    } catch (error) {
+      if (!request.signal.aborted) note(error.message)
+    } finally {
+      if (transcribing === request && !signal.aborted) {
+        transcribing = null
+        $('cancelTranscript').hidden = true
+        $('transcribeSelection').disabled = !source
+      }
+    }
+  })
+  $('cancelTranscript').onclick = () => {
+    transcribing?.abort()
+    note('Stopped transcription.')
+  }
+  const textFile = () => new Blob([transcript.value], { type: 'text/plain' })
+  $('downloadTranscript').onclick = () => save(textFile(), 'transcript.txt')
+  $('saveTranscript').onclick = async () => {
+    try {
+      await saveRecording(ctx, textFile(), 'Transcript-' + Date.now() + '.txt')
+      note('Saved the transcript in Files.')
+    } catch { note('Storage full. Download the transcript instead.') }
+  }
+  $('voiceTranscript').onclick = () => {
+    if (transcript.value.length > 1200) return note('Shorten the script to 1,200 characters first.')
+    if (ctx.state.voiceText?.trim() && !confirm('Replace the current voiceover script?')) return
+    ctx.state.voiceText = transcript.value
+    openTool('audio', {voiceover:true})
   }
   action('playEdit', async (blob) => {
     player.src = url = URL.createObjectURL(blob)

@@ -423,3 +423,4 @@
 }
 .audioDraft { margin-top: 8px; }
 .audioDraft button { font-size: 12px; padding: 7px 9px; }
+#localTranscript textarea { width: 100%; padding: 12px; margin-bottom: 8px; resize: vertical; }
