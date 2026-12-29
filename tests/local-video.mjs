@@ -7,7 +7,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { measurePlayback } from './video-playback.mjs'
 
-const folder = new URL('../docs/runs/local-video/', import.meta.url)
+const guided = process.argv[2] === '--capture-guided'
+const folder = new URL(guided ? '../docs/runs/local-video-guided/' : '../docs/runs/local-video/', import.meta.url)
 const path = (file) => new URL(file, folder)
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const prompt =
@@ -21,6 +22,64 @@ function verifyPack(variant, name, gb) {
   assert(Object.hasOwn(packs, variant))
   assert.equal(name, packs[variant].name)
   assert.equal(gb, packs[variant].gb)
+}
+
+async function addGuides(page, form, offer) {
+  assert(offer.supportsKeyframes && offer.supportsAudio && offer.supportsControls,
+    'Update the local video service before checking timed pictures and sound.')
+  const choices = [
+    form.locator('[data-file]'),
+    form.locator('[data-middle]').getByText('Files'),
+    form.locator('[data-end]').getByText('Files'),
+  ]
+  for (const [i, choice] of choices.entries()) {
+    await choice.click()
+    await page.locator('#assetGrid button').nth(i + 1).click()
+    await form.locator('img:visible').nth(i).waitFor()
+  }
+  await form.getByLabel('Subject movement').fill('The boat turns left.')
+  await form.locator('[data-sound] summary').click()
+  await form.locator('[data-sound-mode]').selectOption('voice')
+  await form.getByLabel('English script').fill('Sail away with me.')
+  await form.locator('[data-speak]').click()
+  await form.locator('audio').waitFor({ timeout: 120000 })
+}
+
+async function verifyGuides(form) {
+  const result = await form.evaluate(async (el) => {
+    const player = el.querySelector('video')
+    const context = new OfflineAudioContext(2, 1, 48000)
+    const audio = await context.decodeAudioData(await (await fetch(player.src)).arrayBuffer())
+    const audible = audio.getChannelData(0).some((s) => Math.abs(s) > 0.01)
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 36
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    const capture = (frame, width, height) => {
+      const scale = Math.max(64 / width, 36 / height)
+      ctx.drawImage(frame, (64 - width * scale) / 2, (36 - height * scale) / 2, width * scale, height * scale)
+      return ctx.getImageData(0, 0, 64, 36).data
+    }
+    const differences = []
+    const refs = el.querySelectorAll('img')
+    for (const [i, image] of Array.from(refs).entries()) {
+      const seek = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(Error('Cannot seek to the timed picture.')), 10000)
+        player.onseeked = () => { clearTimeout(timeout); resolve() }
+      })
+      player.currentTime = i * 1.5 + 0.02
+      await seek
+      const expected = capture(image, image.naturalWidth, image.naturalHeight)
+      const actual = capture(player, player.videoWidth, player.videoHeight)
+      const sum = expected.reduce((s, v, i) => s + Math.abs(v - actual[i]), 0)
+      differences.push(sum / (64 * 36 * 3))
+    }
+    return { differences, audible, audioDuration: audio.duration }
+  })
+  assert(result.audible && Math.abs(result.audioDuration - 3.0625) < 0.15, 'Silent or truncated narration.')
+  assert(result.differences.length === 3 && result.differences.every((d) => d < 24),
+    'A timed picture was missing or visibly different from the source.')
+  return result
 }
 
 async function capture(generate) {
@@ -101,6 +160,7 @@ async function capture(generate) {
     }
     assert(offer.ready, 'Install the model before running the live video check.')
     await form.getByLabel('Seed').fill('187')
+    if (guided) await addGuides(page, form, offer)
     const started = performance.now()
     await form.locator('[data-run]').click()
     await form.locator('[data-stop]').waitFor({ state: 'visible', timeout: 120000 })
@@ -111,6 +171,11 @@ async function capture(generate) {
     assert.equal(received.length, 1)
     assert(received[0].video.startsWith('data:video/mp4;base64,'))
     const native = Buffer.from(received[0].video.split(',')[1], 'base64')
+    if (guided) {
+      assert.deepEqual(submission.keyframes.map(({ time }) => time), [0, 1.5, 3])
+      assert.equal(submission.motion, 'The boat turns left.')
+      assert.match(submission.audio, /^data:audio\/wav;base64,/)
+    }
     assert.deepEqual(submission, {
       action: 'submit',
       model: 'wan-t2v',
@@ -118,6 +183,7 @@ async function capture(generate) {
       prompt,
       seconds: 3,
       ratio: '16:9',
+      ...(guided && { keyframes: submission.keyframes, motion: submission.motion, audio: submission.audio }),
     })
     const details = await form.locator('video').evaluate(measurePlayback)
     assert(
@@ -127,6 +193,7 @@ async function capture(generate) {
     assert.equal(details.width, 512)
     assert.equal(details.height, 288)
     assert(details.duration >= 2.9 && details.duration <= 3.5)
+    if (guided) Object.assign(details, await verifyGuides(form))
     const screen = await page.screenshot()
     await form.locator('[data-save]').click()
     await form.getByRole('status').filter({ hasText: 'Saved' }).waitFor()
@@ -169,7 +236,7 @@ async function capture(generate) {
 }
 if (process.argv[2] === '--inspect') await capture(false)
 else {
-  if (process.argv[2] === '--capture') await capture(true)
+  if (process.argv[2] === '--capture' || guided) await capture(true)
   const receipt = JSON.parse(await readFile(path('receipt.json'), 'utf8'))
   const bytes = await readFile(path('output.mp4'))
   verifyPack(receipt.variant, receipt.model, receipt.gb)
