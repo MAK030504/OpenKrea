@@ -59,6 +59,12 @@ test('launcher keeps pairing out of public responses and restricts ComfyUI to th
   assert.equal((await get('/asset.js')).data, 'public')
   assert.equal((await get('/runtime/server.mjs')).code, 404)
   const script = { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' }
+  const cutout = '/__models/u2net/u2netp.onnx'
+  assert.equal((await get(cutout, script, 'HEAD')).code, 404)
+  await mkdir(join(modelDirectory, 'u2net'))
+  await writeFile(join(modelDirectory, 'u2net/u2netp.onnx'), Buffer.alloc(4574861))
+  assert.equal((await get(cutout, script, 'HEAD')).headers['content-length'], '4574861')
+  assert.equal((await get(cutout, { 'sec-fetch-site': 'cross-site' })).code, 403)
   for (const speaker of ['af_bella', 'am_adam', 'am_michael']) {
     const asset = '/__models/kokoro/voices/' + speaker + '.bin'
     await writeFile(join(modelDirectory, 'kokoro/' + speaker + '.bin'), Buffer.alloc(522240))

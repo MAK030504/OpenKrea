@@ -104,6 +104,7 @@ async function discover(preferred) {
 // Exact local assets only. A worker verifies pinned SHA-256 bytes before
 // creating its ONNX session. Never mount the entire ComfyUI models folder.
 const localAssets = new Map([
+  ['u2net/u2netp.onnx', ['u2net/u2netp.onnx', 4574861]],
   ['smollm2/config.json', ['smollm2/config.json', 846]],
   ['smollm2/generation_config.json', ['smollm2/generation_config.json', 132]],
   ['smollm2/onnx/model_quantized.onnx', ['smollm2/onnx/model_quantized.onnx', 364564671]],
