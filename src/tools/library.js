@@ -52,8 +52,15 @@ export async function library(ctx) {
     routeData,
   } = ctx
   await filesReady
-  const [saved, preferences] = await Promise.all([get(foldersKey, db), get(layoutKey, db)])
+  const [saved, previousLayout] = await Promise.all([get(foldersKey, db), get(layoutKey, db)])
   if (signal.aborted) return
+  let preferences = previousLayout
+  try {
+    const stored = JSON.parse(localStorage.getItem(layoutKey))
+    if (['grid', 'list'].includes(stored?.view)) preferences = stored
+  } catch {
+    // Some private browsing modes allow IndexedDB but block localStorage.
+  }
   let folders = saved || [],
     mode = 'all',
     chosen = [],
@@ -230,7 +237,7 @@ export async function library(ctx) {
       empty.textContent =
         items.length || mode === 'trash'
           ? 'No files to show.'
-          : 'Drop files here, upload a folder or save your current canvas.'
+          : 'No files yet. Drop files here, upload a folder or save your current canvas.'
       grid.append(empty)
     }
     let dateGroup
@@ -321,9 +328,13 @@ export async function library(ctx) {
   }
   function remember(view) {
     layout(view)
-    set(layoutKey, { view, size: $('tileSize').value }, db).catch(() =>
-      toast('Unable to save layout.'),
-    )
+    const choice = { view, size: $('tileSize').value }
+    try {
+      // An immediate reload can interrupt a pending IndexedDB transaction.
+      localStorage.setItem(layoutKey, JSON.stringify(choice))
+    } catch {
+      set(layoutKey, choice, db).catch(() => toast('Unable to save layout.'))
+    }
   }
   $('tileSize').value = preferences?.size || '186'
   layout(preferences?.view || 'grid')
