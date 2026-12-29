@@ -5,6 +5,7 @@ import { outputSize, creativePrompt, renderEnhancement } from './enhance-render.
 import { storeVersion, showHistory, restoreImage } from './enhance-history.js'
 import { compareSlider } from '../local/vendor/enhancer/compare.js'
 import { enhanceView } from './enhance-view.js'
+import { saveView } from './save-view.js'
 import './enhance.css'
 
 export async function startEnhancer(ctx, example) {
@@ -240,10 +241,7 @@ export async function enhancer(ctx, src) {
     } catch { status.textContent = 'Could not save this edit. Download the PNG and free browser space.' }
     finally { if (!signal.aborted) $('saveEnhance').disabled = false }
   }
-  $('keep').onclick = () => {
-    ctx.keep(canvas.toDataURL(), 'Enhanced · ' + canvas.width + ' × ' + canvas.height)
-    ctx.go('files')
-  }
+  saveView(ctx, $('keep'), canvas, () => 'Enhanced · ' + canvas.width + ' × ' + canvas.height)
   $('exportArt').onclick = () => canvas.toBlob((blob) =>
     blob ? ctx.save(blob, 'enhanced.png') : toast('Choose a smaller size and download again.'))
   $('send').onclick = () => {

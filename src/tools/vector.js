@@ -229,7 +229,13 @@ export async function vector(ctx) {
     }
   }
   open.onclick = async () => {
-    const saved = await get(projectKey, ctx.db).catch(() => null)
+    let saved
+    try {
+      saved = await get(projectKey, ctx.db)
+    } catch {
+      if (!signal.aborted) toast('Could not read this project. Check browser storage and try again.')
+      return
+    }
     if (signal.aborted) return
     if (!saved) return toast('This project is missing. Choose the original picture again.')
     ctx.openTool(id, { project: saved })

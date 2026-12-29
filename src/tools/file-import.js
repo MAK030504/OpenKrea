@@ -23,10 +23,11 @@ export async function payload(row, db) {
 }
 
 // Keep the rendered pixels in Files only after the storage transaction succeeds.
-export async function savePicture(ctx, canvas, title, collection) {
+export async function savePicture(ctx, canvas, title, collection, generationContext) {
   const src = typeof canvas === 'string' ? canvas : canvas.toDataURL()
   if (!/^data:image\/(png|jpeg|webp);base64,.+/i.test(src)) throw Error('Could not save the image. Try a smaller picture.')
   const item = { src, title, collection, kind: 'image', id: crypto.randomUUID(), created: Date.now() }
+  if (generationContext) item.generationContext = generationContext
   await ctx.filesReady
   try {
     await ctx.storeFiles([item, ...ctx.allFiles()])

@@ -1,4 +1,5 @@
 import { revisions } from './board-revisions.js'
+import { savePicture } from './file-import.js'
 import { semanticSearch, confirmSearch } from './gallery-clip.js'
 import { examples } from './gallery.js'
 import { palette } from './color-samples.js'
@@ -51,7 +52,6 @@ export async function moodboards(context) {
     filesReady,
     toast,
     save,
-    keep,
     state,
     routeData,
   } = context
@@ -156,6 +156,7 @@ export async function moodboards(context) {
     try {
       await history.save(board?.id, edit)
       if (current === write) storage.textContent = 'Saved in this browser'
+      return current === write && !signal.aborted
     } catch {
       if (current === write) storage.textContent = 'Could not save board. Download a copy.'
     }
@@ -210,7 +211,11 @@ export async function moodboards(context) {
     if (editing && rows.length > 16) status.textContent += ' · Video uses the first 16 images.'
     $('postBoard').disabled = !rows.length || rows.length > 16 || board?.items.length !== rows.length
     if (editing && board && rows.length > 16) status.textContent += ' · Share up to 16 pictures per online board.'
-    $('addMatches').disabled = !rows.length
+    const remaining = 250 - (board?.items.length || 0)
+    const additions = rows.filter(row => !board?.items.includes(row.id))
+    $('addMatches').disabled = !additions.length || !remaining
+    $('addMatches').textContent = !remaining ? 'Board full' : additions.length > remaining
+      ? 'Add first ' + remaining + ' new images' : 'Add visible images'
     $('addMatches').onclick = () => {
       if (!board) create()
       const ids = new Set(board.items)
@@ -229,6 +234,9 @@ export async function moodboards(context) {
       item.innerHTML = '<img loading="lazy" alt=""><strong></strong><div class="row"></div>'
       item.firstChild.src = row.src
       item.querySelector('strong').textContent = row.title
+      const origin = document.createElement('small')
+      origin.textContent = examples.includes(row) ? 'Example' : 'Files'
+      item.querySelector('strong').before(origin)
       const button = (text, onClick, disabled = false) => {
         const action = document.createElement('button')
         action.textContent = text
@@ -237,7 +245,7 @@ export async function moodboards(context) {
         item.lastElementChild.append(action)
       }
       const added = board?.items.includes(row.id)
-      button(editing ? 'Remove' : added ? 'Added ✓' : '+ Add', () => {
+      button(editing ? 'Remove' : added ? 'Remove from board' : '+ Add', () => {
         if (!board) create()
         const ids = board.items
         if (added) board.items = ids.filter((id) => id !== row.id)
@@ -283,7 +291,10 @@ export async function moodboards(context) {
   }
   $('undoBoard').onclick = () => restore(true)
   $('redoBoard').onclick = () => restore(false)
-  $('postBoard').onclick = () => { location.hash = 'feed?board=' + encodeURIComponent(board.id) }
+  $('postBoard').onclick = async () => {
+    // The gallery reads this board from storage. Never show a stale selection for sharing.
+    if (await persist(false)) location.hash = 'feed?board=' + encodeURIComponent(board.id)
+  }
   $('browseGallery').onclick = $('boardAdd').onclick = () => tab(false)
   $('browseBoards').onclick = () => tab(true)
   $('newBoard').onclick = () => {
@@ -415,9 +426,13 @@ export async function moodboards(context) {
       }
       if (action === 'download') canvas.toBlob((blob) => save(blob, 'moodboard.png'))
       if (action === 'save') {
-        const file = keep(canvas.toDataURL(), name, 'image', undefined, {
-          refs: tiles.map(({ id }) => ({ id })), board: { id: boardId, name },
+        const file = await savePicture(context, canvas, name, undefined, {
+          refs: tiles.map(row => examples.includes(row) ? { sample: row.src } : { id: row.id }),
+          board: { id: boardId, name },
+        }).catch(error => {
+          if (!signal.aborted) toast(error.message)
         })
+        if (!file || signal.aborted) return
         gallery.unshift(file)
         toast('Saved board to Files.')
       }
