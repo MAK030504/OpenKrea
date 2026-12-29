@@ -65,7 +65,7 @@
                   title="Time from edit to browser preview, including the animation frame"
                 ></output
                 ><span class="space"></span>
-                <button id="toCanvas" title="Add preview as a movable image">
+                <button id="toCanvas" title="Add preview as a movable image (G)">
                   <i data-lucide="arrow-left-to-line"></i>Use on canvas
                 </button>
                 <button id="freeze" title="Freeze live preview"><i data-lucide="pause"></i></button>
@@ -338,8 +338,9 @@
       <h2>Project</h2>
       <div class="stack">
         <p>
-          This browser saves your latest drawing and redraw settings. Capture and auto redraw always start off. Export a project file to keep a separate,
-          editable copy.
+          This browser saves your drawing, recent edits and preview settings. A project file
+          contains the current layers, imported pictures and look. Prompts, frozen previews
+          and earlier edits stay out of the download. Capture and automatic redraw start off.
         </p>
         <button id="saveProject">Download editable project</button>
         <button id="openProject">Open project file</button>
@@ -381,11 +382,12 @@
       </p>
       <p>
         B paints, X erases, C draws circles, R rectangles and T triangles. Drag to set a shape’s
-        size. Use I to add an image, paste it directly or press G to place the preview.
+        size. Use I to add an image, paste it directly or press G to add the preview.
       </p>
       <p>
         Change the foreground swatch to recolor a selected shape. The second swatch sets the
-        background. Use Ctrl or ⌘ with Z to undo, Shift Z to redo.
+        background. Size changes the width of a selected stroke. Use Ctrl or ⌘ with Z to undo,
+        Shift Z to redo or S to download your project.
       </p>
     </dialog>
     <dialog id="bill" aria-labelledby="chargeTitle">

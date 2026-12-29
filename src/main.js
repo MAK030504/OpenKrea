@@ -4,7 +4,7 @@ import './shell.css'
 import './tools/live-video.css'
 import { shell } from './shell.js'
 import Konva from 'konva'
-import { createStore, get, set } from 'idb-keyval'
+import { createStore, getMany, setMany } from 'idb-keyval'
 import {
   createIcons,
   FolderOpen,
@@ -31,6 +31,7 @@ import {
 } from 'lucide'
 import { examples, looks } from './art.js'
 import { fitFrame, printFrame } from './tools/live-frame.js'
+import { canvasSession, readSession } from './tools/live-project.js'
 import { setupEngine } from './runner.js'
 
 const $ = (id) => document.getElementById(id)
@@ -118,6 +119,8 @@ function flatten(size = 1024) {
 }
 let previewFrame,
   paused = false,
+  pinned = null,
+  lastSource = 'draw',
   look = 'Riso',
   output = null,
   engine = 'browser'
@@ -136,10 +139,21 @@ function schedule() {
     paintPreview(start)
   })
 }
-$('liveAspect').onchange = schedule
+$('liveAspect').onchange = () => commit()
+// A user can save or send a preview before the next animation frame fires.
+// Flush pending canvas changes before any of these actions reads the pixels.
+for (const id of ['saveLive', 'enhanceLive', 'animateLive', 'toCanvas', 'freeze'])
+  $(id).addEventListener('click', () => {
+    if (!previewFrame) return
+    cancelAnimationFrame(previewFrame)
+    previewFrame = 0
+    paintPreview(performance.now())
+  }, true)
 $('cameraFeed').addEventListener('liveframe', schedule)
 $('cameraFeed').addEventListener('sourcechange', () => {
-  if (paused) $('freeze').click()
+  const source = $('live').dataset.source
+  if (source !== lastSource && paused) $('freeze').click()
+  lastSource = source
   schedule()
 })
 function showResult(image, title, remember, recipe) {
@@ -153,6 +167,10 @@ function showResult(image, title, remember, recipe) {
   preview.height = image.height
   preview.getContext('2d').drawImage(image, 0, 0)
   $('mode').textContent = 'Generated'
+  if (remember && !$('live').hidden) {
+    pinned = image.src
+    saveWorkspace()
+  }
 }
 function changeEngine(next) {
   engine = next
@@ -162,7 +180,9 @@ function changeEngine(next) {
     ? 'Time from edit to browser preview, including the animation frame'
     : 'Time to local result, including the pause after an automatic edit'
   paused = false
+  pinned = null
   $('liveAspect').disabled = false
+  $('freeze').title = 'Freeze live preview'
   icon($('freeze'), 'pause')
   refreshIcons()
   $('mode').textContent = next === 'browser' ? 'Live filter' : 'Previous preview'
@@ -170,6 +190,7 @@ function changeEngine(next) {
     output = null
     schedule()
   }
+  if (!$('live').hidden) saveWorkspace()
 }
 function chooseLook(name) {
   look = name
@@ -188,14 +209,20 @@ for (const [name, colors] of Object.entries(looks)) {
   }
   $('looks').append(b)
 }
-$('freeze').onclick = () => {
-  paused = !paused
+function freeze(enabled) {
+  paused = enabled
   $('liveAspect').disabled = paused
   $('freeze').title = paused ? 'Resume live preview' : 'Freeze live preview'
   $('mode').textContent = paused ? 'Frozen' : 'Live filter'
   icon($('freeze'), paused ? 'play' : 'pause')
   refreshIcons()
   schedule()
+}
+$('freeze').onclick = () => {
+  freeze(!paused)
+  // Never save a camera or screen frame implicitly.
+  pinned = paused && $('capture').hidden ? $('preview').toDataURL() : null
+  saveWorkspace()
 }
 const tools = [
   ['select', 'mouse-pointer-2', 'v'],
@@ -246,11 +273,13 @@ $('layersButton').onclick = () => {
   panel.hidden = !panel.hidden
   $('layersButton').setAttribute('aria-expanded', String(!panel.hidden))
   layers()
+  saveWorkspace()
 }
 $('layerList').onchange = () => {
   const value = $('layerList').value
   setTool('select')
   if (value !== '') select(objects.children[+value])
+  saveWorkspace()
 }
 for (const [id, method] of [
   ['backLayer', 'moveDown'],
@@ -271,6 +300,7 @@ $('liveOpacity').oninput = () => {
 }
 $('liveOpacity').onchange = () => {
   if (selected) commit()
+  else saveWorkspace()
 }
 function select(node) {
   selected = node
@@ -281,6 +311,11 @@ function select(node) {
   $('remove').disabled = !node
   const color = node?.fill() || node?.stroke()
   if (color) $('ink').value = color
+  $('ink').disabled = node instanceof Konva.Image || node?.globalCompositeOperation() === 'destination-out'
+  if (node instanceof Konva.Line) {
+    $('size').value = node.strokeWidth()
+    $('px').value = $('size').value
+  }
 }
 function setTool(tool) {
   current = tool
@@ -294,7 +329,10 @@ for (const [tool, symbol, key] of tools) {
   b.id = tool
   b.title = tool[0].toUpperCase() + tool.slice(1) + ' (' + key.toUpperCase() + ')'
   icon(b, symbol)
-  b.onclick = () => setTool(tool)
+  b.onclick = () => {
+    setTool(tool)
+    saveWorkspace()
+  }
   $('toolset').append(b)
 }
 setTool('brush')
@@ -305,7 +343,10 @@ function position() {
 stage.on('pointerdown', (e) => {
   if (active || e.evt.button > 0) return
   if (current === 'select') {
-    if (e.target.getLayer() !== handles) select(e.target === stage ? null : e.target)
+    if (e.target.getLayer() !== handles) {
+      select(e.target === stage ? null : e.target)
+      saveWorkspace()
+    }
     return
   }
   origin = position()
@@ -372,9 +413,20 @@ $('paper').oninput = () => {
   schedule()
 }
 $('mix').oninput = schedule
-for (const id of ['ink', 'paper', 'mix']) $(id).onchange = () => commit()
-$('size').oninput = () => ($('px').value = $('size').value)
+for (const id of ['paper', 'mix']) $(id).onchange = () => commit()
+$('ink').onchange = () => selected ? commit() : saveWorkspace()
+$('size').oninput = () => {
+  $('px').value = $('size').value
+  if (selected instanceof Konva.Line) {
+    selected.strokeWidth(+$('size').value)
+    schedule()
+  }
+}
+$('size').onchange = () => selected instanceof Konva.Line ? commit() : saveWorkspace()
 $('size').oninput()
+for (const id of ['prompt', 'strength', 'seed']) $(id).addEventListener('change', () => saveWorkspace())
+for (const id of ['shuffleSeed', 'soloPreview'])
+  $(id).addEventListener('click', () => queueMicrotask(saveWorkspace))
 
 const imageURI = /^data:image\/(png|webp|jpeg);base64,/i
 async function decode(src) {
@@ -387,6 +439,16 @@ async function decode(src) {
 // Capture, paid approvals, and automatic redraw are session permissions and
 // must never be restored by opening a project.
 const controls = ['liveAspect', 'seed', 'strength', 'liveDelay', 'size', 'ink']
+function view() {
+  return {
+    tool: current,
+    size: +$('size').value,
+    ink: $('ink').value,
+    opacity: toolOpacity,
+    selected: selected?.zIndex(),
+    layers: !$('liveLayers').hidden,
+  }
+}
 function describe() {
   return {
     format: 'openkrea-1',
@@ -397,6 +459,8 @@ function describe() {
     },
     paper: paper.fill(),
     look,
+    aspect: $('liveAspect').value,
+    view: view(),
     mix: Number($('mix').value),
     nodes: objects.children.map((node) => {
       const { image, draggable, ...attrs } = node.getAttrs()
@@ -455,22 +519,56 @@ async function makeNode(item) {
 }
 let history = [],
   cursor = -1,
+  restoring = 0,
+  writes = 0,
+  content = 0,
+  storedContent = -1,
   store
 try {
   store = createStore('openkrea-studio', 'project')
-} catch {}
+} catch {
+  $('saveState').textContent = 'Export to save'
+}
+function saveWorkspace() {
+  if (cursor < 0) return
+  const revision = ++writes
+  const message = (text) => {
+    if (revision === writes) $('saveState').textContent = text
+  }
+  if (!store) return message('Export to save')
+  const workspace = {
+    view: view(),
+    frame: pinned,
+    solo: $('live').classList.contains('solo'),
+    target: $('target').value,
+    resolution: $('resolution').value,
+    prompt: $('prompt').value,
+    seed: $('seed').value,
+    strength: $('strength').value,
+  }
+  message('Saving…')
+  // A selection or tool change only needs the small workspace record.
+  // Write changed drawing data and workspace together in one transaction.
+  const version = content
+  const entries = [['workspace', workspace]]
+  if (storedContent !== version) entries.push(['current', canvasSession(history, cursor)])
+  setMany(entries, store)
+    .then(() => {
+      storedContent = version
+      message('Saved locally')
+    })
+    .catch(() => message('Export to save'))
+}
 function persist() {
+  content++
   layers()
   notifyEdit()
   $('undo').disabled = cursor <= 0
   $('redo').disabled = cursor >= history.length - 1
-  const unavailable = () => ($('saveState').textContent = 'Export to save')
-  if (!store) return unavailable()
-  set('current', history[cursor], store)
-    .then(() => ($('saveState').textContent = 'Saved locally'))
-    .catch(unavailable)
+  saveWorkspace()
 }
 function commit() {
+  restoring++
   const doc = describe()
   history = history.slice(0, cursor + 1)
   history.push(doc)
@@ -479,8 +577,12 @@ function commit() {
   persist()
   schedule()
 }
-async function restore(doc, at) {
+async function restore(doc, at, workspace) {
+  if (!doc) return
+  const version = ++restoring
   const nodes = await Promise.all(doc.nodes.map(makeNode))
+  const frame = workspace?.frame ? await decode(workspace.frame) : null
+  if (version !== restoring) return
   select(null)
   const settings = doc.settings
   if (settings && typeof settings === 'object') {
@@ -501,7 +603,33 @@ async function restore(doc, at) {
     $('size').oninput()
   }
   objects.destroyChildren()
-  for (const node of nodes) objects.add(node.draggable(current === 'select'))
+  for (const node of nodes) objects.add(node)
+  const state = workspace?.view || doc.view
+  if (state) {
+    if (Number.isFinite(state.opacity)) toolOpacity = Math.min(1, Math.max(0, state.opacity))
+    if (Number.isFinite(state.size)) $('size').value = state.size
+    $('px').value = $('size').value
+    if (/^#[\da-f]{6}$/i.test(state.ink)) $('ink').value = state.ink
+    $('liveLayers').hidden = !state.layers
+    $('layersButton').setAttribute('aria-expanded', String(!!state.layers))
+  }
+  setTool(tools.some(([tool]) => tool === state?.tool) ? state.tool : current)
+  if (current === 'select' && Number.isInteger(state?.selected) && nodes[state.selected])
+    select(nodes[state.selected])
+  $('liveAspect').value = ['1:1', '2:3', '3:2'].includes(doc.aspect) ? doc.aspect : '1:1'
+  if (workspace) {
+    for (const id of ['prompt', 'seed', 'strength', 'target', 'resolution'])
+      if (workspace[id] !== undefined) $(id).value = workspace[id]
+    $('live').classList.toggle('solo', !!workspace.solo)
+    if (frame && engine === 'browser') {
+      const preview = $('preview')
+      preview.width = frame.width
+      preview.height = frame.height
+      preview.getContext('2d').drawImage(frame, 0, 0)
+      pinned = frame.src
+      freeze(true)
+    }
+  }
   paper.fill(doc.paper)
   $('paper').value = doc.paper
   $('mix').value = doc.mix ?? 90
@@ -628,18 +756,24 @@ window.addEventListener('keydown', (e) => {
     return
   const key = e.key.toLowerCase()
   if (e.ctrlKey || e.metaKey) {
-    if (key === 'z') {
+    if (key === 'z' || key === 'y') {
       e.preventDefault()
-      $(e.shiftKey ? 'redo' : 'undo').click()
+      $(e.shiftKey || key === 'y' ? 'redo' : 'undo').click()
+    } else if (key === 's') {
+      e.preventDefault()
+      $('saveProject').click()
     }
     return
   }
   if (key === 'delete' || key === 'backspace') $('remove').click()
   if (key === 'i') $('add').click()
   if (key === 'g') $('toCanvas').click()
-  if (key === 'escape') select(null)
+  if (key === 'escape') {
+    select(null)
+    saveWorkspace()
+  }
   const tool = tools.find((entry) => entry[2] === key)
-  if (tool) setTool(tool[0])
+  if (tool) $(tool[0]).click()
 })
 function save(blob, name) {
   if (!blob) return toast('Export failed. Try a smaller size.')
@@ -688,7 +822,11 @@ function exportLabels() {
     option.textContent = width + ' × ' + height
   }
 }
-$('target').onchange = exportLabels
+$('target').onchange = () => {
+  exportLabels()
+  saveWorkspace()
+}
+$('resolution').onchange = () => saveWorkspace()
 $('download').addEventListener('click', exportLabels)
 $('savePng').onclick = () => {
   const size = +$('resolution').value,
@@ -706,9 +844,17 @@ const notifyEdit = setupEngine({ $, flatten, toast, decode, showResult, changeEn
 refreshIcons()
 async function init() {
   try {
-    const saved = store && (await get('current', store))
-    await restore(saved || examples[0])
+    const [saved, workspace] = store ? await getMany(['current', 'workspace'], store) : []
+    if (!saved) return await restore(examples[0])
+    const session = readSession(saved)
+    history = session.history
+    await restore(history[session.cursor], session.cursor, workspace)
   } catch {
+    // Never replace a drawing that failed to load with the example.
+    store = undefined
+    history = []
+    cursor = -1
+    toast('Saved canvas unavailable. Open a project file or export your next drawing before leaving.')
     await restore(examples[0])
   }
 }

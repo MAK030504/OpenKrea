@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { editHistory } from '../src/tools/edit-history.js'
+import { canvasSession, readSession } from '../src/tools/live-project.js'
 
 test('restores the current camera and both directions of history without copying each texture', () => {
   const past = editHistory()
@@ -41,4 +42,16 @@ test('saves a bounded history and can reopen an unmodified first frame', () => {
   assert.equal(project.current().depth, 6)
   assert.equal(project.hasUndo(), false)
   assert.equal(project.hasRedo(), true)
+})
+
+test('local Realtime history shares one copy of imported pixels and restores its redo position', () => {
+  const original = { type: 'Image', src: 'data:image/png;base64,abc' }
+  const states = [1, 0.5, 0.25].map((opacity) => ({
+    format: 'openkrea-1', aspect: '3:2', nodes: [{ ...original, opacity }],
+  }))
+  const local = structuredClone(canvasSession(states, 1))
+  assert.equal(local.states[0].nodes[0].image, local.states[2].nodes[0].image)
+  assert.deepEqual(readSession(local), { history: states, cursor: 1 })
+  assert.deepEqual(readSession(states[0]), { history: [states[0]], cursor: 0 })
+  assert.throws(() => readSession({ ...local, cursor: 3 }), /saved canvas/)
 })

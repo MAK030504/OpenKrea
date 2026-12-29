@@ -54,7 +54,7 @@ export function live(ctx) {
       $(id).setAttribute('aria-pressed', String(name === mode))
       if (name !== 'text') $(id).hidden = cloud()
     }
-    focus(false)
+    focus(mode === 'draw' && $('live').classList.contains('solo'))
     runner.sourceChanged()
     feed.dispatchEvent(new Event('sourcechange'))
   }
