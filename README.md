@@ -187,7 +187,7 @@ To use a provider in a workflow, open **Node Editor → Templates → Hosted pri
 
 In **Image → Colab**, download the [notebook](runtime/Studio-Colab.ipynb) and **Export image job**. The JSON contains the styled prompt, size, seed, redraw strength and your optional blended reference. Keep it private.
 
-1. Open a private copy of the notebook in [Google Colab](https://colab.research.google.com/). Choose a GPU runtime and **SDXL Base 1.0**. Check the hardware and model terms before running step 2.
+1. Open a private copy of the notebook in [Google Colab](https://colab.research.google.com/). Choose a GPU runtime and keep **Z-Image Turbo** selected (Apache-2.0, 12.17 GB). SDXL is optional and has use restrictions. Check the hardware and model terms before running step 2.
 2. In step 3 enable `import_openkrea_job` and upload your exported JSON. Download the PNG. Run step 4, then disconnect and delete the runtime.
 3. Return to **Image → Colab → Import result to Files**. Select the PNG. Choose **Variations**, **Edit**, **Region** or **Enhance** on its file card.
 

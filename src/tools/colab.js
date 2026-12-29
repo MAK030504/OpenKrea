@@ -21,7 +21,7 @@ export function colab({ $, signal, state, save, upload, go, reference, readSeed 
       <button id="exportJob">Export image job</button>
       <small id="jobPrivacy"></small>
       <a target="_blank" rel="noopener noreferrer" href="https://colab.research.google.com/">Open Google Colab ↗</a>
-      <p>Upload the notebook and select SDXL Base 1.0. In step 3 enable <b>import_openkrea_job</b> and choose your job JSON. Download the PNG and stop the runtime.</p>
+      <p>Upload the notebook and keep Z-Image Turbo selected. Step 1 checks the GPU before downloading 12.17 GB. SDXL is optional and has use restrictions. In step 3 enable <b>import_openkrea_job</b> and choose your job JSON. Download the PNG and stop the runtime.</p>
       <button id="returnColab" class="primary">Import result to Files</button>
       <button id="closeColab">Close</button>
     </div>`

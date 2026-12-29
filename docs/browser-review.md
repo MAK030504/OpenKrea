@@ -61,7 +61,7 @@ The signed-out Files destination redirected to login, while Edit, Motion and Rea
 | [Change region](screens/retouch.jpg) | [Krea Edit guide](https://www.krea.ai/docs/user-guide/features/edit) describes region changes and masked selections. OpenKrea provides a brush, rectangle, eraser, browser effects and a revision strip. AI redraw composites a local image-to-image output with the mask. Segmentation and dedicated inpainting remain open. |
 | [Home](screens/home.jpg) and [Moodboards](screens/moodboards.jpg) | [Krea Home](https://www.krea.ai/) exposes gallery search, image matching and board views. OpenKrea searches local files and bundled examples. Similarity measures sampled colors. Boards are private to this browser and can be exchanged as flattened PNG sheets. |
 
-The [image tests](../tests/images.spec.js) exercise browser controls and run simulated generation through the local API. The [notebook tests](../tests/colab_test.py) validate the SDXL graph and reject malformed inputs without executing model downloads. These checks cover behavior and layout. They provide no comparison of paid model quality, private workspaces or actual GPU throughput.
+The [image tests](../tests/images.spec.js) exercise browser controls and run simulated generation through the local API. The [notebook tests](../tests/colab_test.py) validate the Z-Image and SDXL graphs and reject malformed inputs without executing model downloads. These checks cover behavior and layout. They provide no comparison of paid model quality, private workspaces or actual GPU throughput.
 
 ## Realtime input review
 
