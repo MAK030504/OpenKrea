@@ -145,8 +145,13 @@ export function voicePane(ctx, host, tabs, edit, mix) {
     state.speed = speed.value
     state.voice = voice.value
     $('speedNote').textContent = Number(speed.value).toFixed(2) + '×'
-    output.querySelector('[data-earlier]').hidden = !take ||
-      (take.text === script.value.trim() && take.speaker === voice.value && take.pace === +speed.value)
+    const mode = $('voiceMode').value
+    output.querySelector('[data-earlier]').hidden = !take || (
+      take.text === script.value.trim() && take.speaker === voice.value && take.pace === +speed.value &&
+      mode === (take.direction?.mode || 'single') &&
+      (mode === 'single' || take.direction.other === $('secondVoice').value) &&
+      (mode !== 'design' || take.direction.percent === +$('voiceWeight').value)
+    )
   }
   const design = voiceDesign(ctx, form, update, (message) => { status.textContent = message })
   function release() {
@@ -255,7 +260,7 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       }
       $('voiceResultTitle').textContent = compare ? 'Designed voice' : direction ? 'Dialogue' : 'Speech'
       audio = next
-      take = { text, speaker, pace }
+      take = { text, speaker, pace, direction }
       update()
       url = URL.createObjectURL(audio)
       player.src = url

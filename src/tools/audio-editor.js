@@ -31,6 +31,7 @@ export function audioEditor(ctx, host, reveal, mix) {
       <small>English · up to 30 seconds · free on this device · 43 MB on first use</small>
     </div>
     <section id="localTranscript" hidden>
+      <small id="transcriptRange"></small>
       <textarea aria-label="Selection transcript" rows="4"></textarea>
       <div class="row">
         <button id="saveTranscript">Save text to Files</button>
@@ -43,7 +44,7 @@ export function audioEditor(ctx, host, reveal, mix) {
     transcript = $('localTranscript').querySelector('textarea'),
     controls = host.querySelectorAll('.soundActions button, #transcribeSelection'),
     status = $('soundStatus')
-  let transcribing, source, wave,
+  let transcribing, transcriptRange, source, wave,
     url,
     revision = 0
   function stop() {
@@ -59,10 +60,22 @@ export function audioEditor(ctx, host, reveal, mix) {
   function note(text) {
     if (!signal.aborted) status.textContent = text
   }
+  function labelTranscript() {
+    const label = $('transcriptRange')
+    if (!transcriptRange) {
+      label.textContent = 'Saved transcript. Check the selection before using it.'
+      return
+    }
+    const [from, to] = transcriptRange
+    const changed = from !== $('startAt').valueAsNumber || to !== $('endAt').valueAsNumber
+    label.textContent = 'Transcript for ' + from.toFixed(2) + '–' + to.toFixed(2) + ' s.' +
+      (changed ? ' The selection changed. Transcribe again to update the text.' : '')
+  }
   // Preview renders the current selection. Changing any control invalidates it.
   for (const field of host.querySelectorAll('input:not([type=file]), select'))
     field.oninput = () => {
       stop()
+      labelTranscript()
       if (wave?.getDecodedData()) note('Preview the selection to hear your changes.')
     }
   async function load(file, restoring = false) {
@@ -71,6 +84,7 @@ export function audioEditor(ctx, host, reveal, mix) {
     stop()
     for (const button of controls) button.disabled = true
     transcript.value = ''
+    transcriptRange = undefined
     $('localTranscript').hidden = true
     source = null
     wave?.destroy()
@@ -114,7 +128,8 @@ export function audioEditor(ctx, host, reveal, mix) {
   const history = audioHistory({
     host: host.querySelector('.studioPanel'), db: ctx.db, signal, key: 'sound-edit-v1', note, limit: 20,
     read: () => source && ({
-      source, text: transcript.value, fade: $('fade').checked, effects: !$('audioEffects').hidden, position: wave.getCurrentTime(),
+      source, text: transcript.value, transcriptRange, fade: $('fade').checked,
+      effects: !$('audioEffects').hidden, position: wave.getCurrentTime(),
       ...Object.fromEntries(fields.map((id) => [id, $(id).value])),
     }),
     apply: async (draft) => {
@@ -125,6 +140,8 @@ export function audioEditor(ctx, host, reveal, mix) {
       for (const id of fields) $(id).value = draft[id]
       $('fade').checked = draft.fade
       transcript.value = draft.text || ''
+      transcriptRange = draft.transcriptRange
+      labelTranscript()
       $('localTranscript').hidden = !transcript.value
       wave.setTime(draft.position)
     },
@@ -187,6 +204,8 @@ export function audioEditor(ctx, host, reveal, mix) {
       const text = await readInput('speech', input, request.signal, note)
       request.signal.throwIfAborted()
       transcript.value = text
+      transcriptRange = [$('startAt').valueAsNumber, $('endAt').valueAsNumber]
+      labelTranscript()
       $('localTranscript').hidden = false
       note('Check the transcript before using it.')
       history.change()
