@@ -117,7 +117,7 @@ export const categories = [
   'Field notes',
   'Lessons',
 ]
-export function discover({ screen, $, ico, openTool, state }) {
+export function discover({ screen, $, ico, openTool, state, assets, signal }) {
   const hero = $('agentSpotlight')
   const shelves = $('discovery')
   const active = state.brief ?? concepts[0][2]
@@ -142,6 +142,7 @@ export function discover({ screen, $, ico, openTool, state }) {
     event.preventDefault()
     openTool('agent', { brief: brief.value })
   }
+  const shelvesToRefresh = new Map()
   function shelf(title, name) {
     const box = document.createElement('section')
     box.innerHTML = `<div class="shelfTitle"><h2>${title}</h2>
@@ -150,6 +151,15 @@ export function discover({ screen, $, ico, openTool, state }) {
       <div class="shelf" aria-label="${title}"></div>`
     const list = box.lastElementChild
     const [left, right] = box.querySelectorAll('button')
+    const refresh = () => {
+      left.disabled = list.scrollLeft <= 1
+      right.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1
+    }
+    shelvesToRefresh.set(list, refresh)
+    list.addEventListener('scroll', refresh, { signal, passive: true })
+    const resize = new ResizeObserver(refresh)
+    resize.observe(list)
+    signal.addEventListener('abort', () => resize.disconnect(), { once: true })
     const scroll = (dir) =>
       list.scrollBy({ left: dir * (list.firstElementChild.offsetWidth + 16), behavior: 'smooth' })
     left.onclick = () => scroll(-1)
@@ -173,7 +183,7 @@ export function discover({ screen, $, ico, openTool, state }) {
     <select aria-label="Model provider"><option value="">All providers</option><option>Browser</option><option>ComfyUI</option><option>fal</option><option>Replicate</option><option>ImagineArt</option></select>
     <select aria-label="Output type"><option value="">All outputs</option><option value="image">Images</option><option value="video">Video</option><option value="speech">Speech</option><option value="mesh">3D</option></select>
     <select aria-label="Model cost"><option value="">All costs</option><option value="local">No provider fee</option><option value="paid">Paid with key</option></select>
-    <a href="#models">All models ↗</a>`
+    <a href="#home?catalog=all">All models ↗</a>`
   shelves.append(toolbar)
   const videos = shelf('Generate and edit clips', 'clip tools')
   const images = shelf('Turn words into pictures', 'picture tools')
@@ -183,7 +193,7 @@ export function discover({ screen, $, ico, openTool, state }) {
   shelves.append(empty)
   const input = toolbar.querySelector('input')
   const [provider, output, cost] = toolbar.querySelectorAll('select')
-  const complete = location.hash === '#models'
+  const complete = location.hash === '#home?catalog=all' || location.hash === '#models'
   const extra = [
     ['Mini Pixel Art', 'image', 'Browser', 'Text to icon', 6, 'pixel'],
     ['Wan 2.1 VACE', 'video', 'ComfyUI', 'Text or reference to video', 4],
@@ -210,12 +220,13 @@ export function discover({ screen, $, ico, openTool, state }) {
       const [model, route, host, caption, photo, engine, checkpoint] = entry
       const card = document.createElement('button')
       card.className = 'modelTile'
-      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host} · ${local ? 'No provider fee' : 'Paid with key'}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
+      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host} · ${local ? 'No provider fee' : 'Paid · Key required'}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
       const spec = document.createElement('small')
       spec.textContent = info
       card.append(spec)
       card.onclick = () => {
         if (route === 'video') return openTool('video', { localClip: true })
+        if (route === 'enhancer') return assets((image) => openTool('enhancer', { image, mode: 'rdn' }))
         if (['speech','remove'].includes(route) && host === 'fal') location.hash = route + '?provider=fal'
         else openTool(route, { engine, checkpoint, compose: true })
       }
@@ -229,6 +240,7 @@ export function discover({ screen, $, ico, openTool, state }) {
     }
     for (const shelf of [videos, images, rest])
       shelf.parentElement.hidden = !shelf.childElementCount
+    for (const refresh of shelvesToRefresh.values()) refresh()
     empty.hidden = !!screen.querySelector('.modelTile')
   }
   input.oninput = provider.onchange = output.onchange = cost.onchange = filter

@@ -79,7 +79,7 @@ export function home({
       ['3d', photos[12]],
     ]) +
     '</div></div>'
-  discover({ screen, $, ico, openTool, state })
+  discover({ screen, $, ico, openTool, state, assets, signal })
   const features = [
     [
       'Build a video sequence',
@@ -115,7 +115,7 @@ export function home({
       'Try the bundled 2× model with a local example.',
       'Open Enhancer',
       photos[1],
-      () => openAsset('enhancer', photos[1]),
+      () => openTool('enhancer', { image: photos[1], mode: 'rdn' }),
     ],
   ]
   function feature(index) {
