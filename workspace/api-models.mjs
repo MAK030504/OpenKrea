@@ -64,10 +64,10 @@ export async function execute({ job, auth, me, asset, signal, verify }) {
         options.image = 'data:' + file.mime + ';base64,' + Buffer.from(file.bytes).toString('base64')
       }
       verify()
-      const url = await comfy.generate({ ...options, model: checkpoint }, 1500)
+      const url = await comfy.generate({ ...options, model: checkpoint }, 1500, signal)
       return { image: await readImage(url, comfyOrigin) }
     }
-    case 'local:ollama': return agent.run(input)
+    case 'local:ollama': return agent.run(input, signal)
     case 'workspace-app': return auth.apps.run(me, input.appId, input.fields, signal)
     case 'fal-ai/flux/schnell':
     case 'fal-ai/flux-lora': {
