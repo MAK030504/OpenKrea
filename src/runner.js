@@ -27,7 +27,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     installation,
     installedId,
     requestedCheckpoint
-  let applied = false
+  let applied = false,
+    pixel = false
   const guide = modelGuide({
     $,
     sync,
@@ -37,7 +38,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     getInstall: () => installation,
     select: (provider, checkpoint) => {
       requestedCheckpoint = checkpoint
-      $('provider').value = provider
+      $('provider').value = provider === 'pixel' ? 'browser' : provider
     },
   })
   let sourceVersion = 0
@@ -237,6 +238,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   }
   function apply(provider, file) {
     applied = true
+    pixel = provider === 'pixel'
+    // Realtime still uses browser effects. The small text model only runs inside Image.
+    if (pixel) provider = 'browser'
     clearTimeout(redrawTimer)
     $('auto').checked = false
     active = provider
@@ -340,6 +344,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     redraw()
   }
   redraw.mode = () => active
+  redraw.pixel = () => pixel
   redraw.checkpoint = () => model
   redraw.connected = () => !!status
   redraw.launched = () => !!boot

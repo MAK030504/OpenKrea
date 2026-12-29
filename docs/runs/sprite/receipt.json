@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-12-29T01:37:37.414Z",
+  "model": "AnticPan/mini-pixel-art · l-p1 ONNX",
+  "licence": "MIT",
+  "prompt": "Blue potion bottle with a gold cap",
+  "seed": 42,
+  "seconds": 3.875,
+  "colors": 50,
+  "width": 16,
+  "height": 16,
+  "stages": [
+    "Image",
+    "Mini Pixel Art 16 × 16",
+    "Reload Files",
+    "Download PNG"
+  ],
+  "sha256": "9c99b50c94119be8150946ecd33055186209de61a8a62c93211dad11802c163a"
+}

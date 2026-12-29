@@ -342,7 +342,9 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         (f) =>
           '<article data-id="' +
           f.id +
-          '"><img src="' +
+          '"><img ' +
+          (f.recipe?.pixel ? 'style="image-rendering:pixelated" ' : '') +
+          'src="' +
           f.src +
           '" alt=""><strong>' +
           escape(f.title) +

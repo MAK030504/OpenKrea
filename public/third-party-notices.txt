@@ -1276,3 +1276,9 @@ The checked model loader was adapted for the browser studio and trimmed to speec
 ONNX Runtime Web 1.30.0 by Microsoft, MIT, licenses/onnxruntime.txt
 https://github.com/microsoft/onnxruntime/tree/v1.30.0
 The studio bundles the pinned JavaScript and WebAssembly runtime. See also licenses/onnxruntime-third-party.txt.
+
+Mini Pixel Art, code and ONNX weights by AnticPan, MIT
+https://huggingface.co/AnticPan/mini-pixel-art/tree/bd954d7888f863e37a6af8846bb523bf6aec214f
+See licenses/mini-pixel-art.txt and licenses/mini-pixel-art-notice.txt for credits and training data.
+The sampling code is adapted to a cancellable web worker. The model loads on demand.
+The worker uses massless (MIT, licenses/massless.txt) and ONNX Runtime Web (MIT) as credited above.

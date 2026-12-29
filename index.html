@@ -179,6 +179,7 @@
         <label id="modelList" hidden
           >Model<select id="friendlyModel">
             <option value="browser">Browser filters · Free</option>
+            <option value="pixel">Mini Pixel Art · Free · 16 × 16</option>
             <option value="z-image">Z-Image Turbo · Free · Local</option>
             <option value="sdxl">SDXL Base · Restricted · OpenRAIL</option>
             <option value="sd15">Stable Diffusion 1.5 · Restricted · OpenRAIL</option>
@@ -193,6 +194,7 @@
           <p id="modelSummary"></p>
           <button id="useModel" class="primary"></button>
           <button id="checkModel" hidden>Check again</button>
+          <button id="quickPixel" hidden>Try pixel art · 16 × 16 · 36 MB</button>
         </div>
         <p id="modelFeedback" role="alert" hidden></p>
         <div id="modelNext" aria-live="polite">
@@ -207,8 +209,14 @@
           >
           <button id="reviewInstall" hidden>Review download</button>
           <button id="downloadLocal" class="primary" hidden>Download model</button>
-          <a id="getService" href="https://www.comfy.org/download" target="_blank"
-            rel="noopener noreferrer" hidden>Get ComfyUI ↗</a>
+          <a
+            id="getService"
+            href="https://www.comfy.org/download"
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+            >Get ComfyUI ↗</a
+          >
           <button id="useNotebook" hidden>Open Colab options</button>
         </div>
         <div id="downloadReview" class="stack" hidden>

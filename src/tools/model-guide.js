@@ -65,37 +65,48 @@ export function modelGuide({ $, getStatus, getInstall, sync, apply, display, sel
       ? automaticModel(status) || (free || download?.id === 'z-image' ? localById('z-image') : null)
       : localById(choice)
     const paid = Object.hasOwn(hostedImages, choice)
-    const browser = !local && !paid
+    const pixel = choice === 'pixel'
+    const browser = !local && !paid && !pixel
     const installed = local && status?.models?.includes(local.file)
     const compatible = local && fits(status, local)
     const ready =
       browser ||
+      pixel ||
       !!(local
         ? status?.comfy && !status.installing && installed && compatible
         : status?.providers?.includes(choice))
-    const name = browser ? 'Browser filters' : local?.name || hostedLabel(choice)
+    const name = pixel
+      ? 'Mini Pixel Art'
+      : browser
+        ? 'Browser filters'
+        : local?.name || hostedLabel(choice)
     $('automaticChoice').setAttribute('aria-pressed', automatic)
     $('manualChoice').setAttribute('aria-pressed', !automatic)
     $('modelList').hidden = automatic
     if (choice) $('friendlyModel').value = choice
     $('modelConnection').textContent = status ? 'Local app connected' : 'Browser ready'
     $('guidedName').textContent = name
-    const summary = browser
-      ? 'Draw, edit and try live effects for free on this device. Creating an image from text needs an image model.'
-      : paid
-        ? 'Text only. The provider may charge your account. You review each request before it is sent.'
-        : ready
-          ? 'Create images from text or a reference on this computer. No provider charges.'
-          : 'Run this image model on your computer without provider charges.'
+    const summary = pixel
+      ? 'Draw a single 16 × 16 icon from up to 12 English words. Runs in this browser, free under MIT. The first image may download 36 MB.'
+      : browser
+        ? 'Draw, edit and try live effects for free on this device. Creating an image from text needs an image model.'
+        : paid
+          ? 'Text only. The provider may charge your account. You review each request before it is sent.'
+          : ready
+            ? 'Create images from text or a reference on this computer. No provider charges.'
+            : 'Run this image model on your computer without provider charges.'
     $('modelSummary').textContent =
       summary + (local?.license === 'OpenRAIL' ? ' Its OpenRAIL license restricts some uses.' : '')
+    $('quickPixel').hidden = !automatic || !!(local && ready)
+    $('quickPixel').onclick = () => choose('pixel')
     $('useModel').hidden = !ready
     $('useModel').textContent = browser ? 'Use browser filters' : 'Use ' + name
     $('useModel').onclick = () => {
       if (!ready) return
       apply(browser ? 'browser' : local ? 'comfyui' : choice, local?.file)
       close()
-      if (browser && document.body.dataset.tool !== 'realtime') location.hash = 'realtime'
+      if (pixel && document.body.dataset.tool !== 'image') location.hash = 'image'
+      else if (browser && document.body.dataset.tool !== 'realtime') location.hash = 'realtime'
       else if (location.hash.startsWith('#image?setup=')) {
         history.replaceState(null, '', '#image')
         $('description')?.focus()
@@ -105,12 +116,12 @@ export function modelGuide({ $, getStatus, getInstall, sync, apply, display, sel
     const next = $('modelNext')
     const localApp = $('getLocal')
     next.hidden = !!(ready && !browser && !status?.installing)
-    localApp.hidden = !!status
+    localApp.hidden = !!status || pixel
     $('reviewInstall').hidden = !reviewable || restricted
     $('downloadLocal').hidden = !free
-    $('getService').hidden = !status || status.comfy || paid || !!status.installing
+    $('getService').hidden = !status || status.comfy || paid || pixel || !!status.installing
     if (free) $('downloadLocal').textContent = 'Download ' + rec.gb + ' GB'
-    $('useNotebook').hidden = !$('openColab') || paid || !!(local && ready)
+    $('useNotebook').hidden = !$('openColab') || paid || pixel || !!(local && ready)
     let title = '',
       hint = ''
     if (status?.installing) {

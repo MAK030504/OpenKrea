@@ -8,6 +8,7 @@ import {
   X,
   SlidersHorizontal,
 } from 'lucide'
+import { drawSprite } from '../local/sprite.js'
 import { colab } from './colab.js'
 import { blendReferences, dimensions, loadImage, promptWithStyle, styles } from './references.js'
 
@@ -87,11 +88,17 @@ export function imageView({
     ready = false,
     busy = false
   const description = $('description')
+  const pixel = () => runner.pixel()
   const local = () => runner.mode() === 'comfyui'
   const cloud = () => !local() && runner.mode() !== 'browser'
   const size = () =>
-    local() ? runner.localDimensions(state.aspect) : dimensions(state.aspect, 1024)
-  const mixed = () => blendReferences(images, size(), state.mix)
+    pixel()
+      ? { width: 16, height: 16 }
+      : local()
+        ? runner.localDimensions(state.aspect)
+        : dimensions(state.aspect, 1024)
+  const mixed = () =>
+    blendReferences(images, pixel() ? dimensions(state.aspect, 1024) : size(), state.mix)
   function readSeed() {
     if (!$('imageSeed').checkValidity()) throw Error('Choose an integer from 0 to 2147483647.')
     return state.seed === '' ? randomSeed() : +state.seed
@@ -132,7 +139,11 @@ export function imageView({
       article.querySelector('.cardActions').prepend(reuse)
       if (recipe) {
         const info = document.createElement('small')
-        info.textContent = [recipe.aspect, recipe.style, 'Seed ' + recipe.seed].join(' · ')
+        info.textContent = [
+          recipe.pixel ? '16 × 16' : recipe.aspect,
+          recipe.pixel ? 'Mini Pixel Art' : recipe.style,
+          'Seed ' + recipe.seed,
+        ].join(' · ')
         article.querySelector('strong').after(info)
       }
     }
@@ -140,19 +151,33 @@ export function imageView({
   function refresh() {
     const hasRefs = !!state.refs.length
     const provider = runner.mode()
-    $('currentModel').textContent =
-      provider === 'browser' ? 'Choose model' : $('engine').querySelector('span').textContent
-    $('imageModel').textContent =
-      provider === 'browser' ? 'Choose model' : $('currentModel').textContent
-    $('pickRef').disabled = $('uploadRef').disabled = state.refs.length === 2 || cloud() || busy
+    $('currentModel').textContent = pixel()
+      ? 'Mini Pixel Art'
+      : provider === 'browser'
+        ? 'Choose model'
+        : $('engine').querySelector('span').textContent
+    $('imageModel').textContent = $('currentModel').textContent
+    $('pickRef').disabled = $('uploadRef').disabled =
+      state.refs.length === 2 || cloud() || pixel() || busy
     $('referencePanel').hidden = !hasRefs
     $('blendControl').hidden = state.refs.length < 2
-    $('imageAspect').disabled = $('moreSettings').disabled = cloud()
+    $('imageAspect').disabled = cloud() || pixel()
+    $('moreSettings').disabled = cloud()
+    $('imageStyle').disabled = pixel()
+    $('imageAspect').value = pixel() ? '1:1' : state.aspect
+    $('imageStyle').value = pixel() ? 'No style' : state.style
+    $('styleText').hidden = pixel()
+    $('description').placeholder = pixel()
+      ? 'A red apple with a green leaf'
+      : 'Describe an image...'
     $('imageOptions').hidden = !state.options || cloud()
     $('moreSettings').setAttribute('aria-expanded', String(!$('imageOptions').hidden))
     $('styleText').textContent = styles[state.style] ? 'Adds “' + styles[state.style] + '”' : ''
-    $('imageHint').textContent =
-      hasRefs && !local()
+    $('imageHint').textContent = pixel()
+      ? hasRefs
+        ? 'Remove image prompts or switch models. Mini Pixel Art uses text only.'
+        : '16 × 16 · First 12 English words · Free in your browser · Up to 36 MB'
+      : hasRefs && !local()
         ? 'Choose a local model or Colab for image prompts. You can also edit or download this mix.'
         : cloud()
           ? 'Text only · One paid request per confirmation'
@@ -163,10 +188,9 @@ export function imageView({
               ' · Saved to Files'
             : 'Choose a model to generate images or open Colab to use a notebook.'
     const dims = size()
-    $('outputSize').textContent = local()
-      ? dims.width + ' × ' + dims.height
-      : 'Local model settings'
-    $('submit').disabled = busy || (hasRefs && !ready)
+    $('outputSize').textContent =
+      local() || pixel() ? dims.width + ' × ' + dims.height : 'Local model settings'
+    $('submit').disabled = busy || (hasRefs && (!ready || pixel()))
     $('editMix').disabled = $('dropMix').disabled = !ready
     $('referenceMix').nextElementSibling.value = state.mix + '%'
     $('referenceStrength').nextElementSibling.value = state.redraw + '%'
@@ -241,9 +265,12 @@ export function imageView({
     if (busy) return
     const withImage = !!state.refs.length
     if (!local() && withImage) return runner.pair('comfyui')
-    if (runner.mode() === 'browser') return $('pickModel').click()
+    const sprite = pixel()
+    if (!sprite && runner.mode() === 'browser') return $('pickModel').click()
     const draft = description.value.trim(),
-      { style, aspect, redraw, count } = state
+      { style, aspect, redraw, count } = sprite
+        ? { ...state, style: 'No style', aspect: '1:1' }
+        : state
     try {
       const prompt = promptWithStyle(draft, style)
       if (cloud()) return runner.text(prompt)
@@ -255,8 +282,18 @@ export function imageView({
       for (let i = 0; i < +count; i++) {
         const seed = (initial + i) % 2147483648
         $('job').textContent = 'Generating ' + (i + 1) + ' of ' + count + ' · Seed ' + seed
-        const image = await runner.local({ ...data, seed })
-        const recipe = { seed, style, aspect }
+        const image = sprite
+          ? await drawSprite({
+              prompt,
+              seed,
+              signal,
+              onProgress(percent, label) {
+                $('job').textContent =
+                  label + ' · ' + percent + '% · Image ' + (i + 1) + ' of ' + count
+              },
+            })
+          : await runner.local({ ...data, seed })
+        const recipe = { seed, style, aspect, pixel: sprite }
         if (signal.aborted) {
           window.dispatchEvent(
             new CustomEvent('new-image', { detail: { src: image.src, title: draft, recipe } }),
