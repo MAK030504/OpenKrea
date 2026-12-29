@@ -1,0 +1,32 @@
+{
+  "license": "Apache-2.0",
+  "files": [
+    {
+      "name": "Wan2.1-VACE-1.3B-Q4_K_S.gguf",
+      "repo": "samuelchristlie/Wan2.1-VACE-1.3B-GGUF",
+      "revision": "839f67aa27bb81ce7f0dc6005132d32df64e14df",
+      "path": "Wan2.1-VACE-1.3B-Q4_K_S.gguf",
+      "size": 1333706432,
+      "sha": "4aad55fa293bac6e6305a46b6c1c6f43414ea3f8559cc2d0dbb08006484d51f4",
+      "folder": "diffusion_models"
+    },
+    {
+      "name": "umt5-xxl-encoder-Q3_K_S.gguf",
+      "repo": "city96/umt5-xxl-encoder-gguf",
+      "revision": "b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7",
+      "path": "umt5-xxl-encoder-Q3_K_S.gguf",
+      "size": 2858489696,
+      "sha": "f64f8d6dc4d8a24276df69d0ccea789aae686f7417950a41e6568c30cb478a5c",
+      "folder": "text_encoders"
+    },
+    {
+      "name": "wan_2.1_vae.safetensors",
+      "repo": "Comfy-Org/Wan-2.1",
+      "revision": "ddc3310a3aea914622253a6ef0f14b114ef62f3d",
+      "path": "split_files/vae/wan_2.1_vae.safetensors",
+      "size": 253815318,
+      "sha": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b",
+      "folder": "vae"
+    }
+  ]
+}

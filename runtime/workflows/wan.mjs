@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { comfyOrigin as base, json, request } from '../transport.mjs'
 import manifest from './wan.files.json' with { type: 'json' }
+import compact from './wan-compact.files.json' with { type: 'json' }
 import graph from './wan.json' with { type: 'json' }
 import { frameBlob, readVideo } from './video-io.mjs'
 
@@ -11,6 +12,14 @@ export const wan = {
   id: 'wan-t2v',
   name: 'Wan 2.1 VACE 1.3B',
   size: manifest.files.reduce((sum, file) => sum + file.size, 0),
+}
+// Both packs share the output format, local queue and lock. A stock ComfyUI
+// installation stays on the native loaders. Never install custom nodes remotely.
+export const compactWan = {
+  ...compact,
+  id: wan.id,
+  name: 'Wan 2.1 VACE 1.3B · Compact',
+  size: compact.files.reduce((sum, file) => sum + file.size, 0),
 }
 const sizes = { '16:9': [512, 288], '9:16': [288, 512], '1:1': [384, 384] }
 const message = 'Enter a short prompt, choose a shape and use a clip length of 3 to 5 seconds.'
@@ -29,7 +38,7 @@ function check(input) {
   if (input.images !== undefined && (!Array.isArray(input.images) || input.images.length > 1))
     throw Error('Add at most one starting picture.')
 }
-export function composeWan(input, uploaded, platform = process.platform) {
+export function composeWan(input, uploaded, platform = process.platform, variant = 'standard') {
   check(input)
   const prompt = structuredClone(graph)
   const [width, height] = sizes[input.ratio]
@@ -41,10 +50,40 @@ export function composeWan(input, uploaded, platform = process.platform) {
     delete prompt['73']
     delete prompt['109'].inputs.reference_image
   }
-  if (platform === 'darwin') prompt['127'].inputs.device = 'cpu'
+  if (variant === 'compact') {
+    prompt['113'] = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: compactWan.files[0].name } }
+    prompt['127'] = {
+      class_type: 'CLIPLoaderGGUF',
+      inputs: { clip_name: compactWan.files[1].name, type: 'wan' },
+    }
+    prompt['114'].inputs.vae_name = compactWan.files[2].name
+  } else if (platform === 'darwin') prompt['127'].inputs.device = 'cpu'
   return prompt
 }
 const options = (spec) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options || [])
+async function compactLoaders(call, vaeNames) {
+  const [model, text] = await Promise.all(
+    ['UnetLoaderGGUF', 'CLIPLoaderGGUF'].map(
+      async (name) => (await call(base + '/object_info/' + name, {}, 3500).catch(() => null))?.[name],
+    ),
+  )
+  const unets = model?.input?.required?.unet_name
+  const clips = text?.input?.required?.clip_name
+  if (
+    !model?.output?.includes('MODEL') ||
+    !text?.output?.includes('CLIP') ||
+    !unets ||
+    !clips ||
+    !options(text.input.required.type).includes('wan')
+  )
+    return
+  return {
+    installed: [unets, clips, vaeNames].every((spec, i) => options(spec).includes(compactWan.files[i].name)),
+    variant: 'compact',
+    name: compactWan.name,
+    gb: Math.ceil(compactWan.size / 1e8) / 10,
+  }
+}
 export async function inspectWan(hw, call = request) {
   const result = {
     model: wan.id,
@@ -70,8 +109,11 @@ export async function inspectWan(hw, call = request) {
   result.installed = [nodes.UNETLoader.unet_name, nodes.CLIPLoader.clip_name, nodes.VAELoader.vae_name].every(
     (spec, i) => options(spec).includes(wan.files[i].name),
   )
+  // Keep already installed standard weights, including the shared VAE.
+  if (!result.installed) Object.assign(result, await compactLoaders(call, nodes.VAELoader.vae_name))
   const fits = hw.unified ? hw.memoryGB >= 24 : hw.memoryGB >= 16 && hw.vramGB >= 12
-  const room = Number.isFinite(hw.diskGB) && hw.diskGB >= 13
+  const needed = Math.ceil(result.gb) + 1
+  const room = Number.isFinite(hw.diskGB) && hw.diskGB >= needed
   result.ready = fits && result.installed
   result.canInstall = fits && !result.installed && room
   result.reason = !fits
@@ -81,7 +123,7 @@ export async function inspectWan(hw, call = request) {
       : hw.diskGB == null
         ? 'Open ComfyUI Desktop and restart the studio.'
         : !room
-          ? 'Free at least 13 GB and check again.'
+          ? 'Free at least ' + needed + ' GB and check again.'
           : 'Download once to make videos on this computer.'
   return result
 }
@@ -148,7 +190,7 @@ export function createWan({
       Object.assign(state, { installing: true, progress: 0, error: undefined, installingModel: wan.id })
       void Promise.resolve()
         .then(() =>
-          context.install(wan, directory, (n) => {
+          context.install(report.variant === 'compact' ? compactWan : wan, directory, (n) => {
             state.progress = n
           }),
         )
@@ -178,7 +220,7 @@ export function createWan({
       uploaded = (await call(base + '/upload/image', { method: 'POST', body: picture })).name
       if (!uploaded) throw Error('Choose the reference picture again.')
     }
-    const prompt = composeWan(input, uploaded)
+    const prompt = composeWan(input, uploaded, process.platform, report.variant)
     const answer = await call(base + '/prompt', json({ prompt }))
     if (typeof answer.prompt_id !== 'string' || !/^[\w-]{1,128}$/.test(answer.prompt_id))
       throw Error('The video service did not accept the clip. Update ComfyUI and try again.')

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { runner } from '../server.mjs'
-import { wan, inspectWan, createWan, composeWan } from '../workflows/wan.mjs'
+import { wan, compactWan, inspectWan, createWan, composeWan } from '../workflows/wan.mjs'
 const hardware = { comfy: true, unified: true, memoryGB: 24, diskGB: 45 }
 const input = {
   model: 'wan-t2v',
@@ -164,4 +164,75 @@ test('video route requires the launcher session and a separate install action, t
   assert.equal(downloads, 1)
   finish()
   assert.equal((await (await request()).json()).installing, false)
+})
+
+test('choose the compact pack only with both GGUF loaders and retain an installed standard pack', async () => {
+  const names = compactWan.files.map((item) => item.name)
+  assert.equal(compactWan.size, 4446011446)
+  assert.equal(compactWan.license, 'Apache-2.0')
+  for (const item of compactWan.files) {
+    assert.match(item.revision, /^[0-9a-f]{40}$/)
+    assert.match(item.sha, /^[0-9a-f]{64}$/)
+  }
+  const service = (files, omit) => async (url) => {
+    const result = await mockDefinitions(files, omit)(url)
+    if (result.UnetLoaderGGUF) result.UnetLoaderGGUF.output = ['MODEL']
+    if (result.CLIPLoaderGGUF) result.CLIPLoaderGGUF.output = ['CLIP']
+    return result
+  }
+  const compact = await inspectWan(hardware, service(names))
+  assert.equal(compact.variant, 'compact')
+  assert.equal(compact.gb, 4.5)
+  assert.equal(compact.ready, true)
+  assert.equal(compact.canInstall, false)
+  const standard = await inspectWan(hardware, service([...names, ...wan.files.map((f) => f.name)]))
+  assert.equal(standard.gb, 11.3)
+  assert.equal(standard.ready, true)
+  for (const type of ['UnetLoaderGGUF', 'CLIPLoaderGGUF']) {
+    const partial = await inspectWan(hardware, service(names, type))
+    assert.equal(partial.ready, false)
+    assert.equal(partial.gb, 11.3)
+  }
+  assert.equal((await inspectWan({ ...hardware, diskGB: 6 }, service([]))).canInstall, true)
+  assert.equal((await inspectWan({ ...hardware, diskGB: 5 }, service([]))).canInstall, false)
+  const prompt = composeWan(input, 'frame.png', 'darwin', compact.variant)
+  assert.deepEqual(prompt['113'], { class_type: 'UnetLoaderGGUF', inputs: { unet_name: names[0] } })
+  assert.deepEqual(prompt['127'], {
+    class_type: 'CLIPLoaderGGUF',
+    inputs: { clip_name: names[1], type: 'wan' },
+  })
+  assert.equal(prompt['114'].inputs.vae_name, names[2])
+  assert.equal(prompt['73'].inputs.image, 'frame.png')
+  assert.equal(prompt['109'].inputs.length, 49)
+  assert.equal(composeWan(input)['113'].class_type, 'UNETLoader')
+})
+test('an install and the actual submission use the same detected compact variant', async () => {
+  let installed, submitted
+  const state = {}
+  const context = {
+    state,
+    status: async () => ({ result: hardware, directory: 'checkpoints' }),
+    locked: () => false,
+    install: async (pack) => {
+      installed = pack
+    },
+  }
+  const run = createWan({
+    inspect: async () => ({ variant: 'compact', canInstall: !installed, ready: !!installed }),
+    call: async (url, opts) => {
+      if (url.endsWith('/queue')) return { queue_running: [], queue_pending: [] }
+      if (url.endsWith('/prompt')) {
+        submitted = JSON.parse(opts.body).prompt
+        return { prompt_id: 'wan-compact-clip' }
+      }
+      throw new Error('Unexpected ' + url)
+    },
+  })
+  await run({ ...input, action: 'install' }, context)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(installed, compactWan)
+  assert.equal(state.installing, false)
+  await run(input, context)
+  assert.equal(submitted['127'].class_type, 'CLIPLoaderGGUF')
+  assert.equal(submitted['113'].class_type, 'UnetLoaderGGUF')
 })

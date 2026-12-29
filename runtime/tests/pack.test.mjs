@@ -206,9 +206,10 @@ test('runner installs only the selected permissive pack with no licence acceptan
 
 test('full detail requests allocate the native latent and mask at the same resolution', () => {
   const source = { model: zImage.name, prompt: 'A ceramic teapot', width: 768, height: 768, quality: 'full' }
-  const dims = (graph, type) => Object.values(graph)
-    .filter(n => n.class_type === type)
-    .map(n => [n.inputs.width, n.inputs.height])
+  const dims = (graph, type) =>
+    Object.values(graph)
+      .filter((n) => n.class_type === type)
+      .map((n) => [n.inputs.width, n.inputs.height])
   const latent = (changes) => dims(graph({ ...source, ...changes }), 'EmptySD3LatentImage')
   assert.deepEqual(latent({}), [[768, 768]])
   assert.deepEqual(latent({ width: 1024 }), [[1024, 768]])
@@ -217,6 +218,25 @@ test('full detail requests allocate the native latent and mask at the same resol
   assert.deepEqual(latent({ width: 4096, height: 4096 }), [[1024, 1024]])
   assert.deepEqual(latent({ width: 384, height: 384 }), [[384, 384]])
   const edited = graph(source, 'photo.png', 'region.png')
-  assert.deepEqual(dims(edited, 'ImageScale'), [[768, 768], [768, 768]])
+  assert.deepEqual(dims(edited, 'ImageScale'), [
+    [768, 768],
+    [768, 768],
+  ])
   assert.deepEqual(dims(edited, 'EmptySD3LatentImage'), [])
+})
+
+test('file-specific pinned repositories and revisions survive mixed pack installation', async (t) => {
+  const { directory, model, source } = await setup(t)
+  const received = []
+  model.files[1].repo = 'project/text-encoder'
+  model.files[1].revision = '0123456789abcdef'.repeat(2) + 'abcdef01'
+  await install(model, directory, ignore, (file, offset) => {
+    received.push([file.repo, file.revision])
+    return source(file, offset)
+  })
+  assert.deepEqual(received, [
+    [model.repo, model.revision],
+    [model.files[1].repo, model.files[1].revision],
+    [model.repo, model.revision],
+  ])
 })
