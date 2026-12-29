@@ -21,6 +21,7 @@
     "@upscalerjs/default-model": "1.0.0",
     "@viselect/vanilla": "3.10.1",
     "drawflow": "0.0.60",
+    "driver.js": "1.14.0",
     "fflate": "0.8.4",
     "fuse.js": "7.5.0",
     "idb-keyval": "6.2.2",
