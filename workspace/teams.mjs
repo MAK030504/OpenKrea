@@ -82,6 +82,17 @@ export function installTeams(app, db, { origin } = {}) {
   }
   const empty = () => !get('SELECT 1 FROM workspaces LIMIT 1')
   const current = c => digest(getCookie(c, cookie) || '')
+  // Hold a request until a relevant access change. The next request checks
+  // the current cookie again, including after another tab switched accounts.
+  const listeners = new Set()
+  function wake(matches) {
+    for (const listener of listeners) if (matches(listener)) listener.finish()
+  }
+  function changed(c) {
+    c.header('X-Workspace-Changed', '1')
+    const message = 'Your workspace or account changed. Refresh this page first.'
+    throw new HTTPException(409, { message, res: c.json({ error: message }, 409) })
+  }
   const cookieOptions = c => ({
     path: '/', sameSite: 'Lax', httpOnly: true,
     secure: new URL(origin || c.req.url).protocol === 'https:',
@@ -99,16 +110,19 @@ export function installTeams(app, db, { origin } = {}) {
     const login = get('SELECT userId,workspace FROM team_sessions WHERE hash=? AND expires>?', current(c), Date.now())
     if (!login) signedOut()
     const expected = c.req.header('x-workspace-id')
-    if (expected && login.workspace !== expected) fail(409, 'Your workspace changed. Refresh this page first.')
+    const user = c.req.header('x-workspace-user')
+    if ((expected && login.workspace !== expected) || (user && login.userId !== user)) changed(c)
     return member(login.userId, login.workspace, options)
   }
   function issue(c, userId, workspace) {
     const value = token()
+    const previous = current(c)
     atomic(() => {
-      run('DELETE FROM team_sessions WHERE hash=? OR expires<=?', current(c), Date.now())
+      run('DELETE FROM team_sessions WHERE hash=? OR expires<=?', previous, Date.now())
       run('INSERT INTO team_sessions VALUES(?,?,?,?)', digest(value), userId, workspace, Date.now() + lifetime * 1000)
     })
     setCookie(c, cookie, value, { ...cookieOptions(c), maxAge: lifetime })
+    wake(listener => listener.hash === previous)
     return { workspace }
   }
   function newSpace(userId, name) {
@@ -140,16 +154,27 @@ export function installTeams(app, db, { origin } = {}) {
     if (!user) fail(403, 'Ask your administrator to add your account first.')
     return issue(c, user.id, workspace)
   }
-  function revoke(userId, workspace) {
+  const hasProjects = () => !!get("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='projects'")
+  function revoke(userId, workspace, transferTo) {
     const member = get(`SELECT u.email, m.role FROM users u JOIN members m ON m.userId=u.id
       WHERE u.id=? AND m.workspace=?`, userId, workspace)
     if (!member) return false
     if (member.role === 'owner') fail(409, 'Transfer ownership before removing the owner.')
     atomic(() => {
+      // Directory deactivation and removal from Teams use the same handoff.
+      // Preserve versions, authors, discussion and access settings.
+      if (hasProjects()) {
+        const recipient = transferTo ?? get("SELECT userId FROM members WHERE workspace=? AND role='owner'", workspace)?.userId
+        if (!recipient || recipient === userId ||
+            !get('SELECT 1 FROM members WHERE workspace=? AND userId=?', workspace, recipient))
+          fail(409, 'Choose a current member to receive the shared projects.')
+        run('UPDATE projects SET owner=? WHERE workspace=? AND owner=?', recipient, workspace, userId)
+      }
       run('DELETE FROM team_sessions WHERE userId=? AND workspace=?', userId, workspace)
       run('DELETE FROM team_invitations WHERE workspace=? AND (inviter=? OR email=?)', workspace, userId, member.email)
       run('DELETE FROM members WHERE userId=? AND workspace=?', userId, workspace)
     })
+    wake(listener => listener.workspace === workspace && listener.userId === userId)
     return true
   }
   function invitation(value) {
@@ -169,6 +194,36 @@ export function installTeams(app, db, { origin } = {}) {
   }
 
   app.get('/teams/me', c => c.json(session(c, { allowArchived: true })))
+  app.get('/teams/access', async c => {
+    const me = session(c, { allowArchived: true })
+    const { role, archived } = c.req.query()
+    if ((role && role !== me.role) || (archived && archived !== String(me.archived))) changed(c)
+    const hash = current(c)
+    const { expires } = get('SELECT expires FROM team_sessions WHERE hash=?', hash)
+    const { signal } = c.req.raw
+    await new Promise(resolve => {
+      const listener = { hash, workspace: me.workspace, userId: me.userId, finish }
+      const timeout = setTimeout(finish, Math.min(20000, expires - Date.now()))
+      timeout.unref()
+      function finish() {
+        clearTimeout(timeout)
+        listeners.delete(listener)
+        signal.removeEventListener('abort', finish)
+        resolve()
+      }
+      listeners.add(listener)
+      if (signal.aborted) finish()
+      else signal.addEventListener('abort', finish, { once: true })
+    })
+    return c.body(null, 204)
+  })
+  app.use('/organization/*', async (c, next) => {
+    await next()
+    if (c.req.method === 'POST' && c.res.ok && /\/(archive|provider|disconnect)$/.test(c.req.path)) {
+      const login = get('SELECT workspace FROM team_sessions WHERE hash=?', current(c))
+      if (login) wake(listener => listener.workspace === login.workspace)
+    }
+  })
   app.get('/teams/setup', c => c.json({ first: empty() }))
   app.post('/teams/invitation', async c => {
     const { email, name, role } = invitation((await body(c)).invite)
@@ -226,8 +281,11 @@ export function installTeams(app, db, { origin } = {}) {
   })
   app.post('/teams/logout', async c => {
     await body(c)
-    run('DELETE FROM team_sessions WHERE hash=?', current(c))
+    if (c.req.header('x-workspace-id') || c.req.header('x-workspace-user')) session(c, { allowArchived: true })
+    const hash = current(c)
+    run('DELETE FROM team_sessions WHERE hash=?', hash)
     deleteCookie(c, cookie, cookieOptions(c))
+    wake(listener => listener.hash === hash)
     return c.json({ signedOut: true })
   })
   app.get('/teams/list', c => {
@@ -253,6 +311,11 @@ export function installTeams(app, db, { origin } = {}) {
     const members = db.prepare(`SELECT m.userId,u.name,u.email,m.role,u.identity <> '' AS sso
       FROM members m JOIN users u ON m.userId=u.id WHERE m.workspace=?
       ORDER BY m.role='owner' DESC, m.role='admin' DESC, u.name`).all(workspace)
+    if (access.can(role).deleteAny('member').granted && hasProjects()) {
+      const counts = db.prepare('SELECT owner,COUNT(*) AS count FROM projects WHERE workspace=? GROUP BY owner').all(workspace)
+      const byOwner = new Map(counts.map(row => [row.owner, row.count]))
+      for (const person of members) person.projects = byOwner.get(person.userId) || 0
+    }
     const invitations = access.can(role).createAny('invitation').granted
       ? db.prepare('SELECT id,email,role,expires FROM team_invitations WHERE workspace=? AND expires>? ORDER BY expires')
         .all(workspace, Date.now()) : []
@@ -293,12 +356,13 @@ export function installTeams(app, db, { origin } = {}) {
     const data = await body(c)
     const userId = text(data.userId, 'a team member')
     const me = session(c)
-    const target = member(userId, me.workspace)
+    const target = get(`SELECT m.role, u.identity <> '' AS sso FROM members m JOIN users u ON m.userId=u.id
+      WHERE m.userId=? AND m.workspace=?`, userId, me.workspace)
     if (!target || target.role === 'owner' || userId === me.userId) forbidden()
     const can = access.can(me.role)
     if (data.role === 'remove') {
       if (!can.deleteAny(target.role).granted) forbidden()
-      revoke(userId, me.workspace)
+      revoke(userId, me.workspace, data.transferTo === undefined ? undefined : text(data.transferTo, 'a project recipient'))
     } else {
       if (!can.updateAny('member').granted) forbidden()
       if (!['owner', 'admin', 'member'].includes(data.role)) fail(400, 'Choose a valid team role.')
@@ -313,6 +377,8 @@ export function installTeams(app, db, { origin } = {}) {
         if (data.role === 'member')
           run('DELETE FROM team_invitations WHERE inviter=? AND workspace=?', userId, me.workspace)
       })
+      wake(listener => listener.workspace === me.workspace &&
+        (listener.userId === userId || (data.role === 'owner' && listener.userId === me.userId)))
     }
     return c.json({ updated: true })
   })

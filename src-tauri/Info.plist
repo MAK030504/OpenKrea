@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Use your camera as a live source for the canvas.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Record a voice or sound clip for your project.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Choose pictures and clips for your projects.</string>
+</dict>
+</plist>

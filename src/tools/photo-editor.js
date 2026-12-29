@@ -1,5 +1,6 @@
 import { studioShortcuts } from './studio-shortcuts.js'
-import { saveView } from './save-view.js'
+import { savePicture } from './file-import.js'
+import { photoLayers } from './photo-layers.js'
 import { get, set } from 'idb-keyval'
 import { palette } from './color-samples.js'
 import { surface, loadImage, openImageGuides } from './references.js'
@@ -28,19 +29,27 @@ export async function photoEditor(context) {
   } = context
   const project = routeData?.project
   const original = project?.source || src || photos[5]
-  const img = await loadImage(original)
+  const image = await loadImage(original)
+  let img = image
   let stored = await get(storage, db).catch(() => {
     if (!signal.aborted) toast('Saved edits are unavailable. Check browser storage.')
   })
   if (signal.aborted) return
-  screen.innerHTML = `<div class="editDesk photoLab">
+  screen.innerHTML = `<div class="editDesk photoLab" aria-busy="true" inert>
     <section class="photoStage">
       <div class="row">
         <button id="uploadPhoto">Upload</button><button id="savedAsset">Select asset</button>
         <button id="resumePhoto" ${stored ? '' : 'hidden'}>Resume edits</button>
         <small id="resolutionInfo"></small>
       </div>
-      <div id="picture"><canvas id="result" aria-label="Editable preview"></canvas><canvas id="before" aria-hidden="true"></canvas></div>
+      <div class="row photoModes" role="group" aria-label="Editing stage">
+        <button id="photoLayers">Layers</button><button id="photoFinish">Finishing</button>
+        <small id="photoModeHint" role="status">Opening the layer editor…</small>
+      </div>
+      <div id="picture">
+        <iframe id="layerDesk" title="Edit picture layers" allow="fullscreen; clipboard-read; clipboard-write; camera"></iframe>
+        <canvas id="result" aria-label="Editable preview"></canvas><canvas id="before" aria-hidden="true"></canvas>
+      </div>
       <div class="row photoCompare">
         <button id="photoUndo">Undo</button><button id="photoRedo">Redo</button>
         <label>Compare<input type="range" id="compare" value="0" aria-label="Compare with source"></label>
@@ -48,7 +57,10 @@ export async function photoEditor(context) {
       </div>
     </section>
     <section class="properties photoPanel">
-      <div class="row"><h2>Edit</h2><span class="space"></span><button id="keep" class="primary">Save to Files</button></div>
+      <div class="row"><h2>Edit</h2><span class="space"></span><button id="savePhoto" class="primary">Save edits</button></div>
+      <p>Paint, add text and arrange layers, then adjust the whole picture.</p>
+      <div class="row"><button id="keep">Save to Files</button><button id="exportArt">Download PNG</button></div>
+      <small id="editStatus" role="status">Save edits to reopen all layers. Save to Files makes a picture.</small>
       <label>Crop<select id="aspect" data-edit>${['Original', '1:1', '4:5', '3:2', '2:3', '9:16', '16:9'].map((v) => '<option>' + v + '</option>').join('')}</select></label>
       <details id="adjustments" open><summary>Adjustments</summary>
         ${slider('light', 'Brightness', 100, 20, 180)}${slider('contrast', 'Contrast', 100, 20, 180)}
@@ -80,20 +92,21 @@ export async function photoEditor(context) {
         <button id="redrawPhoto">Redraw</button>
         <button id="cancelPhoto" hidden>Stop</button>
       </details>
-      <small id="editStatus" role="status">Make adjustments without changing the original. Save edits to reopen this project.</small>
-      <div class="row"><button id="savePhoto">Save edits</button><button id="exportArt">Download PNG</button></div>
       <div class="row" id="photoLinks"><button id="send">Send to Realtime</button>
         <button id="photoRegions">Move objects · paid fal</button></div>
     </section>
   </div>`
-  const canvas = $('result'),
+  const desk = screen.querySelector('.photoLab'),
+    canvas = $('result'),
     before = $('before'),
     status = $('editStatus')
   const fields = [...screen.querySelectorAll('[data-edit]')]
   const values = () =>
     Object.fromEntries(fields.map((el) => [el.id, el.type === 'range' ? +el.value : el.value]))
   const initial = values()
-  let layer, key, frame, lastKey, active, selected, pointer
+  let layer, key, frame, lastKey, active, selected, pointer, editor
+  let editingLayers = project ? project.stage === 'layers' : !routeData?.firstProject
+  let needsComposite = true
   let swatches = project?.swatches || palette(img)
   const layers = surface(1, 1)
   function write(input) {
@@ -127,11 +140,12 @@ export async function photoEditor(context) {
     revisions = await Promise.all(
       saved.map(async ({ fields, layer, swatches }) => {
         if (layer && !images.has(layer)) images.set(layer, loadImage(layer))
-        return { fields, layer: await images.get(layer), key: frameKey(fields), swatches }
+        const controls = { ...initial, ...fields }
+        return { fields: controls, layer: await images.get(layer), key: frameKey(controls), swatches: swatches || palette(image) }
       }),
     )
     if (signal.aborted) return
-    index = project.index ?? 0
+    index = Math.max(0, Math.min(project.index ?? 0, revisions.length - 1))
     ;({ layer, key, swatches } = revisions[index])
     write(revisions[index].fields)
     if (project.panels)
@@ -139,6 +153,64 @@ export async function photoEditor(context) {
         panel.open = project.panels.includes(panel.id)
     $('compare').value = project.compare ?? 0
     status.textContent = 'Saved controls restored. You can keep editing.'
+  }
+  function historyButtons() {
+    $('photoUndo').disabled = editingLayers ? !editor?.canUndo() : index === 0
+    $('photoRedo').disabled = editingLayers ? !editor?.canRedo() : index === revisions.length - 1
+  }
+  function readLayers() {
+    if (!editor || !needsComposite) return
+    const next = editor.composite()
+    // A redraw belongs to the pixels it was based on. A new underlying
+    // picture must never be obscured by an old generated replacement.
+    if (img !== image && revisions.some((entry) => entry.layer) &&
+        (next.width !== img.width || next.height !== img.height || next.toDataURL() !== img.toDataURL())) {
+      layer = undefined
+      for (const entry of revisions) entry.layer = undefined
+      status.textContent = 'Layers changed. Redraw again to use the new picture.'
+    }
+    img = next
+    needsComposite = false
+    lastKey = undefined
+  }
+  function stage(layers) {
+    if (active || !editor) return
+    editingLayers = layers
+    desk.dataset.stage = layers ? 'layers' : 'finish'
+    $('photoLayers').setAttribute('aria-pressed', String(layers))
+    $('photoFinish').setAttribute('aria-pressed', String(!layers))
+    $('photoModeHint').textContent = layers
+      ? 'Edit layers here. Finishing shows the final picture.'
+      : 'Finishing applies to the whole picture.'
+    if (layers) editor.focus()
+    else {
+      readLayers()
+      // A tool such as Text can still be committing when the user clicks outside the frame.
+      editor.commit().then(() => {
+        if (!signal.aborted && !editingLayers && needsComposite) {
+          readLayers()
+          preview()
+        }
+      }).catch((error) => {
+        if (!signal.aborted && !editingLayers) {
+          stage(true)
+          toast(error.message)
+        }
+      })
+    }
+    preview()
+  }
+  function finish() {
+    if (editingLayers) stage(false)
+  }
+  $('photoLayers').onclick = () => stage(true)
+  $('photoFinish').onclick = finish
+  // Keep the guided first project and keyboard edits on the same path as
+  // pointer edits, including when a control is changed programmatically.
+  for (const event of ['input', 'change', 'click']) {
+    desk.addEventListener(event, (e) => {
+      if (e.target.closest('[data-edit], [data-zero], #compare, #resetPhoto, #resetColors, .photoPanel details')) finish()
+    }, true)
   }
   function redrawLabel() {
     const setup = runner.mode() !== 'comfyui'
@@ -170,8 +242,7 @@ export async function photoEditor(context) {
     $('resolutionInfo').textContent =
       (!src && !project ? 'Example · ' : '') + canvas.width + ' × ' + canvas.height
     redrawLabel()
-    $('photoUndo').disabled = index === 0
-    $('photoRedo').disabled = index === revisions.length - 1
+    historyButtons()
   }
   function revise() {
     if (active) return
@@ -188,8 +259,7 @@ export async function photoEditor(context) {
     revisions.push(next)
     if (revisions.length > 16) revisions.shift()
     index = revisions.length - 1
-    $('photoUndo').disabled = false
-    $('photoRedo').disabled = true
+    historyButtons()
   }
   function restore(i) {
     if (i < 0 || i >= revisions.length || active) return
@@ -202,8 +272,8 @@ export async function photoEditor(context) {
     samples()
     preview()
   }
-  $('photoUndo').onclick = () => restore(index - 1)
-  $('photoRedo').onclick = () => restore(index + 1)
+  $('photoUndo').onclick = () => editingLayers ? editor.undo() : restore(index - 1)
+  $('photoRedo').onclick = () => editingLayers ? editor.redo() : restore(index + 1)
   studioShortcuts({ signal, undo: $('photoUndo'), redo: $('photoRedo'), save: $('savePhoto') })
   for (const reset of screen.querySelectorAll('[data-zero]')) {
     const id = reset.dataset.zero
@@ -280,6 +350,15 @@ export async function photoEditor(context) {
   $('cancelPhoto').onclick = () => active?.abort()
   $('redrawPhoto').onclick = async () => {
     if (active) return
+    try {
+      await editor.commit()
+      if (signal.aborted || active || editingLayers) return
+      readLayers()
+      preview()
+    } catch (error) {
+      if (!signal.aborted) toast(error.message)
+      return
+    }
     if (runner.mode() !== 'comfyui') return runner.pair('comfyui')
     const prompt = $('editPrompt').value.trim()
     if (!prompt) return (status.textContent = 'Describe the new content first.')
@@ -321,50 +400,118 @@ export async function photoEditor(context) {
       }
     }
   }
-  $('savePhoto').onclick = async () => {
+  // Save, download and all handoffs share one committed rendering. Never
+  // capture the viewport, comparison slider or an in-progress text overlay.
+  async function output(action, fromFrame = false) {
+    if (desk.inert || active) {
+      if (fromFrame) throw Error('Wait for the current edit to finish.')
+      return
+    }
+    desk.inert = true
+    desk.setAttribute('aria-busy', 'true')
     try {
+      await editor.commit(fromFrame)
+      readLayers()
       revise()
+      await action()
+    } catch (error) {
+      if (signal.aborted) return
+      status.textContent = error.message || 'Could not finish the picture. Try a smaller image.'
+      if (fromFrame) throw error
+      toast(status.textContent)
+    } finally {
+      if (!signal.aborted) {
+        desk.inert = false
+        desk.removeAttribute('aria-busy')
+      }
+    }
+  }
+  function saveEdits(fromFrame = false) {
+    return output(async () => {
+      const { document, view, saved } = await editor.snapshot()
+      signal.throwIfAborted()
       const latest = {
         source: original,
+        document,
+        view,
+        stage: editingLayers ? 'layers' : 'finish',
         index,
         revisions: revisions.map(({ fields, swatches, layer }) => ({ fields, swatches, layer: layer?.src })),
         compare: $('compare').value,
         selected,
         panels: Array.from(screen.querySelectorAll('.photoPanel details[open]'), (panel) => panel.id),
       }
-      await set(storage, latest, db)
+      try {
+        await set(storage, latest, db)
+      } catch {
+        throw Error('Could not save edits. Free up browser storage or export a copy.')
+      }
       if (!signal.aborted) {
         stored = latest
+        saved()
         $('resumePhoto').hidden = false
-        status.textContent = 'Edits saved in this browser.'
+        status.textContent = 'Edits saved in this browser. Resume edits restores all layers.'
         toast('Edits saved.')
       }
-    } catch {
-      toast('Storage is full. Download a PNG instead.')
-    }
+    }, fromFrame)
   }
+  $('savePhoto').onclick = () => saveEdits()
   $('resumePhoto').onclick = () => openTool('edit', { project: stored })
   $('savedAsset').onclick = () => assets((url) => openAsset('edit', url))
   $('uploadPhoto').onclick = () => upload((url) => openAsset('edit', url))
-  $('exportArt').onclick = () => canvas.toBlob((blob) => save(blob, 'edit.png'))
-  $('photoRegions').onclick = () => openImageGuides(context, {
+  $('photoRegions').onclick = () => output(() => openImageGuides(context, {
     kind: 'layout', refs: [canvas.toDataURL()], prompt: $('editPrompt').value,
+  }))
+  $('exportArt').onclick = () => output(async () => {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) throw Error('Could not export the picture. Try a smaller size.')
+    if (!signal.aborted) await save(blob, 'edit.png')
   })
-  saveView({ ...library, signal, go, toast }, $('keep'), canvas, () => 'Edit · ' + new Date().toLocaleTimeString())
-  $('send').onclick = async () => {
-    try {
-      await place(canvas.toDataURL())
-      if (!signal.aborted) go('realtime')
-    } catch {
-      if (!signal.aborted) toast('Could not add the picture. Download a PNG and open it in Realtime.')
-    }
-  }
+  $('keep').onclick = () => output(async () => {
+    await savePicture(library, canvas, 'Edit · ' + new Date().toLocaleTimeString())
+    if (!signal.aborted) go('files')
+  })
+  $('send').onclick = () => output(async () => {
+    await place(canvas.toDataURL())
+    if (!signal.aborted) go('realtime')
+  })
   for (const tool of ['retouch', 'image', 'enhancer', 'animate']) {
     const button = document.createElement('button')
     button.textContent = tool === 'image' ? 'Make variations' : label(tool)
-    button.onclick = () => openAsset(tool, canvas.toDataURL())
+    button.onclick = () => output(() => openAsset(tool, canvas.toDataURL()))
     $('photoLinks').append(button)
   }
   samples()
-  preview()
+  try {
+    editor = await photoLayers($('layerDesk'), {
+      image, signal, document: project?.document, view: project?.view, save: saveEdits,
+      changed() {
+        needsComposite = true
+        historyButtons()
+        if (!editingLayers && !desk.inert) {
+          readLayers()
+          preview()
+        }
+      },
+    })
+    if (signal.aborted) return
+    readLayers()
+    desk.inert = false
+    desk.removeAttribute('aria-busy')
+    stage(editingLayers)
+  } catch (error) {
+    if (signal.aborted) return
+    const message = document.createElement('p')
+    message.textContent = error.message || 'Could not open the picture. Try another file.'
+    const retry = document.createElement('button')
+    retry.textContent = 'Try again'
+    retry.onclick = () => project ? openTool('edit', { project }) : openAsset('edit', original)
+    const pick = document.createElement('button')
+    pick.textContent = 'Choose another picture'
+    pick.onclick = $('uploadPhoto').onclick
+    desk.replaceChildren(message, retry, pick)
+    desk.inert = false
+    desk.removeAttribute('aria-busy')
+    throw error
+  }
 }

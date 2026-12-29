@@ -10,7 +10,7 @@ const modules = import.meta.glob('../../hosts/*/*', {
 
 export function hosts({ screen, save, toast, signal, upload, openAsset, assets, params, ico, state }) {
   screen.innerHTML = `<section class="hostDesk">
-    <h1>Desktop apps</h1>
+    <div class="hostHeading"><h1>Desktop apps</h1><a href="#app">My devices</a></div>
     <p>Edit a texture or frame, then return a new PNG to your project without changing the original.</p>
     <nav aria-label="Choose a desktop app"></nav>
     <p class="hostExample">Try a square crop on your image, download it and bring the new PNG back.</p>

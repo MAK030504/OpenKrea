@@ -250,6 +250,12 @@ export async function projectTabs(ctx, host) {
     tab.onclick = () => go('nodes?tab=' + id)
     tabs.append(tab)
   }
+  for (const [name, route] of [['Shared projects', 'workspace?tab=projects'], ['Plan with agent', 'agent?plan=1']]) {
+    const tab = document.createElement('button')
+    tab.textContent = name
+    tab.onclick = () => go(route)
+    tabs.append(tab)
+  }
   const projects = selected === 'projects'
   const apps = selected === 'apps'
   const rows = projects

@@ -2,8 +2,17 @@ import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  // Isolate the scan editor's keyboard shortcuts, canvas and global PCUI styles.
-  build: { rolldownOptions: { input: ['index.html', 'scan.html'] } },
+  // Keep both embedded editors' keyboard shortcuts and global styles isolated.
+  build: {
+    rolldownOptions: {
+      input: {
+        studio: resolve('index.html'),
+        layers: resolve('minipaint/index.html'),
+        scan: resolve('scan.html'),
+      },
+    },
+  },
+  worker: { format: 'es' },
   css: {
     preprocessorOptions: {
       scss: { loadPaths: [resolve('node_modules/@playcanvas/pcui/dist')] },

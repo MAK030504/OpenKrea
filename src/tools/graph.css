@@ -93,6 +93,17 @@
     align-items: center;
     font-weight: 580;
   }
+  .graphLabel::before {
+    content: attr(data-step);
+    font-size: 11px;
+    color: #65697b;
+    margin-right: 5px;
+  }
+  .drawflow-node.discussionTarget {
+    outline: 4px solid #3b76ee;
+    outline-offset: 5px;
+    z-index: 3;
+  }
   .graphLabel button {
     background: none;
     font-size: 18px;
@@ -243,6 +254,11 @@
 .graphPrompts {
   max-height: 85dvh;
   overflow: auto;
+}
+.projectShare > button {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 .graphPrompts h2 {
   margin-top: 0;

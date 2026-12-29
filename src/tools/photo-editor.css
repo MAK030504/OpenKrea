@@ -219,3 +219,35 @@
     position: static;
   }
 }
+.photoStage #layerDesk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #151515;
+}
+.photoLab:not([data-stage='finish']) #picture canvas,
+.photoLab[data-stage='finish'] #layerDesk {
+  visibility: hidden;
+  pointer-events: none;
+}
+.photoLab[data-stage='layers'] .photoCompare :is(label, #resetPhoto) {
+  display: none;
+}
+.photoModes button[aria-pressed='true'] {
+  color: #edeaff;
+  background: #38304c;
+  border-color: #8072a4;
+}
+.photoModes small { flex: 1 1 140px; }
+.photoLab[aria-busy='true'] { cursor: progress; }
+@media (max-width: 1030px) {
+  .photoLab:not([data-stage='finish']) .photoStage {
+    position: relative;
+    top: auto;
+  }
+  .editDesk.photoLab:not([data-stage='finish']) #picture {
+    height: clamp(360px, 62dvh, 760px);
+  }
+}

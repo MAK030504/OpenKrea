@@ -5,6 +5,7 @@ import { soundtrack, assignTracks } from './motion-audio-model.js'
 import { get, set, update } from 'idb-keyval'
 import { renderQueue, renderList } from './motion-render.js'
 import { captureRender } from './motion-video.js'
+import { openMotion } from './motion-canvas.js'
 import { loadImage, surface } from './references.js'
 import { fps, dimensions } from './shot-render.js'
 import {
@@ -16,10 +17,6 @@ import {
   layer,
   maxPhotoLength,
   parseMotion,
-  drawMotion,
-  sample,
-  insertKey,
-  pickLayer,
 } from './motion-engine.js'
 import { templateLibrary } from './motion-templates.js'
 import { studioShortcuts } from './studio-shortcuts.js'
@@ -168,7 +165,8 @@ export async function motionStudio({
     time = 0,
     zoom = 100,
     raf,
-    boxes,
+    scene,
+    poses,
     version = 0,
     result,
     drag,
@@ -201,9 +199,9 @@ export async function motionStudio({
     redo = []
   const active = () => data.layers[index]
   const repaint = () => {
-    boxes = drawMotion(canvas, data, images, time)
+    poses = scene.frame(time)
   }
-  const clock = (t) => ((t * data.seconds) / 1000).toFixed(2) + 's'
+  const clock = (t) => scene.secondsAt(t).toFixed(2) + 's'
   function stop() {
     audio.pause()
     cancelAnimationFrame(raf)
@@ -296,7 +294,7 @@ export async function motionStudio({
   function controls() {
     rig.update()
     const item = active(),
-      at = sample(item.keys, time)
+      at = poses[index]
     field('Layer text').value = item.text
     field('Layer color').value = item.color
     btn('word').hidden = item.type !== 'Text'
@@ -348,11 +346,11 @@ export async function motionStudio({
         timeline()
         controls()
       }
-      for (const k of l.keys) {
+      for (const t of scene.markers(i)) {
         const point = document.createElement('button')
-        point.dataset.keytime = k.t
-        point.style.left = k.t / 10 + '%'
-        point.title = 'Layer ' + (i + 1) + ' at ' + clock(k.t)
+        point.dataset.keytime = t
+        point.style.left = t / 10 + '%'
+        point.title = 'Layer ' + (i + 1) + ' at ' + clock(t)
         point.setAttribute('aria-label', point.title)
         lane.append(point)
       }
@@ -363,6 +361,8 @@ export async function motionStudio({
     size()
     for (const src of images.keys())
       if (!data.layers.some((layer) => layer.src === src)) images.delete(src)
+    scene?.close()
+    scene = openMotion(canvas, data, images)
     assignTracks(data, soundtrack(data).map((track) =>
       track.offset > data.seconds - 0.01 ? { ...track, offset: data.seconds - 0.01 } : track,
     ))
@@ -414,10 +414,10 @@ export async function motionStudio({
       return note('Up to 24 keys per layer. Remove one first.')
     }
     remember(target)
-    insertKey(l, time, changes)
+    scene.setKey(index, changes)
     if (!exists) timeline()
-    controls()
     repaint()
+    controls()
   }
   for (const el of screen.querySelectorAll('[data-prop]'))
     el.oninput = () => changeKey({ [el.dataset.prop]: +el.value }, el)
@@ -426,10 +426,10 @@ export async function motionStudio({
   btn('key').onclick = () => changeKey({})
   btn('unkey').onclick = () => {
     remember()
-    active().keys = active().keys.filter((k) => k.t !== time)
+    scene.removeKey(index)
     timeline()
-    controls()
     repaint()
+    controls()
   }
   for (const [name, key] of [
     ['Layer text', 'text'],
@@ -546,7 +546,7 @@ export async function motionStudio({
       return
     }
     editing = null
-    const from = ((time >= 1000 ? 0 : time) * data.seconds) / 1000
+    const from = scene.secondsAt(time >= 1000 ? 0 : time)
     const start = performance.now()
     let clock = () => from + (performance.now() - start) / 1000
     if (data.audio) {
@@ -559,7 +559,7 @@ export async function motionStudio({
     }
     btn('play').textContent = 'Pause'
     function frame() {
-      position((clock() * 1000) / data.seconds)
+      position(scene.ticksAt(clock()))
       controls()
       if (time < 1000) raf = requestAnimationFrame(frame)
       else stop()
@@ -583,11 +583,10 @@ export async function motionStudio({
     if (drag || e.button !== 0) return
     stop()
     const [u, v] = coords(e)
-    const i = pickLayer(boxes, u * canvas.width, v * canvas.height)
-    if (i === -1) return
-    index = i
-    const at = sample(active().keys, time)
-    drag = { u, v, at, id: e.pointerId, delta: boxes[i].drag }
+    const hit = scene.pick(u * canvas.width, v * canvas.height)
+    if (!hit) return
+    index = hit.index
+    drag = { u, v, at: poses[index], id: e.pointerId, delta: hit.delta }
     canvas.setPointerCapture(e.pointerId)
     timeline()
     controls()
@@ -754,6 +753,7 @@ export async function motionStudio({
     () => {
       if (data && $('.motionTracks')) state.project = saveMotionSession(project(), history, redo)
       cancelAnimationFrame(raf)
+      scene?.close()
     },
     { once: true },
   )

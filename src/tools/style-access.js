@@ -4,9 +4,10 @@ function reference(workspace, { code, version, name }) {
   return { workspace, code, version, name }
 }
 
-async function request(path, signal, workspace, data) {
+async function request(path, signal, workspace, data, userId) {
   const headers = { Accept: 'application/json' }
   if (workspace) headers['X-Workspace-Id'] = workspace
+  if (userId) headers['X-Workspace-User'] = userId
   if (data) headers['Content-Type'] = 'application/json'
   let response, value
   try {
@@ -32,10 +33,10 @@ export async function listStyles(signal) {
   return styles.map(item => reference(workspace, item))
 }
 
-export async function resolveStyle({ workspace, code, version }, signal) {
+export async function resolveStyle({ workspace, code, version }, signal, userId) {
   if (!workspace || !code || !version) throw Error('Choose the style again in your workspace.')
-  const item = await request('styles/select', signal, workspace, { code })
+  const item = await request('styles/select', signal, workspace, { code }, userId)
   if (item.code !== code || item.version !== version || !item.weights)
     throw Error('This style version is unavailable. Choose another version in your workspace.')
-  return { weights: item.weights, trigger: item.trigger, workspaceStyle: reference(workspace, item) }
+  return { styleUser: userId, weights: item.weights, trigger: item.trigger, workspaceStyle: reference(workspace, item) }
 }

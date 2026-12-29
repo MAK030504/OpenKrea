@@ -1,5 +1,6 @@
 import { assistantStore, abilities, addBot, botCard, briefFor, permission, remember, reserve,
-  skills, starters, teamProject } from './agent-space.js'
+  skills, starters } from './agent-space.js'
+import { teamContext, teamPicker } from './agent-team.js'
 import { schedulePanel } from './agent-tasks.js'
 import './agent-hub.css'
 
@@ -22,11 +23,19 @@ export async function assistantHub(ctx) {
   const say = message => { status.textContent = message }
   const post = (message) => dialog.open ? say(message) : toast(message)
   const marker = $('activeAssistant')
+  const team = teamContext(signal, message => {
+    pane?.abort()
+    if (dialog.open) dialog.close()
+    host.replaceChildren()
+    if (!$('stopAgent').hidden) $('stopAgent').click()
+    summary()
+    toast(message)
+  })
   const summary = () => {
     const data = store.data
     const project = data.projects.find(p => p.id === data.project)
     const bot = data.bots.find(b => b.id === data.selected)
-    const attached = teamProject()
+    const attached = team.project
     const count = data.notes.filter(n => n.active).length
     marker.textContent = [
       bot && '@' + bot.handle, project && project.name, attached && 'Team · ' + attached.name,
@@ -88,20 +97,24 @@ export async function assistantHub(ctx) {
     if (current !== undefined) select.value = String(current)
     return select
   }
-  function attachTeam(parent) {
-    const team = teamProject()
-    if (!team) return
+  function attachTeam(parent, useBrief) {
+    const project = team.project
+    if (!project) return
     const group = card(parent)
-    element(group, 'strong', 'Team project · ' + team.name)
-    element(group, 'p', team.notes)
-    button(group, 'Detach from chat', () => {
-      sessionStorage.removeItem('openkrea-team-project')
+    element(group, 'strong', 'Team project · ' + project.name)
+    element(group, 'small', project.userId ? 'Version ' + project.revision + ' · Attached in this tab' : 'Saved local brief')
+    element(group, 'p', project.notes || 'No notes yet.')
+    const tools = line(group)
+    if (useBrief && project.notes) button(tools, 'Use project brief', () => useBrief(project.notes))
+    button(tools, 'Detach from chat', () => {
+      team.detach()
       summary()
-      show(tab)
+      return show(tab)
     })
+    return group
   }
-  const ui = { ...ctx, store, host, dialog, element, input, line, button, choice,
-    card, say, change, put, show, attachTeam, protect }
+  const ui = { ...ctx, store, host, dialog, element, input, line, button, choice, planDraft: {},
+    card, say, change, put, show, attachTeam, protect, team, summary }
   async function show(name) {
     if (signal.aborted) return
     pane?.abort()
@@ -111,7 +124,7 @@ export async function assistantHub(ctx) {
     for (const item of nav.children) item.setAttribute('aria-pressed', String(item.textContent === name))
     host.replaceChildren()
     say('')
-    const current = { ...ui, signal: stop }
+    const current = { ...ui, signal: stop, say: message => { if (!stop.aborted) say(message) } }
     if (name === 'Plan') {
       const { planPanel } = await import('./agent-plan.js')
       if (!stop.aborted) await planPanel(current)
@@ -131,23 +144,33 @@ export async function assistantHub(ctx) {
   dialog.querySelector('[data-close]').onclick = () => dialog.close()
   dialog.onclose = () => {
     pane?.abort()
-    if (location.hash === '#bots') history.replaceState(null, '', '#agent')
+    if (location.hash === '#bots' || location.hash === '#agent?plan=1') history.replaceState(null, '', '#agent')
   }
+  await team.restore()
+  if (signal.aborted) return
   $('agentHubOpen').onclick = protect(() => open('Plan'))
   marker.onclick = protect(() => open('Context'))
   $('agentBots').onclick = protect(() => open('Bots'))
   signal.addEventListener('abort', () => { pane?.abort(); dialog.remove() }, { once: true })
   summary()
   if (location.hash === '#bots' || location.hash.includes('?bots=1')) await open('Bots')
+  else if (new URLSearchParams(location.hash.split('?')[1]).get('plan') === '1') await open('Plan')
   return {
     async prepare(message) {
-      let scope
-      await change(data => {
-        permission(data, 'chat')
-        scope = briefFor(data, message, teamProject())
-        reserve(data, scope, 1)
-      })
-      return scope
+      const request = new AbortController()
+      const abort = AbortSignal.any([signal, request.signal])
+      $('stopAgent').addEventListener('click', () => request.abort(), { signal: abort })
+      try {
+        const attached = await team.verify(abort)
+        let scope
+        await change(data => {
+          abort.throwIfAborted()
+          permission(data, 'chat')
+          scope = briefFor(data, message, attached)
+          reserve(data, scope, 1)
+        })
+        return scope
+      } finally { request.abort() }
     },
     complete: (scope, text) => scope.bot ? change(data => remember(data, scope, text)) : Promise.resolve(),
   }
@@ -371,10 +394,12 @@ function botPanel({ host, store, element, input, card, choice, line, button, cha
   draw()
 }
 
-function projectPanel({ host, store, element, input, card, line, button, change, show, attachTeam, inputs, dialog }) {
+function projectPanel(ui) {
+  const { host, store, element, input, card, line, button, change, show, attachTeam, inputs, dialog } = ui
   const refresh = () => show('Projects')
   element(host, 'p', 'Keep a brief, pictures and a shared action limit for a group of local assistants. Attach a project to include its notes in a draft.')
   attachTeam(host)
+  teamPicker(ui)
   const data = store.data
   const group = card(host)
   const name = input(group, 'Project name', '', 'text', 60)

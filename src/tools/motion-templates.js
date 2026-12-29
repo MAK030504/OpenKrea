@@ -1,9 +1,9 @@
 import { get, update } from 'idb-keyval'
 import { photos } from '../photos.js'
+import { openMotion } from './motion-canvas.js'
 import {
   createMotion,
   curves,
-  drawMotion,
   motionFormat,
   parseMotion,
   properties,
@@ -254,6 +254,8 @@ export async function motionStart({ screen, openTool, openAsset, db, assets, upl
   $('[data-editor]').onclick = () => go('video-editor')
   $('[data-animate]').onclick = () => go('animate')
   const demo = $('canvas')
+  await document.fonts.load('800 40px "Inter Variable"')
+  if (signal.aborted) return
   async function card(name, index) {
     const project = createMotion(name)
     const button = document.createElement('button')
@@ -270,22 +272,24 @@ export async function motionStart({ screen, openTool, openAsset, db, assets, upl
     const [w, h] = project.ratio.split(':').map(Number)
     canvas.width = 480
     canvas.height = (480 * h) / w
-    drawMotion(canvas, project, images, 500)
+    const scene = openMotion(canvas, project, images)
+    signal.addEventListener('abort', () => scene.close(), { once: true })
+    scene.frame(500)
     if (index === 0) {
       demo.width = 640
       demo.height = 360
-      drawMotion(demo, project, images, 0)
+      const still = openMotion(demo, project, images)
+      try {
+        still.frame(0)
+      } finally {
+        still.close()
+      }
     }
     button.onpointermove = (e) => {
       const box = button.getBoundingClientRect()
-      drawMotion(
-        canvas,
-        project,
-        images,
-        Math.max(0, Math.min(1000, ((e.clientX - box.left) * 1000) / box.width)),
-      )
+      scene.frame(Math.max(0, Math.min(1000, (e.clientX - box.left) * 1000 / box.width)))
     }
-    button.onpointerleave = () => drawMotion(canvas, project, images, 500)
+    button.onpointerleave = () => scene.frame(500)
   }
   await Promise.all(recipes.map(card))
   const records = await list(db).catch(() => [])

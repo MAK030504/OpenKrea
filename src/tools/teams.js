@@ -238,18 +238,22 @@ export async function teams({ root, api, me, refresh, signal, go, workspaceTabs 
   }
   const directory = card(panel, 'Members · ' + members.length,
     'Admins can invite and remove members. Only the owner can change roles or transfer ownership.')
+  if (admin) directory.append(control('p',
+    'Removing someone signs them out of this workspace on every device. Choose who receives their shared projects below.'))
   if (workspaceTabs.includes('projects')) {
-    if (admin) directory.append(control('p', 'Before removing someone, open shared projects and transfer their work to another member.'))
     directory.append(button('Open shared projects', () => go('workspace?tab=projects')))
   }
+  const workspaceOwner = members.find(person => person.role === 'owner')
   for (const person of members) {
     const line = control('div', '', 'teamRow')
     const name = control('span')
     name.append(control('strong', person.name + (me.userId === person.userId ? ' (you)' : '')),
       control('small', person.email + (person.sso ? ' · Company sign-in' : '')))
+    if (person.projects) name.append(control('small', person.projects === 1
+      ? 'Owns 1 shared project' : 'Owns ' + person.projects + ' shared projects'))
     line.append(name)
-    const update = async (role, confirm = false) => {
-      await post('member', { userId: person.userId, role, confirm })
+    const update = async (role, options = {}) => {
+      await post('member', { userId: person.userId, role, ...options })
       refresh()
     }
     if (owner && person.role !== 'owner') {
@@ -261,13 +265,25 @@ export async function teams({ root, api, me, refresh, signal, go, workspaceTabs 
       if (!person.sso)
         line.append(button('Make owner', action(() => {
           if (confirm('Transfer ownership to ' + person.email + '? You will become an admin.'))
-            return update('owner', true)
+            return update('owner', { confirm: true })
         })))
     } else line.append(control('b', roles[person.role]))
-    if (owner && person.role !== 'owner' || admin && person.role === 'member')
-      line.append(button('Remove', action(() => {
-        if (confirm('Immediately revoke workspace access for ' + person.email + '?')) return update('remove')
+    if (owner && person.role !== 'owner' || admin && person.role === 'member') {
+      const handoff = control('div', '', 'teamHandoff')
+      let recipient
+      if (person.projects) {
+        const people = members.filter(member => member.userId !== person.userId)
+          .map(member => [member.userId, member.name + ' · ' + member.email])
+        recipient = select(handoff, 'Give ' + person.name + '’s projects to', people, workspaceOwner.userId)
+      }
+      handoff.append(button('Remove', action(() => {
+        const target = recipient ? members.find(member => member.userId === recipient.value) : workspaceOwner
+        const message = 'Remove ' + person.email + ' and revoke access immediately? Any shared projects they own will go to ' +
+          target.name + ' (' + target.email + ').'
+        if (confirm(message)) return update('remove', { transferTo: target.userId })
       })))
+      line.append(handoff)
+    }
     directory.append(line)
   }
 }

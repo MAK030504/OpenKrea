@@ -1,4 +1,6 @@
 import './workspace.css'
+import { workspaceApi, workspaceSession } from './workspace-api.js'
+import { watchTeamAccess } from './teams-access.js'
 
 const screens = import.meta.glob('./{teams,projects,publish,styles,billing,organization,developer}.js')
 const titles = {
@@ -34,13 +36,6 @@ export async function workspace(context) {
       context.toast('Browser storage is unavailable. Reopen shared work from your workspace.')
     }
   }
-  async function session(child) {
-    const res = await fetch('/api/teams/me', { credentials: 'same-origin', redirect: 'error', signal: child })
-    if (!res.headers.get('content-type')?.includes('application/json')) throw Error('Workspace server not found.')
-    if (res.status === 401) return null
-    if (!res.ok) throw Error('Could not connect to your workspace.')
-    return res.json()
-  }
   async function refresh() {
     if (signal.aborted) return
     current?.abort()
@@ -50,8 +45,10 @@ export async function workspace(context) {
     const root = document.createElement('div')
     root.textContent = 'Opening your workspace…'
     pane.replaceChildren(root)
+    account.textContent = ''
+    tabs.replaceChildren()
     try {
-      const user = await session(child)
+      const user = await workspaceSession(child)
       if (child.aborted) return
       if (!user || user.archived || user.workspace !== me?.workspace || user.userId !== me?.userId)
         clearStaleProject(user)
@@ -78,35 +75,8 @@ npm run build</pre>
       root.querySelector('button').onclick = refresh
       return
     }
-    const api = async (path, data, options = {}) => {
-      const headers = { Accept: 'application/json' }
-      if (me) headers['X-Workspace-Id'] = me.workspace
-      if (data !== undefined) headers['Content-Type'] = 'application/json'
-      const requestSignal = options.signal ? AbortSignal.any([child, options.signal]) : child
-      const response = await fetch('/api' + path, {
-        headers, method: data === undefined ? 'GET' : 'POST',
-        body: data === undefined ? undefined : JSON.stringify(data),
-        signal: requestSignal,
-        credentials: 'same-origin', redirect: 'error',
-      }).catch(error => {
-        if (requestSignal.aborted) throw error
-        throw Error(data === undefined
-          ? 'Could not reach your workspace. Check your connection and try again.'
-          : 'Lost contact with your workspace. Refresh to check your changes before retrying.')
-      })
-      if (response.status === 401 && me) {
-        void refresh()
-        throw Object.assign(Error('Your session ended. Sign in again.'), { status: 401 })
-      }
-      const value = await response.json().catch(error => {
-        if (requestSignal.aborted) throw error
-        throw Error('The workspace did not return a valid reply. Refresh to check your changes before retrying.')
-      })
-      if (!response.ok) {
-        throw Object.assign(Error(value.error || 'Refresh and try again.'), { status: response.status })
-      }
-      return value
-    }
+    const api = workspaceApi(me, child, refresh)
+    if (me) watchTeamAccess(me, child, refresh)
     account.textContent = me ? me.name + ' · ' + me.role : ''
     const allowed = Object.keys(titles).filter(key => screens['./' + key + '.js'] &&
       (key === 'teams' || (me && (!me.archived || key === 'organization'))))
@@ -135,12 +105,5 @@ npm run build</pre>
       }
     }
   }
-  window.addEventListener('focus', async () => {
-    const child = current?.signal
-    if (!child || child.aborted || !me || signal.aborted) return
-    const next = await session(AbortSignal.any([signal, child])).catch(() => null)
-    if (!child.aborted && !signal.aborted && ['userId','workspace','role','archived'].some(key => me[key] !== next?.[key]))
-      await refresh()
-  }, { signal })
   await refresh()
 }
