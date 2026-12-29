@@ -10,6 +10,7 @@ import {
   Paintbrush,
   Workflow,
   FolderOpen,
+  Cable,
   Box,
   SplinePointer,
   AudioLines,
@@ -114,6 +115,17 @@ export const builtinTools = {
     color: '#0076ed',
     mount: nodes,
     projectMenu: true,
+  },
+  connections: {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Connections',
+    icon: Cable,
+    color: '#278973',
+    async mount(ctx) {
+      const { connections } = await import('./connections.js')
+      if (!ctx.signal.aborted) return connections(ctx)
+    },
   },
   files: {
     contract: 1,

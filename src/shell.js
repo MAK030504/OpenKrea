@@ -278,6 +278,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       brand.firstChild.textContent = 'Agent'
       const threads = document.createElement('div')
       threads.id = 'agentThreads'
+      $('sidebar').querySelector('.sideBottom').insertAdjacentHTML('afterbegin', nav('connections'))
       $('sidebar').replaceChildren(brand, threads, $('sidebar').querySelector('.sideBottom'))
     }
     const shortcuts = {

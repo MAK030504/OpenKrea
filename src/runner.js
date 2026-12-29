@@ -89,7 +89,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $(id).addEventListener('input', redraw)
   const chosen = () => $('provider').value
   const setMessage = (text) => ($('connection').textContent = text)
-  async function request(path, data, signal) {
+  async function request(path, data, signal, keepalive = false) {
     const timeout = AbortSignal.timeout(data ? 600000 : 10000)
     const res = await fetch(origin + '/' + path, {
       method: data ? 'POST' : 'GET',
@@ -99,6 +99,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       },
       body: data ? JSON.stringify(data) : undefined,
       credentials: 'omit',
+      keepalive,
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
@@ -209,6 +210,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       else if (!startingService && desktopState() === 'opening') timer = setTimeout(sync, 2000)
     } catch (err) {
       if (session !== token) return
+      forgetConnections()
       token = ''
       status = null
       if (active !== 'browser') apply('browser')
@@ -317,7 +319,19 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     changeEngine(active)
     window.dispatchEvent(new Event('enginechange'))
   }
+  // The launcher and this tab must both match the original private session.
+  let connectionTab
+  function forgetConnections() {
+    if (!boot || token !== boot.token) return
+    queueMicrotask(() => window.dispatchEvent(new Event('connections-forgotten')))
+    if (!connectionTab) return
+    const tab = connectionTab
+    connectionTab = undefined
+    void request('connections', { tab, action: 'forget' }, undefined, true).catch(() => {})
+  }
+  window.addEventListener('pagehide', forgetConnections)
   $('disconnect').onclick = () => {
+    forgetConnections()
     origin = defaultOrigin
     clearTimeout(timer)
     openingUntil = 0
@@ -500,6 +514,12 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
         throw Error('The runner changed. Reconnect fal and review the job.')
       return request('media', data)
     }
+  }
+  redraw.canConnect = () => !!boot && origin === boot.origin && token === boot.token
+  redraw.connection = (input, signal) => {
+    if (!redraw.canConnect()) throw Error('Reopen the local desktop app.')
+    connectionTab ??= crypto.randomUUID()
+    return request('connections', { ...input, tab: connectionTab }, signal)
   }
   redraw.media = (input) => request('media', input)
   redraw.agent = (input, signal) => request('agent', input, signal)
