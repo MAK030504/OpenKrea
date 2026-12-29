@@ -1,3 +1,4 @@
+import './motion-audio.css'
 import WaveSurfer from 'wavesurfer.js'
 import { wav } from './wave-file.js'
 import { maxDuration, rate, mixTrack, unpack } from './motion-audio-model.js'
@@ -237,14 +238,14 @@ export function audioLane({ host, signal, stop, seek, commit, task, note, save }
       playing = undefined
     }
   }
-  async function play(from) {
+  async function play(from, samples = mix) {
     const id = ++previewId
     context ??= new AudioContext()
     await context.resume()
     if (signal.aborted || id !== previewId) return
     const when = context.currentTime
     playing = context.createBufferSource()
-    playing.buffer = mix
+    playing.buffer = samples
     playing.connect(context.destination)
     playing.start(when, from)
     return () => context.currentTime - when + from

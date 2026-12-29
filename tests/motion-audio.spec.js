@@ -1,38 +1,12 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { Input, BufferSource, ALL_FORMATS } from 'mediabunny'
-import { wav } from '../src/tools/wave-file.js'
+import { fixture } from './sound-fixture.mjs'
 
 const track = (p) => p.locator('.motionAudio')
 const button = (p, id) => p.locator('.motionStudio [data-' + id + ']')
 const field = (p, name) => p.getByLabel(name, { exact: true })
 const status = (p) => p.locator('.motionFoot [role=status]')
-async function fixture() {
-  // One second of deterministic broadband noise between two silent intervals.
-  const samples = new Float32Array(48000)
-  let seed = 48
-  for (let i = 4800; i < 38400; i++) {
-    seed = (seed * 16807) % 2147483647
-    samples[i] = (seed / 2147483647 - 0.5) * 0.6
-  }
-  const file = wav(
-    {
-      sampleRate: 48000,
-      numberOfChannels: 1,
-      length: samples.length,
-      getChannelData: () => samples,
-    },
-    0,
-    1,
-    1,
-    false,
-  )
-  return {
-    name: 'sample.wav',
-    mimeType: 'audio/wav',
-    buffer: Buffer.from(await file.arrayBuffer()),
-  }
-}
 async function studio(p) {
   await p.goto('./#motion-studio')
   await expect(status(p)).toContainText('24 fps')

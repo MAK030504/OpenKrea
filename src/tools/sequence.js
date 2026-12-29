@@ -1,6 +1,7 @@
 import { get, set, update } from 'idb-keyval'
 import { loadImage } from './references.js'
 import { cameras, shot, drawSequence, dimensions, encodeSequence, locate } from './shot-render.js'
+import { sequenceAudio } from './sequence-audio.js'
 import './sequence.css'
 const project = 'video-sequence-v1'
 const options = (items) => items.map((item) => '<option>' + item + '</option>').join('')
@@ -59,6 +60,7 @@ export async function sequence({
       <div class="seqTransport"><button data-play>Play</button><input aria-label="Sequence time" type="range" min="0" step="0.01"><output></output><button data-still>Save frame</button></div>
       <div class="seqStrip" aria-label="Shots"></div>
       <div class="seqTools"><button data-add>+ Add shot</button><button data-upload>Upload</button><button data-duplicate>Duplicate</button><button data-earlier>Earlier</button><button data-later>Later</button><button data-delete>Remove</button></div>
+      <details class="seqSound"></details>
      </div>
      <section class="seqProps">
       <h2></h2>
@@ -95,13 +97,40 @@ export async function sequence({
     raf,
     job,
     result
+  const audio = sequenceAudio({
+    host: $('.seqSound'),
+    data,
+    signal,
+    stop,
+    change,
+    note,
+    save,
+    seek: (value) => {
+      stop()
+      tick((value * total()) / 1000)
+    },
+    task: async (work) => {
+      if (job || signal.aborted) return
+      stop()
+      toolbar.inert = main.inert = true
+      try {
+        await work()
+      } catch (e) {
+        note(e.message)
+      } finally {
+        toolbar.inert = main.inert = false
+      }
+    },
+  })
   function stop() {
+    audio.pause()
     cancelAnimationFrame(raf)
     raf = 0
     btn('play').textContent = 'Play'
   }
   function tick(t, isolated = false) {
     seek.value = t
+    audio.position((1000 * t) / total())
     $('.seqTransport output').textContent = t.toFixed(1) + ' / ' + total() + ' s'
     const i = isolated ? selected : locate(shots, t).index
     for (const [k, b] of [...$('.seqStrip').children].entries())
@@ -119,7 +148,16 @@ export async function sequence({
       canvas.height = h
     }
     seek.max = total()
-    note(w + ' × ' + h + ' · 24 fps · ' + total() + ' s · Silent video')
+    audio.sync(total())
+    note(
+      w +
+        ' × ' +
+        h +
+        ' · 24 fps · ' +
+        total() +
+        ' s · ' +
+        (audio.included() ? 'With audio' : 'Silent video'),
+    )
   }
   function camera() {
     ends.forEach((b, i) => b.setAttribute('aria-pressed', i === end))
@@ -252,12 +290,22 @@ export async function sequence({
   btn('replace').onclick = () => pick(assets, true)
   btn('add').onclick = () => pick(assets)
   btn('upload').onclick = () => pick(upload)
-  btn('play').onclick = () => {
+  btn('play').onclick = async () => {
     if (raf) return stop()
-    const start = performance.now() - 1000 * (+seek.value === total() ? 0 : +seek.value)
+    const from = +seek.value === total() ? 0 : +seek.value
+    const start = performance.now()
+    let clock = () => from + (performance.now() - start) / 1000
+    if (audio.included()) {
+      try {
+        clock = await audio.play(from)
+      } catch {
+        return note('Unable to play sound. Check browser permissions or uncheck Include audio.')
+      }
+      if (!clock || signal.aborted) return
+    }
     btn('play').textContent = 'Pause'
-    function loop(now) {
-      const t = Math.min(total(), Math.max(0, (now - start) / 1000))
+    function loop() {
+      const t = Math.min(total(), Math.max(0, clock()))
       tick(t)
       if (t === total()) stop()
       else raf = requestAnimationFrame(loop)
@@ -306,6 +354,7 @@ export async function sequence({
         shots,
         images,
         total: total(),
+        audio: audio.render(),
         format: data.format,
         signal: job.signal,
         progress: (n) => note('Rendering ' + n + '%'),

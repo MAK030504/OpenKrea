@@ -180,3 +180,50 @@
     padding: 0;
   }
 }
+
+.seqSound {
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #19191d;
+  padding: 10px;
+  font-size: 13px;
+  & summary {
+    cursor: pointer;
+  }
+  & summary span,
+  & small {
+    color: #babcc2;
+  }
+  & .motionAudio,
+  & .seqTools {
+    margin-top: 10px;
+  }
+  & .seqTools label {
+    cursor: pointer;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  & .seqTools input {
+    min-height: 0;
+  }
+  & .laneToolbar button {
+    min-height: 32px;
+  }
+  & .laneTrack span {
+    font-size: 12px;
+  }
+  & .laneTitle {
+    flex-basis: 90px;
+  }
+}
+.seqFoot:has([data-stop]:not([hidden]), .seqReady:not([hidden])) {
+  position: sticky;
+  bottom: 8px;
+  z-index: 2;
+}
+@media (max-width: 600px) {
+  .seqSound .laneToolbar small {
+    flex: 0 0 100%;
+  }
+}

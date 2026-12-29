@@ -81,10 +81,20 @@ export function drawSequence(canvas, shots, images, time) {
     ctx.restore()
   }
 }
-export async function encodeSequence({ canvas, shots, images, total, format, signal, progress }) {
+export async function encodeSequence({
+  canvas,
+  shots,
+  images,
+  total,
+  format,
+  signal,
+  progress,
+  audio,
+}) {
   return encodeFrames({
     canvas,
     total,
+    audio,
     format,
     signal,
     progress,

@@ -386,87 +386,7 @@
   }
 }
 
-.motionAudio {
-  background: #19191d;
-  border: 1px solid #313136;
-  border-radius: 12px;
-  padding: 8px 12px;
-  min-width: 0;
-  & button {
-    background: #27282b;
-    font-size: 12px;
-    padding: 6px 9px;
-  }
-  & .laneToolbar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  & .laneTitle {
-    color: #b1b4bc;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex: 1;
-  }
-  & .laneTrack {
-    margin: 10px 3px 10px -2px;
-    display: grid;
-    grid-template-columns: minmax(73px, calc(20% - 10px)) minmax(0, 1fr);
-    align-items: center;
-    gap: 16px;
-    color: #9adccc;
-  }
-  & .laneWave {
-    border-radius: 8px;
-    background: #0b2425;
-    overflow: hidden;
-    cursor: pointer;
-  }
-  & .laneFields {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
-    gap: 10px;
-    margin-bottom: 8px;
-  }
-  & .laneFields label {
-    display: grid;
-    gap: 4px;
-    color: #bcbdc6;
-  }
-  & .laneFields input {
-    width: 100%;
-    color: white;
-  }
-  & .laneFields span {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-  }
-  & .laneFields output {
-    width: 45px;
-    text-align: right;
-  }
-  & small {
-    flex: 1;
-  }
-  & .laneRecorder {
-    width: min(365px, 95vw);
-  }
-  & .laneRecorder .row {
-    margin-top: 20px;
-    justify-content: flex-end;
-  }
-}
 @media (max-width: 800px) {
-  .motionAudio {
-    padding: 7px;
-  }
-  .motionAudio .laneFields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .motionStudio .motionStage {
     height: clamp(211px, 31dvh, 360px);
   }
@@ -475,11 +395,5 @@
 @media (min-width: 1061px) {
   .motionStage {
     min-height: 280px;
-  }
-}
-@media (max-width: 800px) {
-  .motionAudio .laneTrack {
-    margin-inline: 0 8px;
-    grid-template-columns: 77px minmax(0, 1fr);
   }
 }
