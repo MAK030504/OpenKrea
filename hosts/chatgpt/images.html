@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenKrea images</title>
+<style>
+  :root { color-scheme: light dark; font: 15px/1.5 system-ui }
+  body { padding: 16px; margin: 0; display: grid; gap: 12px }
+  h2, p { margin: 0 }
+  button, input { font: inherit; padding: 10px; border-radius: 12px; max-width: 100%; box-sizing: border-box }
+  button { cursor: pointer; background: #3265dd; color: white; border: 0 }
+  button:disabled { opacity: .5; cursor: default }
+  #result { word-break: break-word }
+</style>
+<h2>Edit in OpenKrea</h2>
+<p>Choose an image you have permission to use. Save it, then choose it in Desktop apps → ChatGPT.</p>
+<button id="select" hidden>Choose from ChatGPT</button>
+<button id="download" hidden>Open image to save</button>
+<p id="fallback" hidden>Save the image from your chat to your device first. You can also attach a returned PNG from your device in chat.</p>
+<label id="pick" hidden>Choose the PNG you downloaded from OpenKrea
+<input id="png" type="file" accept="image/png"></label>
+<button id="upload" disabled hidden>Share edited PNG with this chat</button>
+<p role="status" id="result"></p>
+<script>
+const host = window.openai
+const byId = id => document.getElementById(id)
+const select = byId('select')
+const download = byId('download')
+const upload = byId('upload')
+const png = byId('png')
+const result = byId('result')
+select.hidden = !(host?.selectFiles && host.getFileDownloadUrl && host.openExternal)
+upload.hidden = byId('pick').hidden = !(host?.uploadFile && host.setWidgetState)
+byId('fallback').hidden = !select.hidden && !upload.hidden
+let url
+select.onclick = async () => {
+  select.disabled = download.hidden = true
+  url = undefined
+  try {
+    const [file] = await host.selectFiles() || []
+    if (!file) return
+    if (!/^image\/(png|jpeg|webp)$/.test(file.mimeType)) throw Error()
+    const { downloadUrl } = await host.getFileDownloadUrl({ fileId: file.fileId })
+    if (new URL(downloadUrl).protocol !== 'https:') throw Error()
+    url = downloadUrl
+    result.textContent = file.fileName || 'Image ready'
+    download.hidden = false
+  } catch {
+    result.textContent = 'Choose a PNG, JPEG or WebP from the file library or save it from your chat.'
+  } finally {
+    select.disabled = false
+  }
+}
+download.onclick = async () => {
+  if (!url) return
+  try { await host.openExternal({ href: url }) }
+  catch { result.textContent = 'Select the file again to refresh the download link.' }
+}
+png.onchange = () => {
+  const file = png.files[0]
+  upload.disabled = !file || file.type !== 'image/png' || !file.size || file.size > 25000000
+  result.textContent = upload.disabled ? 'Choose a PNG under 25 MB.' : file.name
+}
+upload.onclick = async () => {
+  if (upload.disabled) return
+  upload.disabled = png.disabled = true
+  try {
+    const { fileId } = await host.uploadFile(png.files[0])
+    if (!fileId) throw Error()
+    host.setWidgetState({ modelContent: 'The user returned an edited OpenKrea image.', privateContent: {}, imageIds: [fileId] })
+    result.textContent = 'The edited image is attached to this panel. Ask about it in your next message.'
+    png.value = ''
+  } catch {
+    result.textContent = 'Could not share this PNG. Try attaching it in the chat instead.'
+    upload.disabled = false
+  } finally {
+    png.disabled = false
+  }
+}
+</script>
+</html>

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { unzipSync, strFromU8 } from 'fflate'
 import { launch } from './local-launch.mjs'
+import { apps } from '../src/tools/hosts-archive.js'
 
 const blender = process.argv.includes('--blender')
 await mkdir('.observations', { recursive: true })
@@ -40,6 +41,13 @@ try {
     await page.setViewportSize({ width, height: 900 })
     await page.locator('.hostDesk').waitFor()
     assert(await page.locator('#desk').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  }
+  for (const app of apps.filter(item => item.id !== 'blender')) {
+    await page.locator('.hostDesk button[data-id="' + app.id + '"]').click()
+    assert.equal(await page.locator('.hostDesk [data-setup]').textContent(), app.setup)
+    assert.equal(await download('[data-get]', 'check.zip'), 'openkrea-' + app.id + '.zip')
+    const files = unzipSync(await readFile(join(tmp, 'check.zip')))
+    assert.ok(files['openkrea_' + app.id.replaceAll('-', '_') + '/' + app.main]?.length)
   }
   const button = page.locator('.hostDesk button[data-id="blender"]')
   await button.click()

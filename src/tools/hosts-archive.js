@@ -10,6 +10,16 @@ const script = { main: 'OpenKrea.jsx', kind: 'Script' }
 
 export const apps = [
   {
+    id: 'chatgpt',
+    label: 'ChatGPT',
+    kind: 'File panel',
+    main: 'server.mjs',
+    setup: 'A workspace with developer mode and a reachable HTTPS address is required. Unzip the package and follow INSTALL.txt to connect the panel.',
+    advanced: 'In the unzipped folder use Node 22 or later. Run npm install --ignore-scripts and npm start. Connect a secure MCP tunnel or HTTPS proxy to 127.0.0.1:8119/mcp. In the ChatGPT workspace enable developer mode, create a plugin, enter the HTTPS server URL ending in /mcp and choose no authentication. The server only provides a panel. No studio credentials are needed.',
+    take: 'In ChatGPT choose your plugin and ask to open the OpenKrea panel. Choose an image from the library, then open and save it. You can also save an image from the chat directly.',
+    put: 'In the panel choose your edited PNG, then Share edited PNG with this chat. You can ask about the image in your next message.',
+  },
+  {
     ...panel,
     id: 'photoshop',
     label: 'Photoshop',
@@ -89,7 +99,7 @@ export async function archive(entry, modules, license) {
     }
   }
   if (!files[entry.main]) throw Error('Missing installer')
-  files['INSTALL.txt'] = strToU8([entry.setup, entry.take, entry.put].join('\n\n'))
+  files['INSTALL.txt'] = strToU8([entry.setup, entry.advanced, entry.take, entry.put].filter(Boolean).join('\n\n'))
   return new Blob([zipSync({ ['openkrea_' + entry.id.replaceAll('-', '_')]: files })], {
     type: 'application/zip',
   })

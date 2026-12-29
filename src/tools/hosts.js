@@ -76,5 +76,5 @@ export function hosts({ screen, save, toast, signal, upload, openAsset, assets, 
   $('[data-take-file]').onclick = () => upload((src) => {
     if (!signal.aborted) openAsset('edit', src)
   })
-  show(apps.find((app) => app.id === (params.get('app') || state.id)) || apps[0])
+  show(apps.find((app) => app.id === (params.get('app') || state.id)) || apps.find(app => app.id === 'photoshop'))
 }
