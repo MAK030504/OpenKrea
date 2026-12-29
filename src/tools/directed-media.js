@@ -2,6 +2,7 @@ import { get, set } from 'idb-keyval'
 import { sceneHistory } from './scene-history.js'
 import { directedJobs } from './directed-jobs.js'
 import { transferFields, bindTransfer } from './video-transfer.js'
+import { watchTeamAccess } from './teams-access.js'
 import { resolveStyle } from './style-access.js'
 import exampleSpeech from '../../docs/runs/speech/output.wav?url'
 import './directed-media.css'
@@ -69,6 +70,15 @@ export async function directedMedia(ctx) {
   }
   let jobs = []
   let workspaceStyle = routeData?.workspaceStyle
+  const styleUser = routeData?.styleUser
+  if (workspaceStyle && styleUser) {
+    const { workspace } = workspaceStyle
+    watchTeamAccess({ workspace, userId: styleUser }, signal, () => {
+      if (workspaceStyle?.workspace !== workspace) return
+      field('path').value = ''
+      note.textContent = 'Your workspace access changed. Choose this version again from the style library.'
+    })
+  }
   let restoring = false
   const rights = input => /rights/i.test(input.name)
   function draw() {
@@ -78,6 +88,7 @@ export async function directedMedia(ctx) {
     if (!picture) return
     field('scale').nextElementSibling.value = field('scale').value + '%'
     const release = find('[data-release]')
+    field('path').readOnly = Boolean(workspaceStyle)
     release.hidden = !workspaceStyle
     release.textContent = workspaceStyle ? workspaceStyle.name + ' · Version ' + workspaceStyle.version : ''
   }
@@ -174,7 +185,7 @@ export async function directedMedia(ctx) {
       field('voiceDescription').value = 'Warm, clear and conversational'
     } else if (picture) {
       const job = jobs.find(item => item.requestId === field('trained').value)
-      const trigger = workspaceStyle ? (await resolveStyle(workspaceStyle, signal)).trigger : job?.trigger
+      const trigger = workspaceStyle ? (await resolveStyle(workspaceStyle, signal, styleUser)).trigger : job?.trigger
       field('description').value = (trigger ? trigger + ' ' : '') +
         'A blue porcelain teapot beside a sunlit lemon tree, glazed ceramic and soft shadows'
     } else {
@@ -191,7 +202,7 @@ export async function directedMedia(ctx) {
   find('[data-load]').onclick = guard(async () => {
     const saved = await get(key, db)
     if (!saved) throw Error('Save a draft on this device first.')
-    const current = saved.workspaceStyle && await resolveStyle(saved.workspaceStyle, signal)
+    const current = saved.workspaceStyle && await resolveStyle(saved.workspaceStyle, signal, styleUser)
     signal.throwIfAborted()
     restore(saved, current)
     history.remember()
@@ -219,7 +230,7 @@ export async function directedMedia(ctx) {
     const summary = [prompt, workspaceStyle ? workspaceStyle.name + ' v' + workspaceStyle.version : job?.trigger || 'Custom weights',
       field('scale').value + '%', recipe.aspect, payload.format, 'Seed ' + (payload.seed ?? 'random')].join(' · ')
     return submit(payload, info, summary, undefined, workspaceStyle && (async body => {
-      const current = await resolveStyle(workspaceStyle, signal)
+      const current = await resolveStyle(workspaceStyle, signal, styleUser)
       body.path = current.weights
       info.trigger = current.trigger
     }))

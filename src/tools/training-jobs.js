@@ -108,7 +108,9 @@ export function trainingJobs(ctx, reopen) {
       action('Save to Files', () => saveResult(job))
       if (job.kind === 'train') {
         action('Generate with this LoRA', () =>
-          openTool('style', { weights: job.url, trigger: job.trigger, trainer: job.requestId }))
+          openTool('style', { weights: job.url, trigger: job.trigger, trainer: job.requestId, styleJob: job.requestId }))
+        if (job.requestId && job.trigger) action('Save to style library', () =>
+          ctx.go('workspace?tab=styles&training=' + encodeURIComponent(job.requestId)))
       } else if (job.kind === 'train-video') {
         const prompt = videoPrompt(job, submit, () => {
           if (runner.hostedReady('fal')) return true

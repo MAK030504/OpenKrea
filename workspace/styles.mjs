@@ -40,6 +40,12 @@ export function installStyles(app, db, auth) {
       UNIQUE(family, version)
     );
     CREATE INDEX IF NOT EXISTS style_access ON style_versions(workspace, owner, shared);
+    -- A future invitation must not silently reshare the creator's old work.
+    CREATE TRIGGER IF NOT EXISTS stop_style_sharing AFTER DELETE ON members
+    BEGIN
+      UPDATE style_versions SET shared=0
+        WHERE workspace=OLD.workspace AND owner=OLD.userId AND shared=1;
+    END;
   `)
   // Both the version creator and the reader must still be members, even
   // when invoked with an earlier session snapshot by a service client.
