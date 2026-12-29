@@ -9,7 +9,7 @@
     "build": "vite build --base ./",
     "preview": "vite preview --host 127.0.0.1",
     "runner": "node runtime/server.mjs",
-    "test": "npm run build && playwright test"
+    "test": "node tests/media-sources.mjs && npm run build && playwright test"
   },
   "dependencies": {
     "@comfyorg/fbx-exporter-three": "1.0.2",
