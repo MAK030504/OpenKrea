@@ -1,8 +1,8 @@
-import { get, set } from 'idb-keyval'
 import { examples } from './gallery.js'
 import { palette } from './color-samples.js'
 import { Plus } from 'lucide'
 import { cover, surface, loadImage } from './references.js'
+import { reuseRecords, sharedRecords } from './shared-records.js'
 import './moodboards.css'
 
 const key = 'moodboards-v1'
@@ -50,8 +50,15 @@ export async function moodboards({
   routeData,
 }) {
   await filesReady
-  const boards = (await get(key, db)) || []
-  if (signal.aborted) return
+  let boards = []
+  let follow = () => {}
+  const records = sharedRecords(key, db, (rows, remote) => {
+    boards = reuseRecords(boards, rows)
+    follow(remote)
+  })
+  await records.load()
+  if (signal.aborted) return records.stop()
+  signal.addEventListener('abort', records.stop, { once: true })
   const gallery = [...listFiles(), ...examples]
   const find = (id) => gallery.find((item) => item.id === id)
   let board = boards.find((row) => row.id === state.id) || boards[0]
@@ -143,7 +150,7 @@ export async function moodboards({
     const current = ++write
     storage.textContent = 'Saving board…'
     try {
-      await set(key, boards, db)
+      await records.save(boards)
       if (current === write) storage.textContent = 'Saved in this browser'
     } catch {
       if (current === write) storage.textContent = 'Could not save board. Download a copy.'
@@ -235,10 +242,10 @@ export async function moodboards({
       })
       if (editing) {
         const move = (offset) => {
-          const before = board.items.indexOf(row.id)
-          const after = board.items.indexOf(rows[i + offset].id)
-          board.items[before] = rows[i + offset].id
-          board.items[after] = row.id
+          const items = [...board.items]
+          items[board.items.indexOf(row.id)] = rows[i + offset].id
+          items[board.items.indexOf(rows[i + offset].id)] = row.id
+          board.items = items
           persist()
           draw()
         }
@@ -393,6 +400,17 @@ export async function moodboards({
   $('boardSave').onclick = () => exportBoard('save')
   $('boardDownload').onclick = () => exportBoard('download')
   $('boardSend').onclick = () => exportBoard('send')
+  follow = (remote) => {
+    if (signal.aborted) return
+    board = boards.find((row) => row.id === board?.id) || boards[0]
+    if (!remote) return
+    const name = $('boardName')
+    const typed = document.activeElement === name && name.value
+    // A picture this board gained may come from a file that the other tab added.
+    gallery.splice(0, gallery.length, ...listFiles(), ...examples)
+    draw()
+    if (typed && board) name.value = typed
+  }
   draw()
   if (src) match(src)
 }
