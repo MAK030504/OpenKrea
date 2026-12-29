@@ -29,6 +29,8 @@ All sixteen local JPEGs use the [Unsplash License](https://unsplash.com/license)
 
 Photographer names and individual model, property and trademark releases are absent from the source record. The red sneaker sample shows Nike branding. It appears in the reference gallery, editor examples and older captures. Do not assume endorsement or use these samples as training data. For training and identity-sensitive work, supply media you have permission to use. See the [Unsplash terms](https://unsplash.com/terms).
 
+The [Home](../src/tools/home.js) ad previews and [Brand kit](../src/tools/brand.js) starter use the locally generated teapot below. The logo starts empty unless the user has saved a kit.
+
 ## Drawings, icons and type
 
 - [OpenKrea drawing code](../src/art.js) defines the editable Poppies, Dunes and Orbit examples with shapes and paths. Original, Riso, Cyanotype and Mono use the local canvas renderer. The editor uses [Konva](https://github.com/konvajs/konva) under MIT.

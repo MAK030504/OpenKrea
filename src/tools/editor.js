@@ -83,7 +83,7 @@ export function assetEditor(context) {
           <button id="savedAsset">${ico(Picture)}Select asset</button>
         </div>
         <button id="openKit">Set up a brand kit manually</button>
-        <div class="row"><button id="uploadPhoto">Upload product</button><button id="adCutout">Remove background</button></div>
+        <div class="row"><button id="uploadPhoto">Upload product</button><button id="adCutout">Cut out a subject</button></div>
       </section>`
       $('brandWebsite').onclick = () => openTool('ad-studio', { importBrand: true })
       $('savedAsset').onclick = () => assets(choose)
@@ -159,7 +159,7 @@ export function assetEditor(context) {
       const menu = document.createElement('dialog')
       menu.className = 'videoModels'
       menu.innerHTML =
-        '<div class="row"><h2>Video models</h2><span class="space"></span><button aria-label="Close model selector">×</button></div><button><b>Camera motion</b><small>Browser · Select a still image</small></button>'
+        '<div class="row"><h2>Make a video</h2><span class="space"></span><button aria-label="Close model selector">×</button></div><button><b>Camera motion</b><small>Browser · Select a still image</small></button>'
       menu.querySelector('button').onclick = () => menu.close()
       menu.lastElementChild.onclick = () => {
         menu.close()

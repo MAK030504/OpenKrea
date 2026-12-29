@@ -1,3 +1,6 @@
+// Use our own local product rendering in advertising previews.
+export const teapot = new URL('../docs/runs/image/output.png', import.meta.url).href
+
 export const photos = [
   './photos/1464822759023-fed622ff2c3b.jpg',
   './photos/1470770841072-f978cf4d019e.jpg',

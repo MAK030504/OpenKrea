@@ -21,11 +21,11 @@ const modes = {
   lipsync: ['Video Lipsync', 'Sync Lipsync v2', 12],
   recast: ['Video Recast', 'Kling O1 · Video edit', 5],
   film: ['Text to video', 'Wan 2.2 · 14B', 4],
-  animate: ['Image to video', 'Wan 2.2 · 5B', 6],
+  animate: ['Animate a photo', 'Wan 2.2 · 5B', 6],
   speech: ['Text to speech', 'Kokoro · US English', 1],
-  train: ['Train LoRA', 'FLUX · Style training', 14],
+  train: ['Style training', 'FLUX · Style training', 14],
   mesh: ['Image to 3D', 'TRELLIS', 12],
-  remove: ['Remove background', 'BiRefNet v2', 5],
+  remove: ['Cut out a subject', 'BiRefNet v2', 5],
   style: ['Generate with LoRA', 'FLUX · Custom weights', 10],
 }
 const dataURL = (file) =>
@@ -64,7 +64,7 @@ export function media({
   const prompt = ['speech', 'style', 'animate', 'film'].includes(id)
   const train = id === 'train'
   screen.innerHTML = `<div class="nodeLanding mediaStudio">
-    <div class="banner"><h1></h1><p></p><button class="primary" id="composeMedia">${train ? 'Train new LoRA' : 'Create new'}</button></div>
+    <div class="banner"><h1></h1><p></p><button class="primary" id="composeMedia">${train ? 'Prepare images' : 'Create new'}</button></div>
     <form class="studioPanel" hidden>
     <div class="row"><b>${model}</b><span class="space"></span><button type="button" id="pairMedia">Set up fal</button></div>
     ${image ? '<div class="row"><button type="button" id="mediaAsset">Select asset</button><button type="button" id="mediaUpload">Upload</button><img id="mediaThumb" hidden alt="Input"></div>' : ''}
@@ -108,7 +108,7 @@ export function media({
     how.className = 'learnTraining'
     how.textContent = 'Learn more'
     const guide = document.createElement('dialog')
-    guide.innerHTML = `<h2>Training a style LoRA</h2><p>Choose 3–30 authorized images with a consistent style and a variety of subjects. Keep pictures under 10 MB in total. For a video style, use MP4 or MOV clips totalling up to 125 MB.</p><p>Choose a unique word to use in future prompts. Describe each picture to separate the subject from the style. For example, try a blue teapot in morning light. Save a version or export the pictures and captions as a ZIP.</p><p>For hosted training, pair a runner with a fal key, choose steps and review the upload. Charges apply after confirmation. Check the job status here, then choose Generate with this LoRA to reuse the weights.</p><button>Close</button>`
+    guide.innerHTML = `<h2>Prepare a style LoRA</h2><p>Choose 3–30 authorized images with a consistent style and a variety of subjects. Keep pictures under 10 MB in total. For a video style, use MP4 or MOV clips totalling up to 125 MB.</p><p>Choose a unique word to use in future prompts. Describe each picture to separate the subject from the style. For example, try a blue teapot in morning light. Save a version or export the pictures and captions as a ZIP.</p><p>For hosted training, pair a runner with a fal key, choose steps and review the upload. Charges apply after confirmation. Check the job status here, then choose Generate with this LoRA to reuse the weights.</p><button>Close</button>`
     guide.querySelector('button').onclick = () => guide.close()
     banner.append(guide)
     how.onclick = () => guide.showModal()
@@ -355,7 +355,7 @@ export async function agent({
   <div class="composer">
   <button id="activeAssistant" hidden></button>
   <div id="agentPhoto" hidden><img alt="Attached picture"><small></small><button id="agentDetach" aria-label="Remove picture">×</button></div>
-  <textarea id="brief" rows="2" maxlength="2000" aria-label="Agent brief" placeholder="Describe your idea for an image or video draft."></textarea>
+  <textarea id="brief" rows="2" maxlength="2000" aria-label="Agent brief" placeholder="Describe a subject, mood or shot…"></textarea>
   <div class="row agentTools">
     <button id="agentAdd" title="Attach a picture or change response length" aria-controls="agentOptions" aria-expanded="false">${ico(Plus)}</button>
     <button id="agentHubOpen" title="Assistant tools and context" aria-haspopup="dialog">${ico(Bot)}</button>
@@ -366,7 +366,7 @@ export async function agent({
     <button id="stopAgent" hidden>Stop</button>
   </div>
   <section id="agentOptions" hidden>
-    <div class="row"><button id="agentAssets">Select asset</button><button id="agentFile">Upload image</button>
+    <div class="row"><button id="agentAssets">Select asset</button><button id="agentFile">Add a picture</button>
     <select id="agentLength" aria-label="Draft length"><option value="64">Brief</option><option selected value="128">Standard</option><option value="256">Longer</option></select></div>
     <div class="row" id="localInputActions">
       <button id="agentBots">Bots</button>
@@ -437,11 +437,11 @@ export async function agent({
   }
   const groupIcons = {
     All: Grid2X2,
-    Marketing: Megaphone,
-    UGC: Smartphone,
-    Branding: Palette,
-    Film,
-    'Explainer videos': Presentation,
+    Campaigns: Megaphone,
+    'Field notes': Smartphone,
+    'Color studies': Palette,
+    'Shot lists': Film,
+    Lessons: Presentation,
   }
   for (const [label, icon] of Object.entries(groupIcons)) {
     const b = document.createElement('button')
@@ -501,7 +501,7 @@ export async function agent({
       cover.alt = ''
       cover.src = photos[1]
       const title = document.createElement('h2')
-      title.textContent = 'What would you like to create?'
+      title.textContent = 'Plan the first shot of your story.'
       list.append(cover, title)
     }
     screen.querySelector('.agentView').classList.toggle('empty', !history.length)

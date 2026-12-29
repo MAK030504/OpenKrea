@@ -236,3 +236,67 @@ test('an install and the actual submission use the same detected compact variant
   assert.equal(submitted['127'].class_type, 'CLIPLoaderGGUF')
   assert.equal(submitted['113'].class_type, 'UnetLoaderGGUF')
 })
+
+test('compact prompts skip the two blank video encodes and decode the sampler in time windows', () => {
+  for (const [ratio, width, height] of [['16:9', 512, 288], ['9:16', 288, 512], ['1:1', 384, 384]]) {
+    for (const seconds of [3, 4, 5]) {
+      const options = { ...input, ratio, seconds }
+      const empty = composeWan(options, undefined, 'darwin', 'compact')
+      assert.equal(empty['109'].class_type, 'EmptyHunyuanLatentVideo')
+      assert.deepEqual(empty['109'].inputs, { width, height, length: 16 * seconds + 1, batch_size: 1 })
+      assert(!empty['73'])
+      const image = composeWan(options, 'reference.png', 'darwin', 'compact')
+      assert.equal(image['109'].class_type, 'CosmosPredict2ImageToVideoLatent')
+      assert.deepEqual(image['109'].inputs.start_image, ['73', 0])
+      assert.deepEqual(image['109'].inputs.vae, ['114', 0])
+      assert.equal(image['73'].inputs.image, 'reference.png')
+      for (const graph of [empty, image]) {
+        assert(!graph['118'])
+        assert.deepEqual(graph['108'].inputs.positive, ['105', 0])
+        assert.deepEqual(graph['108'].inputs.negative, ['107', 0])
+        assert.deepEqual(graph['108'].inputs.latent_image, ['109', 0])
+        assert.deepEqual(graph['119'], {
+          class_type: 'VAEDecodeTiled',
+          inputs: {
+            samples: ['108', 0], vae: ['114', 0], tile_size: 512, overlap: 64,
+            temporal_size: 16, temporal_overlap: 4,
+          },
+        })
+        for (const node of Object.values(graph))
+          for (const edge of Object.values(node.inputs)) if (Array.isArray(edge)) assert(graph[edge[0]])
+      }
+    }
+  }
+  assert.throws(() => composeWan({ ...input, images: ['file'] }, undefined, 'darwin', 'compact'), /choose/i)
+})
+
+test('compact capabilities follow the installed nodes, with no upload or submission of an unsupported still', async () => {
+  const media = compactWan.files.map(f => f.name)
+  const optional = 'CosmosPredict2ImageToVideoLatent'
+  const service = (...skip) => async url => {
+    const name = url.split('/').at(-1)
+    if (skip.includes(name)) return {}
+    const result = await mockDefinitions(media)(url)
+    if (result.UnetLoaderGGUF) result.UnetLoaderGGUF.output = ['MODEL']
+    if (result.CLIPLoaderGGUF) result.CLIPLoaderGGUF.output = ['CLIP']
+    if (name === optional) result[name].input.optional = { start_image: ['IMAGE'] }
+    return result
+  }
+  const details = await inspectWan(hardware, service('WanVaceToVideo', 'TrimVideoLatent'))
+  assert(details.ready && details.supportsReference)
+  assert.equal(details.referenceMode, 'first-frame')
+  const textOnly = await inspectWan(hardware, service(optional))
+  assert(textOnly.ready)
+  assert.equal(textOnly.referenceMode, 'none')
+  assert.equal(textOnly.supportsReference, false)
+  for (const missing of ['EmptyHunyuanLatentVideo', 'VAEDecodeTiled'])
+    assert.equal((await inspectWan(hardware, service(missing))).ready, false)
+  const standard = await inspectWan(hardware, mockDefinitions(names))
+  assert.equal(standard.referenceMode, 'guide')
+  const sent = []
+  const run = createWan({ inspect: async () => textOnly, call: async url => sent.push(url) })
+  await assert.rejects(run({ ...input, images: ['data:image/png;base64,iVBORw0KGgo='] }, {
+    status: async () => ({ result: hardware }),
+  }), /remove the picture/)
+  assert.deepEqual(sent, [])
+})

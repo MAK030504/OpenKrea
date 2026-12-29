@@ -5,6 +5,7 @@ import UndoManager from '../local/vendor/ads/history.js'
 import { campaign } from './brand-campaign.js'
 import { brandImporter } from './brand-import.js'
 
+import { teapot } from '../photos.js'
 import { palette } from './color-samples.js'
 export { palette } from './color-samples.js'
 
@@ -34,12 +35,11 @@ export async function brand({
   // early click must never disappear while the first product is decoding.
   screen.innerHTML = '<p role="status" class="brandPending">Opening your brand kit…</p>'
   const kit = (await get('brand-v1', db)) || {}
-  const { photos } = await import('../photos.js')
-  let image = await load(src || kit.image || photos[14]),
+  let image = await load(src || kit.image || teapot),
     logo = kit.logo ? await load(kit.logo) : null
   if (signal.aborted) return
   screen.innerHTML = `<div class="kitDesk">
- <div class="kitHead"><a href="#ads">Ad Studio</a><span aria-hidden="true">›</span><span>Brand kit</span><button data-import-brand>Import from website</button><a href="#ads" data-single>Single image editor ↗</a></div>
+ <div class="kitHead"><a href="#ads">Ad layouts</a><span aria-hidden="true">›</span><span>Brand kit</span><button data-import-brand>Import from website</button><a href="#ads" data-single>Single image editor ↗</a></div>
  <div class="kitHistory row"><button data-catalog>Product catalog &amp; batches ↓</button><button data-undo disabled>Undo</button><button data-redo disabled>Redo</button></div>
  <div class="kitGrid">
  <section class="kitForm">

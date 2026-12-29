@@ -13,8 +13,8 @@ export function animate(context) {
   screen.innerHTML = `<div class="assetEntry animateEntry">
     <div class="reliefLayout">
       <section>
-        <div class="entryTrail"><a href="#home">OpenKrea</a> / <a href="#apps">Apps</a> / Image to video</div>
-        <h1>Image to <br>video</h1>
+        <div class="entryTrail"><a href="#home">OpenKrea</a> / <a href="#apps">Apps</a> / Animate a photo</div>
+        <h1>Animate <br>a photo</h1>
         <p>Choose a picture and preview a camera move. Export a clip in the browser, or describe the motion for a local video model. The preview moves the camera across a still image.</p>
       </section>
       <div>
@@ -23,7 +23,7 @@ export function animate(context) {
           <canvas id="motionPreview" width="784" height="441" aria-label="Camera preview"></canvas>
           <span>Image</span><button id="motionPause"></button>
           <input id="motionCompare" aria-label="Compare camera move" type="range" value="50">
-          <button id="motionUpload">${ico(Upload)} Upload or drop a picture</button>
+          <button id="motionUpload">${ico(Upload)} Drop a photo here or browse</button>
         </div>
         <div class="motionBrief">
           <div class="motionOptions">
@@ -104,7 +104,7 @@ export function animate(context) {
       ? { local: 'Review local video', camera: 'Edit camera clip', paid: 'Review paid draft' }[
           method.value
         ]
-      : 'Upload an image'
+      : 'Choose a photo'
     $('motionNote').textContent = {
       local: 'Local Wan uses a loose reference. The first frame may differ from your picture.',
       camera: 'Camera moves crop your picture. Edit timing and add audio in Video.',

@@ -244,7 +244,7 @@ export async function motionStart({ screen, openTool, openAsset, db, assets, upl
     <canvas aria-label="Title card example"></canvas></section>
     <h2>Start from a template</h2><div class="motionChoices"></div>
     <div class="motionRecent" hidden><h2>Saved templates</h2><div class="row"></div></div>
-    <div class="row"><button data-animate>Image to video</button><button data-editor>Video Editor</button></div>
+    <div class="row"><button data-animate>Animate a photo</button><button data-editor>Video Editor</button></div>
   </div>`
   const $ = (s) => screen.querySelector(s)
   const choose = (url) => openAsset('motion', url)

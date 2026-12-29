@@ -9,20 +9,13 @@ const colors = {
   OpenHiggsfield: '#97bd22',
 }
 for (const key of new Set(all.map((r) => r[0]))) $('studio').add(new Option(key, key))
-const title = (s) =>
-  decodeURIComponent(s.slice(1))
-    .replace(/^\//, '')
-    .replace(/[?=&/]+/g, ' / ')
-    .replaceAll('-', ' ')
-    .replace(/(^|\s)\w/g, (m) => m.toUpperCase())
-    .replace(/\b(Ai|Mcp|Gpu|Api|Ugc)\b/g, (t) => t.toUpperCase()) || 'Landing page'
 const key = (r) => r[0] + '/' + r[1]
 let rows = [],
   current = 0
 function show(i, move = true) {
   if (!rows[i]) return
   const r = rows[i],
-    [name, path, ...pictures] = r
+    [name, path, desktop, phone, title] = r
   current = i
   for (const [j, item] of Array.from($('list').children).entries())
     item.setAttribute('aria-current', String(j === i))
@@ -34,7 +27,7 @@ function show(i, move = true) {
     if (a.top < b.top || a.bottom > b.bottom) list.scrollTop += a.top - b.top - b.height / 3
     if (a.left < b.left || a.right > b.right) list.scrollLeft += a.left - b.left - 6
   }
-  $('title').textContent = title(path)
+  $('title').textContent = title
   $('brand').textContent = name + '   ·   ' + (i + 1) + ' / ' + rows.length
   $('brand').style.setProperty('--color', colors[name])
   $('route').textContent = path
@@ -49,8 +42,8 @@ function show(i, move = true) {
   $('copy').textContent = hosted ? 'Copy link' : 'Copy route'
   for (const [j, id] of ['large', 'small'].entries()) {
     const img = $(id)
-    img.parentNode.href = img.src = pictures[j]
-    img.alt = name + ' ' + title(path) + ' ' + (j ? 'phone' : 'desktop')
+    img.parentNode.href = img.src = j ? phone : desktop
+    img.alt = name + ' ' + title + ' ' + (j ? 'phone' : 'desktop')
   }
   const params = new URLSearchParams({ screen: key(r) })
   if ($('studio').value) params.set('studio', $('studio').value)
@@ -60,20 +53,20 @@ function show(i, move = true) {
 function filter(selected) {
   const words = $('query').value.trim().toLowerCase().split(/\s+/)
   rows = all.filter(
-    ([name, path]) =>
+    ([name, path, , , title]) =>
       (!$('studio').value || name === $('studio').value) &&
-      words.every((w) => (name + ' ' + path + ' ' + title(path)).toLowerCase().includes(w)),
+      words.every((w) => (name + ' ' + path + ' ' + title).toLowerCase().includes(w)),
   )
   $('count').textContent = rows.length
     ? rows.length + (rows.length === 1 ? ' screen' : ' screens')
     : 'No matches. Try another search.'
   $('panel').hidden = !rows.length
   $('list').replaceChildren(
-    ...rows.map(([name, path], i) => {
+    ...rows.map(([name, , , , title], i) => {
       const btn = document.createElement('button'),
         label = document.createElement('small')
       label.textContent = name
-      btn.append(label, title(path))
+      btn.append(label, title)
       btn.onclick = () => show(i, false)
       return btn
     }),

@@ -117,7 +117,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     ['files', Folder],
   ]
   $('rail').innerHTML =
-    '<button id="collapse" title="Toggle sidebar">' +
+    '<button id="collapse" title="Show or hide tools">' +
     ico(PanelLeft) +
     ico(Menu) +
     '</button>' +
@@ -197,19 +197,19 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     const training = ['train', 'style'].includes(route)
     $('sidebar').innerHTML =
       '<div class="brand">' +
-      (nodes ? 'Node Editor' : training ? 'Train LoRA' : 'OpenKrea') +
-      '<button id="search" title="Search">' +
+      (nodes ? 'Workflows' : training ? 'Style training' : 'OpenKrea') +
+      '<button id="search" title="Find tools and files">' +
       ico(Search) +
       '</button></div>' +
       (nodes
-        ? link('nodes', badge('nodes') + 'Overview') +
+        ? link('nodes', badge('nodes') + 'Workflow library') +
           '<a href="#nodes?tab=apps" data-tool="apps">' +
           badge('apps') +
-          'Apps</a>' +
+          'Run apps</a>' +
           '<a href="#workspace?tab=projects">Shared projects</a><a href="#workspace?tab=publish">Share apps</a>' +
-          '<p>Projects</p><button id="newNode">' +
+          '<p>My graphs</p><button id="newNode">' +
           ico(Plus) +
-          'New project</button><div id="projectLinks"></div>'
+          'Start a graph</button><div id="projectLinks"></div>'
         : training
           ? nav('train') + nav('style') + '<a href="#workspace?tab=styles">Style library</a><p>LoRAs</p><div id="trainedLinks"></div>'
           : registry.ids
@@ -244,7 +244,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       link('realtime', 'Realtime canvas') +
       '<button id="setup">Model setup ' +
       ico(ChevronRight) +
-      '</button><button id="start">Get started</button></div>'
+      '</button><button id="start">Start drawing</button></div>'
     if (nodes) {
       $('newNode').onclick = () => openTool('graph')
       const links = $('projectLinks')

@@ -7,7 +7,7 @@ import './speech.css'
 const modes = [
   [
     'voice',
-    'Voiceover',
+    'Narration',
     'English speech on this device. Previewing or generating may download up to 124 MB.',
   ],
   ['mix', 'Mix', 'Layer two recordings, set their timing and save a WAV.'],

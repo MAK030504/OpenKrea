@@ -70,7 +70,7 @@ export async function quickFilters({
   }
   function layout() {
     screen.innerHTML = `<div class="nodeBoard">
-      <div class="row"><button id="overview">← Back to overview</button><b>Quick filters</b>
+      <div class="row"><button id="overview">← Workflow library</button><b>Quick filters</b>
       <span class="space"></span><button id="resetChain">Reset filters</button>
       <button id="addStep">+ Add filter</button><button id="storeSteps">Save workflow</button>
       <button id="editChain">Edit in Graph</button><button id="saveOutput" class="primary">Save output to Files</button></div>

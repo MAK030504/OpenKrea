@@ -211,12 +211,19 @@ async function loadExample(row, preview, signal) {
 
 export async function projectTabs(ctx, host) {
   const { db, signal, openTool, go, params } = ctx
-  const names = ['Projects', 'Apps', 'Examples', 'Templates']
-  const selected = names.find((name) => name.toLowerCase() === params.get('tab')) || 'Projects'
+  const views = {
+    projects: ['My graphs', 'Find a graph'],
+    apps: ['Run apps', 'Find an app'],
+    examples: ['Demos', 'Find a demo'],
+    templates: ['Starters', 'Find a starter'],
+  }
+  const requested = params.get('tab')
+  const selected = Object.hasOwn(views, requested) ? requested : 'projects'
+  const hint = views[selected][1]
   host.innerHTML = `<div class="nodeLibraryTools">
     <div class="nodeTabs" role="group" aria-label="Workflow library"></div>
     <div class="nodeSearch">
-      <input type="search" aria-label="Search ${selected.toLowerCase()}" placeholder="Search ${selected.toLowerCase()}">
+      <input type="search" aria-label="${hint}" placeholder="${hint}">
       <select aria-label="Sort workflows">
         <option value="recent">Last updated</option>
         <option value="name">Name A–Z</option>
@@ -239,20 +246,20 @@ export async function projectTabs(ctx, host) {
   }
   const status = host.querySelector('[role=status]')
   const grid = host.querySelector('.nodeTiles')
-  for (const name of names) {
+  for (const [id, [name]] of Object.entries(views)) {
     const tab = document.createElement('button')
     tab.textContent = name
-    tab.setAttribute('aria-pressed', name === selected)
-    tab.onclick = () => go('nodes?tab=' + name.toLowerCase())
+    tab.setAttribute('aria-pressed', id === selected)
+    tab.onclick = () => go('nodes?tab=' + id)
     tabs.append(tab)
   }
-  const projects = selected === 'Projects'
-  const apps = selected === 'Apps'
+  const projects = selected === 'projects'
+  const apps = selected === 'apps'
   const rows = projects
     ? (await get(projectsKey, db)) || []
     : apps
       ? [...((await get(releaseKey, db)) || []), ...starters]
-      : selected === 'Examples'
+      : selected === 'examples'
         ? templates.slice(2, 4)
         : templates
   if (signal.aborted || !host.isConnected) return
@@ -307,7 +314,7 @@ export async function projectTabs(ctx, host) {
       action('+ New graph', 'graph', 'freeform')
       action('Quick filters', 'nodes?tab=filters', 'quickFilters')
     }
-    if (selected === 'Templates' && !term && group === 'All' && sort.value === 'recent') {
+    if (selected === 'templates' && !term && group === 'All' && sort.value === 'recent') {
       const blank = document.createElement('a')
       blank.href = '#graph?blank=1'
       blank.className = 'emptyGraph'
@@ -340,7 +347,7 @@ export async function projectTabs(ctx, host) {
         openTool(apps ? 'apps' : 'graph', row)
       }
       grid.append(el)
-      if (selected === 'Examples') {
+      if (selected === 'examples') {
         const description = document.createElement('small')
         description.textContent =
           row.entries[1].value === 'Cyanotype'

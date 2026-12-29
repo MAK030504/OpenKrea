@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowRight } from 'lucide'
 import { examples } from './gallery.js'
 import { discover } from './discover.js'
-import { photos } from '../photos.js'
+import { photos, teapot } from '../photos.js'
+
 export function home({
   screen,
   $,
@@ -20,12 +21,19 @@ export function home({
 }) {
   let cycle = state.cycle || 0
   const slides = [
-    ['Realtime', 'realtime', 5],
-    ['Camera motion', 'video', 6],
-    ['Ad Studio', 'ads', 14],
-    ['Change region', 'retouch', 2],
-    ['Moodboards', 'moodboards', 6],
+    ['Realtime', 'realtime', photos[5]],
+    ['Camera motion', 'video', photos[6]],
+    ['Ad layouts', 'ads', teapot],
+    ['Change region', 'retouch', photos[2]],
+    ['Photo boards', 'moodboards', photos[6]],
   ]
+  function galleryLinks(entries) {
+    return entries
+      .map(([id, picture]) =>
+        link(id, '<img loading="lazy" src="' + picture + '" alt=""><b>' + badge(id) + label(id) + '</b>'),
+      )
+      .join('')
+  }
   screen.innerHTML =
     '<div class="welcome"><div class="banner" id="hero"></div><section id="agentSpotlight"></section><div class="shortcuts">' +
     ['image', 'video', 'apps', 'ads', 'agent', 'realtime']
@@ -44,37 +52,31 @@ export function home({
         ),
       )
       .join('') +
-    '</div><section id="spotlight"></section><div id="discovery"></div><h2>Explore images</h2><form class="homeSearch"><input type="search" id="homeGallery" placeholder="Search gallery" aria-label="Search gallery"><button type="button" id="homeVisual">Search by image</button>' +
+    '</div><section id="spotlight"></section><div id="discovery"></div><h2>Reference pictures</h2><form class="homeSearch"><input type="search" id="homeGallery" placeholder="Find by title" aria-label="Find by title"><button type="button" id="homeVisual">Match colors</button>' +
     '<a href="#feed">Community</a>' +
     nav('moodboards') +
-    '</form><div id="homeFeed"></div><button id="galleryMore">Browse moodboards →</button><h2>Explore tools</h2><div class="gallery">' +
-    ['image', 'video', 'enhancer', 'edit', 'motion', 'ads', 'realtime', 'nodes']
-      .map((id, i) =>
-        link(
-          id,
-          '<img src="' +
-            photos[[10, 4, 12, 2, 6, 14, 13, 3][i]] +
-            '"><b>' +
-            badge(id) +
-            label(id) +
-            '</b>',
-        ),
-      )
-      .join('') +
+    '</form><div id="homeFeed"></div><button id="galleryMore">Browse photo boards →</button><h2>Explore tools</h2><div class="gallery">' +
+    galleryLinks([
+      ['image', photos[10]],
+      ['video', photos[4]],
+      ['enhancer', photos[12]],
+      ['edit', photos[2]],
+      ['motion', photos[6]],
+      ['ads', teapot],
+      ['realtime', photos[13]],
+      ['nodes', photos[3]],
+    ]) +
     '</div><h2>Post-production</h2><div class="gallery">' +
-    ['video-editor', 'video-enhancer', 'audio', 'lipsync', 'recast', 'ad-studio', 'vectorize', '3d']
-      .map((id, i) =>
-        link(
-          id,
-          '<img loading="lazy" src="' +
-            photos[[3, 7, 11, 5, 10, 14, 2, 12][i]] +
-            '"><b>' +
-            badge(id) +
-            label(id) +
-            '</b>',
-        ),
-      )
-      .join('') +
+    galleryLinks([
+      ['video-editor', photos[3]],
+      ['video-enhancer', photos[7]],
+      ['audio', photos[11]],
+      ['lipsync', photos[5]],
+      ['recast', photos[10]],
+      ['ad-studio', teapot],
+      ['vectorize', photos[2]],
+      ['3d', photos[12]],
+    ]) +
     '</div></div>'
   discover({ screen, $, ico, openTool, state })
   const features = [
@@ -82,7 +84,7 @@ export function home({
       'Build a video sequence',
       'Pick keyframes, adjust timing and render a clip locally.',
       'Try the sequence editor',
-      4,
+      photos[4],
       () =>
         openTool('video', { frames: [photos[0], photos[4], photos[6]], name: 'Across the valley' }),
     ],
@@ -90,37 +92,37 @@ export function home({
       'Turn a website into a campaign',
       'Review a palette, copy and logo from saved HTML or a public site.',
       'Import brand kit',
-      14,
+      teapot,
       () => openTool('ad-studio', { importBrand: true }),
     ],
     [
       'Create a reusable workflow',
       'Combine prompts, redraws and browser effects.',
-      'Explore nodes',
-      9,
+      'See workflows',
+      photos[9],
       () => openTool('nodes'),
     ],
     [
       'Edit one region',
       'Brush over an area and preview a local change.',
       'Try region editing',
-      5,
+      photos[5],
       () => openAsset('retouch', photos[5]),
     ],
     [
       'Upscale an image',
       'Try the bundled 2× model with a local example.',
       'Open Enhancer',
-      1,
+      photos[1],
       () => openAsset('enhancer', photos[1]),
     ],
   ]
   function feature(index) {
     state.feature = index
-    const [name, caption, action, i, open] = features[index]
+    const [name, caption, action, cover, open] = features[index]
     const block = $('spotlight')
     block.style.backgroundImage =
-      'linear-gradient(0deg,#000e,transparent 90%),url("' + photos[i] + '")'
+      'linear-gradient(0deg,#000e,transparent 90%),url("' + cover + '")'
     block.innerHTML =
       '<h2>' +
       name +
@@ -192,7 +194,7 @@ export function home({
     state.cycle = cycle
     const [title, id, pic] = slides[cycle]
     $('hero').style.backgroundImage =
-      'linear-gradient(0deg,#0009,transparent 62%), url("' + photos[pic] + '")'
+      'linear-gradient(0deg,#0009,transparent 62%), url("' + pic + '")'
     $('hero').innerHTML =
       '<h1>' +
       title +

@@ -426,6 +426,7 @@ test('phone manual setup directs users to the private launcher without requestin
   await page.goto('./#image?setup=manual')
   await page.locator('#friendlyModel').selectOption('replicate')
   await expect(page.locator('#nextTitle')).toHaveText('Connect Replicate privately')
+  await expect(page.locator('#modelGuidance')).toContainText('latest desktop download')
   await expect(page.locator('#modelGuidance')).toContainText('Start with provider')
   await expect(page.locator('#modelGuidance')).toContainText('arrow keys to select Replicate')
   await expect(page.locator('#modelGuidance')).toContainText('Earlier downloads')

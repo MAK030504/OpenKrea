@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { builtinTools } from '../src/tools/index.js'
 
 const docs = dirname(fileURLToPath(import.meta.url))
 const screens = join(docs, 'screens')
@@ -9,6 +10,16 @@ const md = await readFile(join(docs, 'local-screen-check.md'), 'utf8')
 const rows = []
 const paths = new Set()
 const photos = []
+// Keep the route for links and search, even when the tool is renamed.
+const views = {
+  '': 'Model setup',
+  'setup=auto': 'Automatic setup',
+  'setup=manual': 'Choose a model',
+  'tab=apps': 'Run apps',
+  'tab=examples': 'Demos',
+  'tab=templates': 'Starters',
+  'tab=filters': 'Quick filters',
+}
 for (const line of md.split('\n')) {
   if (!line.startsWith('| `#')) continue
   const route = line.split('`')[1]
@@ -20,7 +31,11 @@ for (const line of md.split('\n')) {
     if (!(await stat(join(screens, 'preview', name))).isFile()) throw Error('Missing screenshot ' + name)
     photos.push(name)
   }
-  rows.push(['OpenKrea', route, ...images.map((n) => 'preview/' + n)])
+  const [tool, query] = route.slice(1).split('?')
+  const label = tool ? builtinTools[tool]?.label : views['']
+  if (!label || (query && !views[query])) throw Error('Missing screen title for ' + route)
+  const title = query ? label + ' · ' + views[query] : label
+  rows.push(['OpenKrea', route, ...images.map((n) => 'preview/' + n), title])
 }
 if (!rows.length || new Set(photos).size !== rows.length * 2)
   throw Error('Expected a distinct pair of images for each route.')

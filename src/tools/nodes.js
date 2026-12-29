@@ -10,9 +10,9 @@ export async function nodes(context) {
   screen.innerHTML = `<div class="nodeLanding projectLanding">
     <div class="banner">
       <div class="nodeDemo" aria-hidden="true"></div>
-      <h1>${badge('nodes')}Node Editor</h1>
+      <h1>${badge('nodes')}Workflows</h1>
       <p>Connect image models, local ComfyUI and browser effects to build reusable workflows.</p>
-      <button class="primary" id="workflow">New Workflow ${ico(ArrowRight)}</button>
+      <button class="primary" id="workflow">Edit this graph ${ico(ArrowRight)}</button>
     </div>
     <div class="library"><div id="projectTabs"></div></div>
   </div>`

@@ -162,12 +162,11 @@ export function modelGuide({
       if (!ready) {
         title = 'Connect ' + hostedImages[choice].name + ' privately'
         hint =
-          'Use a build with “Start with provider”. Earlier downloads may only have the standard launcher. ' +
-          'If the second launcher is missing, use Advanced or build the latest source. ' +
-          'Close the previous launcher first. Open “Start with provider” and use the arrow keys to select ' +
+          'Close any running launcher. In the latest desktop download, open “Start with provider” and use the arrow keys to select ' +
           hostedImages[choice].name +
           ' and press Enter. Paste your API key only in that window. ' +
-          'In the new tab, click Choose a model. Close the launcher to end the session.'
+          'In the new tab, click Choose a model. Close the launcher to end the session. ' +
+          'Earlier downloads may lack this launcher. Get the latest desktop app or use Advanced.'
       }
     } else if (!status) {
       title = 'Want to generate images?'

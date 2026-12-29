@@ -40,12 +40,12 @@ export function geometry({
           <img id="meshBefore" alt="Original" class="entryBefore">
           <span>Image</span><button id="meshHandle">3D relief ↻</button>
           <input type="range" min="0" max="100" value="50" aria-label="Compare 3D relief" id="meshCompare">
-          <button id="meshUpload">${ico(Upload)} Upload a picture</button>
+          <button id="meshUpload">${ico(Upload)} Pick a photo</button>
         </div>
         <div class="reliefPrompt">
           <label for="toMesh">Or start with words</label>
           <textarea id="toMesh" rows="2" maxlength="1100" placeholder="A cobalt enamel flower with a golden center"></textarea>
-          <div><button id="meshPick">Choose from Files</button><button id="meshSubmit">Upload an image</button></div>
+          <div><button id="meshPick">Choose from Files</button><button id="meshSubmit">Choose a photo</button></div>
         </div>
         <p id="meshHint"></p>
         ${meshPage ? '<a class="meshJobs" href="#mesh?provider=fal">Review recent TRELLIS jobs ↗</a>' : ''}

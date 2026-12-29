@@ -39,6 +39,26 @@ function check(input) {
   if (input.images !== undefined && (!Array.isArray(input.images) || input.images.length > 1))
     throw Error('Add at most one starting picture.')
 }
+// This GGUF has a 16-channel Wan 2.1 input and no VACE patch weight.
+// Keep text-only jobs off the reference encoder entirely. For a still, use
+// the Wan-compatible first-frame mask exposed by the separate ComfyUI server.
+const blankVideo = 'EmptyHunyuanLatentVideo'
+const firstFrame = 'CosmosPredict2ImageToVideoLatent'
+const noPicture = 'Update ComfyUI to use a starting picture, or remove the picture and try again.'
+function compactGraph(prompt, uploaded) {
+  const { width, height, length, batch_size, vae, positive, negative } = prompt['109'].inputs
+  const shape = { width, height, length, batch_size }
+  prompt['109'] = uploaded
+    ? { class_type: firstFrame, inputs: { ...shape, vae, start_image: ['73', 0] } }
+    : { class_type: blankVideo, inputs: shape }
+  Object.assign(prompt['108'].inputs, { positive, negative, latent_image: ['109', 0] })
+  delete prompt['118']
+  prompt['119'] = {
+    class_type: 'VAEDecodeTiled',
+    inputs: { samples: ['108', 0], vae, tile_size: 512, overlap: 64, temporal_size: 16, temporal_overlap: 4 },
+  }
+}
+
 export function composeWan(input, uploaded, platform = process.platform, variant = 'standard') {
   check(input)
   const prompt = structuredClone(graph)
@@ -52,6 +72,8 @@ export function composeWan(input, uploaded, platform = process.platform, variant
     delete prompt['109'].inputs.reference_image
   }
   if (variant === 'compact') {
+    if (input.images?.length && !uploaded) throw Error('Choose the reference picture again.')
+    compactGraph(prompt, uploaded)
     prompt['113'] = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: compactWan.files[0].name } }
     prompt['127'] = {
       class_type: 'CLIPLoaderGGUF',
@@ -63,8 +85,8 @@ export function composeWan(input, uploaded, platform = process.platform, variant
 }
 const options = (spec) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options || [])
 async function compactLoaders(call, vaeNames) {
-  const [model, text] = await Promise.all(
-    ['UnetLoaderGGUF', 'CLIPLoaderGGUF'].map(
+  const [model, text, empty, decoder, start] = await Promise.all(
+    ['UnetLoaderGGUF', 'CLIPLoaderGGUF', blankVideo, 'VAEDecodeTiled', firstFrame].map(
       async (name) => (await call(base + '/object_info/' + name, {}, 3500).catch(() => null))?.[name],
     ),
   )
@@ -73,12 +95,17 @@ async function compactLoaders(call, vaeNames) {
   if (
     !model?.output?.includes('MODEL') ||
     !text?.output?.includes('CLIP') ||
+    !empty?.input?.required ||
+    !decoder?.input?.required ||
     !unets ||
     !clips ||
     !options(text.input.required.type).includes('wan')
   )
     return
+  const supportsReference = Boolean(start?.input?.optional?.start_image)
   return {
+    supportsReference,
+    referenceMode: supportsReference ? 'first-frame' : 'none',
     installed: [unets, clips, vaeNames].every((spec, i) => options(spec).includes(compactWan.files[i].name)),
     variant: 'compact',
     name: compactWan.name,
@@ -105,13 +132,23 @@ export async function inspectWan(hw, call = request) {
       }),
     ),
   )
-  if (classes.some((name) => !nodes[name]) || !options(nodes.CLIPLoader.type).includes('wan'))
-    return { ...result, reason: 'Update ComfyUI to add support for this video model, then restart it.' }
-  result.installed = [nodes.UNETLoader.unet_name, nodes.CLIPLoader.clip_name, nodes.VAELoader.vae_name].every(
-    (spec, i) => options(spec).includes(wan.files[i].name),
-  )
-  // Keep already installed standard weights, including the shared VAE.
-  if (!result.installed) Object.assign(result, await compactLoaders(call, nodes.VAELoader.vae_name))
+  const unsupported = { ...result, reason: 'Update ComfyUI to add support for this video model, then restart it.' }
+  const standardOnly = ['WanVaceToVideo', 'TrimVideoLatent', 'VAEDecode', 'UNETLoader', 'CLIPLoader']
+  if (classes.some((name) => !standardOnly.includes(name) && !nodes[name])) return unsupported
+  const standard = standardOnly.every((name) => nodes[name]) && options(nodes.CLIPLoader.type).includes('wan')
+  if (standard) {
+    result.installed = [nodes.UNETLoader.unet_name, nodes.CLIPLoader.clip_name, nodes.VAELoader.vae_name].every(
+      (spec, i) => options(spec).includes(wan.files[i].name),
+    )
+    result.supportsReference = true
+    result.referenceMode = 'guide'
+  }
+  // Prefer installed standard weights. A compact setup needs no VACE-specific nodes.
+  if (!result.installed) {
+    const compact = await compactLoaders(call, nodes.VAELoader.vae_name)
+    if (!compact && !standard) return unsupported
+    if (compact) Object.assign(result, compact)
+  }
   const fits = hw.unified ? hw.memoryGB >= 24 : hw.memoryGB >= 16 && hw.vramGB >= 12
   const needed = Math.ceil(result.gb) + 1
   const room = Number.isFinite(hw.diskGB) && hw.diskGB >= needed
@@ -191,6 +228,7 @@ export function createWan({
       return { installing: true, progress: 0, model: wan.id }
     }
     if (!report.ready) throw Error(report.reason)
+    if (picture && report.supportsReference === false) throw Error(noPicture)
     const queue = await call(base + '/queue')
     if (
       !Array.isArray(queue.queue_running) ||

@@ -40,7 +40,7 @@ for (const width of [1440, 390])
       await p.setViewportSize({ width, height: width === 390 ? 844 : 900 })
       const calls = await setup(p, baseURL)
       const button = p.locator('#meshSubmit')
-      await expect(button).toHaveText('Upload an image')
+      await expect(button).toHaveText('Choose a photo')
       const stage = await p.locator('#meshStage').boundingBox()
       if (width === 1440) expect(stage).toEqual({ x: 732, y: 112, width: 504, height: 504 })
       else {

@@ -70,7 +70,7 @@ export async function moodboards(context) {
     <div class="nodeLanding boardWelcome" id="boardWelcome">
       <div class="banner">
         <div class="boardCollage" aria-hidden="true"></div>
-        <h1>${badge('moodboards')}Moodboards</h1>
+        <h1>${badge('moodboards')}Photo boards</h1>
         <p>Collect up to 250 references on a board. Find a shared palette, compare colors and send the collection to Image or turn a short sequence into a video. You choose what to share online.</p>
         <button class="primary" id="startBoard">${ico(Plus)}Start a board</button>
       </div>
@@ -78,12 +78,12 @@ export async function moodboards(context) {
     </div>
     <div class="boardStudio">
       <div class="boardHeader">
-        <div class="nodeTabs"><button id="browseGallery">Images</button><button id="browseBoards">Moodboards</button><a href="#feed">Community</a></div>
+        <div class="nodeTabs"><button id="browseGallery">Pictures</button><button id="browseBoards">My boards</button><a href="#feed">Community</a></div>
         <div class="row"><button id="undoBoard">Undo</button><button id="redoBoard">Redo</button><button id="showPresets">Starter boards</button><button id="newBoard">New board</button></div>
       </div>
       <div class="row boardSearch">
-        <input type="search" placeholder="Search gallery" aria-label="Search gallery" id="gallerySearch">
-        <button id="visualSearch">Search by color</button>
+        <input type="search" placeholder="Find by title" aria-label="Find by title" id="gallerySearch">
+        <button id="visualSearch">Match colors</button>
         <button id="semanticWords">Search by meaning</button>
         <button id="semanticImage">Match subject</button>
         <button id="stopMatch" hidden>Stop search</button>

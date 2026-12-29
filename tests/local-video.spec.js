@@ -241,3 +241,22 @@ test('Compact local video offers only the selected pack and waits for consent', 
   await action(page, 'close').click()
   expect(calls).toEqual([{ action: 'inspect', model }])
 })
+
+test('the video setup explains first-frame and text-only support before submission', async ({ page }) => {
+  let first = true
+  const calls = await setup(page, () => ({
+    ...ready,
+    supportsReference: first,
+    referenceMode: first ? 'first-frame' : 'none',
+  }))
+  await page.locator('#localVideo').click()
+  await expect(action(page, 'guidance')).toContainText('opening frame')
+  await expect(action(page, 'file')).toBeEnabled()
+  first = false
+  await action(page, 'check').click()
+  await expect(action(page, 'guidance')).toContainText('Text only')
+  await expect(action(page, 'file')).toBeDisabled()
+  await expect(action(page, 'upload')).toBeDisabled()
+  await expect(action(page, 'run')).toBeVisible()
+  expect(calls).toEqual(Array(2).fill({ action: 'inspect', model }))
+})

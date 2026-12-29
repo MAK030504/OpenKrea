@@ -52,7 +52,7 @@ try {
   async function inspect(width) {
     const page = await browser.newPage({
       viewport: { width, height: width === 1440 ? 900 : 844 },
-      deviceScaleFactor: 0.72,
+      deviceScaleFactor: 1,
       isMobile: width === 390,
       hasTouch: width === 390,
     })
@@ -61,13 +61,15 @@ try {
     for (const route of routes) {
       current = route
       await page.goto(base + route, { waitUntil: 'domcontentloaded' })
+      const tool = route.slice(1).split('?')[0] || 'home'
+      await page.locator('body[data-tool="' + tool + '"]').waitFor({ timeout: 8000 })
       await page.waitForTimeout(360)
       await page.evaluate(() => {
         window.scrollTo(0, 0)
         return document.fonts.ready
       })
       const result = await page.evaluate(() => ({
-        text: document.body.innerText.trim().slice(0, 180),
+        text: document.querySelector('#desk')?.innerText.trim().slice(0, 180),
         width: document.documentElement.scrollWidth,
       }))
       if (!result.text || /This page (stopped working|does not exist)/i.test(result.text))
@@ -80,12 +82,14 @@ try {
           .replace(/[^a-z0-9-]/gi, '-') || 'landing'
       await page.screenshot({
         path: join(output, label + '-' + width + '.jpg'),
-        quality: 76,
+        quality: 85,
         animations: 'disabled',
       })
     }
+    await page.close()
   }
-  await Promise.all([inspect(1440), inspect(390)])
+  await inspect(1440)
+  await inspect(390)
   console.log(routes.length + ' routes at 1440 and 390 pixels. Captures in ' + output)
   if (issues.length) {
     console.error(issues)

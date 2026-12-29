@@ -1,4 +1,44 @@
 import { test, expect } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+
+test('campaign previews and starter kit use the locally generated teapot', async ({
+  page,
+  baseURL,
+}) => {
+  const { calls } = await mock(page, baseURL)
+  await page.goto('./#home')
+  const previews = page.locator('.gallery a:is([href="#ads"], [href="#ad-studio"]) img')
+  await expect(previews).toHaveCount(2)
+  const [ad, kit] = await previews.evaluateAll((images) => images.map((el) => el.src))
+  expect(ad).toBe(kit)
+  expect(new URL(ad).origin).toBe(new URL(baseURL).origin)
+  const receipt = JSON.parse(await readFile(new URL('../docs/runs/image/receipt.json', import.meta.url)))
+  const response = await page.request.get(ad)
+  expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(receipt.sha256)
+  await page.goto('./#ad-studio')
+  const preview = page.locator('.kitFrames canvas').first()
+  await expect(preview).toBeVisible()
+  const match = await preview.evaluate(async (canvas, url) => {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const expected = document.createElement('canvas')
+    expected.width = canvas.width
+    expected.height = canvas.height
+    const scale = Math.max(canvas.width / image.width, canvas.height / image.height)
+    expected.getContext('2d').drawImage(
+      image, (canvas.width - image.width * scale) / 2, (canvas.height - image.height * scale) / 2,
+      image.width * scale, image.height * scale,
+    )
+    // This strip is above both the title and the gradient and has no saved logo.
+    const strip = (c) => c.getContext('2d').getImageData(0, 0, c.width, 40).data
+    const pixels = strip(expected)
+    return strip(canvas).every((value, i) => value === pixels[i])
+  }, ad)
+  expect(match).toBe(true)
+  expect(calls).toEqual([])
+})
 
 const html = `<title>Example</title><meta property="og:site_name" content="Cloud &amp; Sky">
 <meta name=theme-color content="#39f"><meta name=description content="Summer travel">
@@ -38,7 +78,7 @@ async function mock(page, baseURL, success = true) {
   return { calls, png }
 }
 
-test('website and logo each require an action, imported copy persists and reaches Ad Studio', async ({
+test('website and logo each require an action, imported copy persists and reaches Ad layouts', async ({
   page,
   baseURL,
 }) => {
@@ -150,7 +190,6 @@ for (const width of [1440, 390]) {
     await expect(page.locator('.kitFrames canvas').last()).toBeInViewport()
     const download = page.waitForEvent('download')
     await page.locator('[data-zip]').click()
-    const { readFile } = await import('node:fs/promises')
     const { unzipSync, strFromU8 } = await import('fflate')
     const archive = unzipSync(await readFile(await (await download).path()))
     const settings = strFromU8(archive['campaign.json'])

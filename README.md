@@ -13,9 +13,7 @@
 
 <div align="center">
 
-[![Apache-2.0](https://img.shields.io/badge/Open_Source-Apache_2.0-1C7DFF?style=flat-square&labelColor=08080A)](LICENSE)
-[![ComfyUI](https://img.shields.io/badge/ComfyUI-Local_GPU-FFFFFF?style=flat-square&labelColor=141418)](#use-your-own-gpu)
-[![Discord](https://img.shields.io/badge/Discord-Join_Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ETFn9MzWvG)
+[Apache-2.0](LICENSE) · [ComfyUI on your GPU](#use-your-own-gpu) · [Join the Discord community](https://discord.gg/ETFn9MzWvG)
 
 [**Open the studio**](https://imagine-art.github.io/OpenKrea/) · [**Get the local app**](https://github.com/imagine-art/OpenKrea/releases/latest) · [Browse desktop and mobile screens](https://imagine-art.github.io/OpenKrea/screen-guide/)
 
@@ -33,7 +31,9 @@
 | [Packaged launcher](https://github.com/imagine-art/OpenKrea/releases/latest) | Choose the archive for your operating system and unzip it. **Start OpenKrea** opens a browser with the local runner connected. ComfyUI and large models are separate installations. The launcher scripts are unsigned. |
 | [Source checkout](#start-drawing) | The development server runs the browser app. Follow the Advanced steps below to run a paired launcher from your own build. |
 
-The latest ZIP during the 29 December tests predated **Start with provider**. The instructions here describe the current source. Check which launchers are in your extracted folder before choosing a method.
+The [29 December desktop ZIPs](https://github.com/imagine-art/OpenKrea/releases/tag/studio-2026.12.29.2) include **Start OpenKrea** for local models and **Start with provider** for a private session with your own API key. Both launchers opened from a clean Apple Silicon Mac download. The Linux archive passed its startup check in CI. The Windows and Intel Mac archives still need native startup tests.
+
+That release calls **Workflows** the **Node Editor**, **Starters** the **Templates** tab and **Photo boards** the **Moodboards** tool. The links in this guide use the same addresses in both versions.
 
 The website, development server and launcher use separate browser storage. Reopen the same browser profile and local address for your files. Export projects before moving between them.
 
@@ -45,8 +45,8 @@ These results came from the production web build and the local launcher run from
 |---|---|---:|
 | [Image → Z-Image Turbo](#use-your-own-gpu) | [Native 768 × 768 PNG](docs/runs/image/output.png) generated on this Mac and [saved in Files](docs/runs/image/screen.png) | 58.97 s |
 | [Image → Mini Pixel Art](#make-a-pixel-icon) | [16 × 16 icon](docs/runs/sprite/output.png) generated in the browser | 3.88 s |
-| [Node Editor → Pocket icons](docs/creative-tools.md#pocket-icons) | [Saved workflow](docs/runs/workflow/screen.png) reopened, generated a 16 × 16 icon, increased saturation and [exported a 1024 × 1024 canvas](docs/runs/workflow/output.png) | 3.89 s |
-| [Remove background → Find subject](docs/creative-tools.md#cut-out-a-subject) | [Transparent PNG](docs/runs/subject/output.png) with a U²-NetP subject mask | 1.36 s |
+| [Workflows → Starters → Pocket icons](docs/creative-tools.md#pocket-icons) | [Saved workflow](docs/runs/workflow/screen.png) reopened, generated a 16 × 16 icon, increased saturation and [exported a 1024 × 1024 canvas](docs/runs/workflow/output.png) | 3.89 s |
+| [Cut out a subject → Find subject](docs/creative-tools.md#cut-out-a-subject) | [Transparent PNG](docs/runs/subject/output.png) with a U²-NetP subject mask | 1.36 s |
 | [Text to speech](https://imagine-art.github.io/OpenKrea/#speech) | [Kokoro WAV](docs/runs/speech/output.wav) generated and played through to the end | 11.42 s |
 
 The [full-size image check](tests/local-image.mjs) compared the PNG in Files after a reload with the original model response. Every byte matched. The [prompt](docs/runs/image/receipt.json) asked for a cobalt teapot. The model produced a white one.
@@ -63,13 +63,13 @@ The [local video setup](docs/runs/local-video/inspect-1440.png) reached the down
 | --- | --- |
 | ![Painted flowers next to a live print preview](docs/screens/preview/realtime-1440.jpg) | ![Video composition, camera tools and reusable sequence example](docs/screens/preview/video-1440.jpg) |
 | [Creative agent](docs/creative-tools.md#choosing-a-model-or-creative-brief) | [Brand kit](docs/creative-tools.md#website-and-html-brand-import) |
-| ![Local creative briefs with a template gallery](docs/screens/preview/agent-1440.jpg) | ![Product campaign in square, vertical and landscape formats](docs/screens/preview/ad-studio-1440.jpg) |
+| ![Local creative briefs with a template gallery](docs/screens/preview/agent-1440.jpg) | ![Teapot campaign in square, vertical and landscape formats](docs/screens/preview/ad-studio-1440.jpg) |
 
-[![OpenKrea Node Editor showing the current drawing, a cyanotype filter and its output](docs/screens/preview/nodes-1440.jpg)](docs/creative-tools.md#node-editor)
+[![OpenKrea Workflows showing the current drawing, a cyanotype filter and its output](docs/screens/preview/nodes-1440.jpg)](docs/creative-tools.md#node-editor)
 
-Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the eleven templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
+Choose **Workflows → Edit this graph** to open the connected cards in the banner. **Demos** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the eleven templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
 
-With a graph open, **Save graph** keeps an editable copy in this browser. Reopen it from **Projects** and select **Run graph**. Each card shows its progress. [Stop, resume or retry a failed step](docs/creative-tools.md#track-and-resume-a-workflow) to reuse unchanged results.
+With a graph open, **Save graph** keeps an editable copy in this browser. Reopen it from **My graphs** and select **Run graph**. Each card shows its progress. [Stop, resume or retry a failed step](docs/creative-tools.md#track-and-resume-a-workflow) to reuse unchanged results.
 
 Use **Select** to group cards or attach a private project note. **App form** lets you name inputs and outputs, choose default settings and reorder fields. **Save as app** creates a locked local version with its own run history. [Design and share a form](docs/creative-tools.md#design-an-app-form).
 
@@ -83,7 +83,7 @@ Open [Text to speech](https://imagine-art.github.io/OpenKrea/#speech), enter an 
 
 In the local app, [Video → Local video](docs/creative-tools.md#local-video) checks whether this computer can run Wan 2.1 VACE. The test Mac offered a 4.5 GB compact download. The standard version is 11.3 GB. A full model render is still unverified. The paid Wan draft opens separately.
 
-Open [Image to video](docs/creative-tools.md#start-from-a-picture) to compare a camera move with a still, edit the shot in the browser or prepare a local or paid video draft.
+Open [Animate a photo](docs/creative-tools.md#start-from-a-picture) to compare a camera move with a still, edit the shot in the browser or prepare a local or paid video draft.
 
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
@@ -139,7 +139,7 @@ The browser keeps one current canvas per origin. Save a project file before clea
 
 ## Explore references and change part of an image
 
-1. From **Home**, search the gallery by title or select **Search by image** to rank examples and Files by color layout. **Moodboards** offers six original starter boards. Collect up to 250 pictures, sample a palette, rearrange images, export a PNG or send the sheet to Image. **Make video** uses the first 16 in order.
+1. From **Home**, search the gallery by title or select **Match colors** to rank examples and Files by color layout. **Photo boards** has six original starter boards. Collect up to 250 pictures, sample a palette, rearrange images, export a PNG or send the sheet to Image. **Make video** uses the first 16 in order.
 2. In **Image**, choose **Image prompt** or drop a reference. Add a second image to adjust the blend. Click the mix thumbnail to download the crop, or choose **Edit mix** for browser adjustments. Styles append visible text to the prompt.
 3. With ComfyUI connected, use the sliders button for a seed and one to four variations. Set the aspect ratio and redraw strength, then generate. Results appear in Image and Files.
 4. From Files choose **Region**. Paint, draw a rectangle or tap **Wand** to select a connected color. Apply Heal, Blur, Pixelate, Tint or Monochrome. **AI redraw** sends a selection mask to local ComfyUI. The browser preserves unselected pixels. For several changes choose **Add selection to list** after each one and **Apply list** when ready. Pick an earlier revision to branch from it. Save your chosen revision before changing tools.
@@ -152,7 +152,7 @@ The browser keeps one current canvas per origin. Save a project file before clea
 
 Open [Choose a model](https://imagine-art.github.io/OpenKrea/#image?setup=manual), select **Mini Pixel Art** and click **Use Mini Pixel Art**. Describe one object in a few English words and press Enter. The first run can download 36 MB. Your prompt stays in the browser. Find the native 16 × 16 PNG in **Files**.
 
-[See the saved result](docs/runs/sprite/screen.png) or try [Node Editor → Templates → Pocket icons](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates). This three-step workflow makes a pixel image, adjusts its saturation and saves a 1024 × 1024 canvas. [See the completed workflow](docs/runs/workflow/screen.png).
+[See the saved result](docs/runs/sprite/screen.png) or try [Workflows → Starters → Pocket icons](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates). This three-step workflow makes a pixel image, adjusts its saturation and saves a 1024 × 1024 canvas. [See the completed workflow](docs/runs/workflow/screen.png).
 
 ## Use your own GPU
 
@@ -204,9 +204,9 @@ Z-Image Turbo uses [separate model, text encoder and VAE files](runtime/workflow
 
 ## Generate from text with your own API key
 
-**Start with provider** is available in builds from current source. The older [download](https://github.com/imagine-art/OpenKrea/releases/latest) may only include **Start OpenKrea**. To use the private prompt from source, follow the [source setup](#start-drawing) through installing runtime dependencies, then run `node runtime/launch.mjs --with-provider` from the repository root. The provider controls were tested with simulated credentials and requests.
+Use **Start with provider** in a [desktop download](https://github.com/imagine-art/OpenKrea/releases/latest). For a source checkout, follow the [source setup](#start-drawing) through installing runtime dependencies, then run `node runtime/launch.mjs --with-provider` from the repository root. The provider controls were tested with simulated credentials and requests.
 
-1. Close any running launcher. In an archive that includes the second launcher, open **Start with provider.command** on Mac, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. If you started the private prompt from source, go straight to step 2.
+1. Close any running launcher. Open **Start with provider.command** on Mac, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. If you started the private prompt from source, go straight to step 2.
 2. Select **fal**, **Replicate** or **ImagineArt** with the arrow keys and press Enter. Paste your own API key in the masked launcher prompt, then press Enter. Keep this window open while you work. The browser does not need your API key.
 3. In the tab that opens, click **Choose a model**. Check the preselected provider, then click **Use**. Choosing **Use the best model for my computer** keeps automatic setup free.
 4. Write a prompt and review the request. Image and Realtime send your prompt only after confirmation. The canvas stays on your device. Your provider may charge you. Check your account history before retrying a timeout.
@@ -230,7 +230,7 @@ Keep provider keys in the runner environment. Pair only with a trusted studio pa
 
 </details>
 
-To use a provider in a workflow, open **Node Editor → Templates → Hosted print** or **Provider comparison**. Choose **Prompts** to edit each model and its text. **Run graph** asks you to review each new paid request separately. Files keeps the original image and prompt. You can adjust downstream filters and reuse the result while the graph stays open. [Learn how to mix hosted images with local ComfyUI and saved apps](docs/creative-tools.md#hosted-images-in-workflows).
+To use a provider in a workflow, open **Workflows → Starters → Hosted print** or **Provider comparison**. Choose **Prompts** to edit each model and its text. **Run graph** asks you to review each new paid request separately. Files keeps the original image and prompt. You can adjust downstream filters and reuse the result while the graph stays open. [Learn how to mix hosted images with local ComfyUI and saved apps](docs/creative-tools.md#hosted-images-in-workflows).
 
 ## Use a private Colab notebook
 
@@ -272,16 +272,18 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 - **Realtime** captures a webcam or shared screen. **Enhancer** offers tiled neural upscaling and optional prompt-guided ComfyUI details with color matching. **Files** supports named collections and ZIP handoff.
 - **Home** has ten brief templates, a searchable local image gallery and 16 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
-- **Node Editor → Templates** has eleven starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
+- **Workflows → Starters** includes eleven editable graphs. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
 - **Creative agent** stores separate chats in this browser. Try the optional local English writer (367 MB on first use) or connect Ollama. Open the reply as an editable Image or Video draft. [Writer controls and limits](docs/creative-tools.md#writing-with-agent). **Video** turns an ordered moodboard into a sequence with camera keyframes, transitions and optional soundtracks. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
 
-- **Video Editor** and **Video Enhancer** trim, resize and grade clips in the browser. Save frames and rendered clips to Files. **Ad Studio → Import from website** builds an editable [brand kit](docs/creative-tools.md#website-and-html-brand-import) from a public CORS-enabled site or saved HTML. Review the text, colors and optional logo, then create one ad or export three sizes. **Video Lipsync** and **Video Recast** require a paired provider and explicit permission.
+- **Video Editor** and **Video Enhancer** trim, resize and grade clips in the browser. Save frames and rendered clips to Files. **Ad layouts → Import from website** builds an editable [brand kit](docs/creative-tools.md#website-and-html-brand-import) from a public CORS-enabled site or saved HTML. Review the text, colors and optional logo, then create one ad or export three sizes. **Video Lipsync** and **Video Recast** require a paired provider and explicit permission.
 
 Open work includes shared team accounts, hosted workflow apps, native video training, arbitrary provider nodes, multi-view 3D reconstruction and model-specific controls. The browser tests use synthetic camera, microphone and screen inputs. Physical device capture and signed-in Krea screens remain unverified.
 
 - [Screen map](docs/screen-map.md) and [reuse blueprint](docs/reuse-research.md)
 - [Repository and product sources](docs/reuse-sources.md)
+- [Artwork, samples, screen captures and licenses](docs/media-sources.md)
+- [Wording review and coverage](docs/content-review.md)
 - [Runtime options and hardware research](docs/runtime-options.md)
 
 OpenKrea is part of [ImagineArt’s open-source ecosystem](https://oss.imagine.art). The project is independent of Krea AI. OpenKrea code is licensed under [Apache-2.0](LICENSE). [Third-party components](public/third-party-notices.txt), model weights and provider services have separate terms. [Brand kit](docs/brand/README.md)

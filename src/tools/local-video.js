@@ -40,7 +40,7 @@ export function localVideo(
         <label>Seed<input name="seed" type="number" min="0" max="2147483647" placeholder="Random"></label>
       </div>
       <div class="row"><img hidden alt="Reference preview"><button type="button" data-file>Choose image</button><button type="button" data-upload>Upload</button><button type="button" data-remove hidden>Remove</button></div>
-      <small>Optional reference. It guides the scene without fixing the first frame.</small>
+      <small data-guidance>Optional picture. Check this computer to see how it will be used.</small>
     </fieldset>
     <p role="status" aria-live="polite"></p><progress max="100" hidden></progress>
     <div class="row"><button class="primary" data-run hidden>Generate</button>
@@ -84,7 +84,8 @@ export function localVideo(
   const note = (message) => {
     status.textContent = message
   }
-  let timer,
+  let supportsPicture = true,
+    timer,
     revision = 0,
     imageVersion = 0,
     objectURL
@@ -182,6 +183,13 @@ export function localVideo(
       if (!active(current)) return
       if (model.model !== 'wan-t2v' || model.license !== 'Apache-2.0')
         throw Error('Update the local app.')
+      supportsPicture = model.supportsReference !== false
+      find('file').disabled = find('upload').disabled = !supportsPicture
+      find('guidance').textContent = !supportsPicture
+        ? 'Text only. Update ComfyUI to add a picture, or remove the picture to continue.'
+        : model.referenceMode === 'first-frame'
+          ? 'Add a picture to set the opening frame. It will be cropped to fit the selected shape.'
+          : 'An optional picture guides the scene. The first frame may look different.'
       find('model').textContent = model.name + ' · Apache 2.0 · Silent MP4'
       buttons(model.ready ? 'ready' : model.canInstall ? 'available' : 'retry')
       if (model.canInstall) install.textContent = 'Download ' + model.gb + ' GB'
@@ -273,6 +281,7 @@ export function localVideo(
     updateForm()
     const text = state.videoPrompt.trim()
     if (!text) return note('Describe the movement first.')
+    if (draft.frame && !supportsPicture) return note('Remove the picture or update ComfyUI and check again.')
     const current = ++revision
     const seed =
       draft.seed === '' ? crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648 : +draft.seed

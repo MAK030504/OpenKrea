@@ -31,7 +31,7 @@ for (const width of [1440, 390])
   test('voice examples, draft privacy, local take and mixer at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
     await page.goto('./#audio')
-    await expect(page.locator('.soundHeading h1')).toHaveText('Voiceover')
+    await expect(page.locator('.soundHeading h1')).toHaveText('Narration')
     const geometry = await page.locator('.soundSpace').evaluate((el) => {
       const rect = (selector) => el.querySelector(selector).getBoundingClientRect()
       return {

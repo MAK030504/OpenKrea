@@ -40,7 +40,7 @@ for (const width of [1440, 390]) {
       await p.goto('./#apps/vectorize')
       await expect(p.locator('#vectorInfo')).toContainText('paths')
       await p.evaluate(() => document.fonts.ready)
-      const button = p.getByRole('button', { name: 'Upload image', exact: true })
+      const button = p.getByRole('button', { name: 'Add a picture', exact: true })
       const bounds = await button.boundingBox()
       expect([bounds.width, bounds.height]).toEqual([179, 44])
       expect(Math.abs(bounds.y - (width === 390 ? 244 : 437))).toBeLessThan(6)

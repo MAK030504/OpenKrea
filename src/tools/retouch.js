@@ -58,7 +58,7 @@ export async function retouch({
         <section id="regionBatch" hidden><b>Edits in order</b><ol></ol><button id="runRegions">Apply list</button></section>
         <button id="regionKeep">Save to Files</button>
         <button id="regionDownload">Download PNG</button>
-        <div class="regionModes"><button id="regionEnhance">Enhance</button><button id="regionVideo">Image to video</button></div>
+        <div class="regionModes"><button id="regionEnhance">Enhance</button><button id="regionVideo">Animate a photo</button></div>
       </section>
     </div>`
   const stage = $('regionCanvas'),

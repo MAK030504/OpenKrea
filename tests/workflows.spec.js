@@ -51,7 +51,7 @@ async function pair(page, provider = 'comfyui') {
 }
 async function template(page, name) {
   await page.goto('./#nodes')
-  await button(page, 'Templates').click()
+  await button(page, 'Starters').click()
   await page.locator('.nodeTiles button').filter({ hasText: name }).click()
   await expect(page.locator('.graphDesk [role=status]')).toContainText('Run graph')
 }
@@ -67,7 +67,7 @@ test('mobile bottom navigation, brief templates and More search open real tools'
     width: 358,
     height: 48,
   })
-  await page.locator('.briefCard').filter({ hasText: 'Camera moves' }).click()
+  await page.locator('.briefCard').filter({ hasText: 'Lakeside shots' }).click()
   await expect(page.locator('#brief')).toHaveValue(/lakeside/)
   await page.locator('#rail [data-tool=video]').click()
   await expect(page).toHaveURL(/#video$/)
@@ -89,7 +89,7 @@ test('model search opens settings for the installed checkpoint without submittin
   await page.getByLabel('Model provider').selectOption('ComfyUI')
   await expect(page.locator('.modelTile')).toHaveCount(3)
   await expect(page.locator('.modelTile').first()).toContainText('Z-Image Turbo')
-  await page.getByLabel('Search models').fill('sdxl')
+  await page.getByLabel('Model or provider').fill('sdxl')
   await page.locator('.modelTile').click()
   await expect(page.locator('#provider')).toHaveValue('comfyui')
   await page.locator('#modelAdvanced summary').click()
@@ -237,7 +237,7 @@ test('Agent category selection and separate local chats survive reload', async (
   await pair(page)
   await page.locator('#agentConnect').click()
   await expect(page.locator('#agentModel')).toHaveValue('local')
-  await page.locator('.agentFilters').getByText('Marketing').click()
+  await page.locator('.agentFilters').getByText('Campaigns').click()
   await expect(page.locator('.templateGrid button')).toHaveCount(2)
   await page.locator('.templateGrid button').first().click()
   await page.locator('#askAgent').click()

@@ -36,7 +36,7 @@ export async function removeBackground(ctx) {
   const cut = edgeMask(source)
   if (!src)
     return assetEntry(ctx, {
-      title: 'Background remover',
+      title: 'Subject cutout',
       subtitle:
         'Cut out a subject against a plain background. Refine the edges and download a transparent PNG on this device.',
       detail: 'PNG, JPEG or WebP · Up to 25 MB · 2048 px longest edge',
@@ -55,7 +55,7 @@ export async function removeBackground(ctx) {
     <div class="row"><button data-undo>Undo</button><button data-redo>Redo</button><button data-original>Original</button><button data-clear>Reset</button></div>
   </section>
   <section class="cutoutProps">
-    <h2>Background remover</h2>
+    <h2>Subject cutout</h2>
     <p>Tap a color to remove a plain backdrop. For a busy background, let the model find your subject.</p>
     <button data-subject>Find subject · 4.6 MB on first use</button>
     <p role="status"></p>

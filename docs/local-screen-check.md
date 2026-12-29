@@ -6,9 +6,9 @@ Chrome loaded the production build from a project subdirectory on a loopback ser
 
 ## Search the screenshots
 
-Open [guide.html](screens/guide.html) from a local checkout. Search by route and use the arrow keys to switch screens. **Copy route** gives you the fragment to append to a studio URL. The guide reads its images from this folder and works offline.
+Open [guide.html](screens/guide.html) from a local checkout. Search by tool name or route and use the arrow keys to switch screens. For instance, **Workflows** lists the library and four tabs. **Starters** and `#nodes?tab=templates` both find the same tab. **Copy route** gives you the fragment to append to a studio URL. The guide reads its images from this folder and works offline.
 
-The Pages workflow also includes the guide under `screen-guide/`, with a button to open each route. To prepare a site manually, build the production app first and then run `node docs/build-screen-guide.mjs --site` from the repository root. After changing the screenshot table, run `node docs/build-screen-guide.mjs` to refresh the route list.
+The Pages workflow also includes the guide under `screen-guide/`, with a button to open each route. To prepare a site manually, build the production app first and then run `node docs/build-screen-guide.mjs --site` from the repository root. After changing the screenshot table or tool names, run `node docs/build-screen-guide.mjs` to refresh the routes and titles from the [tool registry](../src/tools/index.js).
 
 ## Workflow checks and limits
 

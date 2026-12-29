@@ -74,7 +74,7 @@ export const builtinTools = {
   ads: {
     contract: 1,
     version: '1.2.0',
-    label: 'Ad Studio',
+    label: 'Ad layouts',
     icon: Megaphone,
     color: '#e97550',
     mount: assetEditor,
@@ -110,7 +110,7 @@ export const builtinTools = {
   nodes: {
     contract: 1,
     version: '1.4.0',
-    label: 'Node Editor',
+    label: 'Workflows',
     icon: Workflow,
     color: '#0076ed',
     mount: nodes,
@@ -151,7 +151,7 @@ export const builtinTools = {
   moodboards: {
     contract: 1,
     version: '1.0.0',
-    label: 'Moodboards',
+    label: 'Photo boards',
     icon: GalleryHorizontalEnd,
     color: '#de6962',
     acceptsAsset: true,
@@ -285,7 +285,7 @@ export const builtinTools = {
   animate: {
     contract: 1,
     version: '1.1.0',
-    label: 'Image to video',
+    label: 'Animate a photo',
     icon: Clapperboard,
     color: '#e8a229',
     async mount(ctx) {
@@ -341,7 +341,7 @@ export const builtinTools = {
   remove: {
     contract: 1,
     version: '1.1.0',
-    label: 'Remove background',
+    label: 'Cut out a subject',
     icon: Scissors,
     color: '#e36893',
     async mount(ctx) {
@@ -361,7 +361,7 @@ export const builtinTools = {
   train: {
     contract: 1,
     version: '1.2.0',
-    label: 'Train LoRA',
+    label: 'Style training',
     icon: GraduationCap,
     color: '#2a77fd',
     mount: media,

@@ -34,7 +34,7 @@ Open **Vectorize**, drag the example slider, then upload a PNG, JPEG or WebP up 
 
 ## Cut out a subject
 
-In **Background remover**, try the example, upload a PNG, JPEG or WebP (up to 25 MB), or choose an image from Files. For best results, use a plain backdrop with room around your subject. [Magic Wand](https://github.com/Tamersoul/magic-wand-js) finds areas of similar color connected to the edges. A white detail completely enclosed by a darker object stays in the picture. If nearly the entire picture matches, the tool keeps it intact.
+In **Subject cutout**, try the example, upload a PNG, JPEG or WebP (up to 25 MB), or choose an image from Files. For best results, use a plain backdrop with room around your subject. [Magic Wand](https://github.com/Tamersoul/magic-wand-js) finds areas of similar color connected to the edges. A white detail completely enclosed by a darker object stays in the picture. If nearly the entire picture matches, the tool keeps it intact.
 
 Change tolerance to select a wider or narrower range of colors. Use **Erase** and **Restore** to brush over the mask. Undo and redo keep the last ten steps. Soften the edge, leave it transparent or try a solid color or another photo behind it. Download a PNG or save a separate copy in Files. The longest edge is limited to 2048 px. This work stays in the browser. The optional paid model opens a separate form.
 
@@ -50,7 +50,7 @@ For a model-free workflow, choose **Media → Cutout**, connect an image and adj
 
 ## Organize a workflow
 
-Open **Nodes → New Workflow**. Drag between matching ports or use a card’s arrow to connect an available input or add a compatible step. Blue ports carry images. Purple ports carry text. Each input takes one wire and each output feeds up to eight inputs. For a captioned picture, connect **Image input** and **Text** to **Caption**, choose the caption position and connect **Image output**. The text is limited to 180 characters.
+Open **Workflows → Edit this graph**. Drag between matching ports or use a card’s arrow to connect an available input or add a compatible step. Blue ports carry images. Purple ports carry text. Each input takes one wire and each output feeds up to eight inputs. For a captioned picture, connect **Image input** and **Text** to **Caption**, choose the caption position and connect **Image output**. The text is limited to 180 characters.
 
 Use **Pan** to drag the canvas. Zoom with the wheel or the plus and minus buttons. With **Select** active, tap cards or drag a rectangle across them. Shift-click or drag with Control or Command to start selecting from Pan mode. Hold Space to pan while selecting. **Group** makes cards move together. Drag a card into a group to join. Alt-drag a member out to release it. Select a member and choose **Ungroup** to release them all. A **Section** outlines a set of steps and **Note** attaches a reminder. To replace a label, select its cards and enter the new text. **Clear labels** removes the selected notes and sections. **Done selecting** or Escape returns to editing.
 
@@ -63,7 +63,7 @@ Use **Pan** to drag the canvas. Zoom with the wheel or the plus and minus button
 3. Reorder inputs and outputs with the grip or arrow buttons. The grip uses [SortableJS](https://github.com/SortableJS/Sortable). Hide unwanted results while leaving at least one visible. Hidden outputs still run, including any paid steps on those branches.
 4. Choose **Apply form**, then **Save graph** to keep the editable project. **Save as app** creates a locked version. Without a custom form the app shows its standard image and prompt inputs.
 
-In **Apps**, choose a version, change the values and select **Run app**. The saved version keeps its original values. **Edit a copy** opens a new project. To create the next version of an existing app, open its original project from Nodes and choose **Save as app** again. Deleting a version retires its number.
+In **Apps**, choose a version, change the values and select **Run app**. The saved version keeps its original values. **Edit a copy** opens a new project. To create the next version of an existing app, open its original project from Workflows and choose **Save as app** again. Deleting a version retires its number.
 
 **Export app** saves the workflow, prompts and form definitions. **Import app** checks the graph, field names, permitted controls and defaults before opening a separate copy. It does not run the app. Keep app JSON files under 64,000 bytes. Check exported prompts and descriptions for private information before sharing.
 
@@ -75,11 +75,11 @@ In **Image**, open **Choose model**. **Use the best model for my computer** chec
 
 Select **Choose a model** to pick a specific image model. **Check again** refreshes the local app after starting ComfyUI. For the restricted manual choices SDXL Base and Stable Diffusion 1.5, **Review download** shows the size and terms. Choosing a different model clears consent. Downloading a checkpoint and sending a paid generation both require explicit approval. **Advanced** holds the manual pairing controls, device information, checkpoint files and provider details.
 
-For a paid provider, the [private launcher](../README.md#generate-from-text-with-your-own-api-key) is available from current source. Some earlier ZIPs contain only the standard launcher. When you open **Choose a model** from a connected private launcher, the selected service appears with its review and cost warning. Selecting the model only changes the draft. Keep credentials out of the browser.
+For a paid provider, open [**Start with provider**](../README.md#generate-from-text-with-your-own-api-key) from the [29 December desktop download](https://github.com/imagine-art/OpenKrea/releases/tag/studio-2026.12.29.2). Choose a provider and enter your key in that launcher. When you open **Choose a model** in the new browser tab, the selected service appears with its review and cost warning. Selecting the model only changes the draft.
 
 Open **Home** and filter the 16 model choices by name, use or provider. Cards lead to the matching setup panel or tool. SDXL and Stable Diffusion 1.5 select the requested checkpoint when it is installed. Check the displayed selection before applying it. A card never starts a download or a provider job. The pictures are bundled examples. In **Video**, the model button offers local camera motion, local Wan and four paid video forms. All paid submissions require review.
 
-On a phone, open the upper-left menu for **Model setup**. Use the bottom bar to switch among Home, Video, Image, Agent and More. Pick one of ten **Create with Agent** templates or enter a desktop Home brief. Review the brief in Agent and choose a local writer. **Use in Image** and **Use in Video** transfer up to 2,000 characters of the last reply as editable drafts.
+On a phone, open the upper-left menu for **Model setup**. Use the bottom bar to switch among Home, Video, Image, Agent and More. Pick one of ten **Briefs for your next shoot** templates or enter a desktop Home brief. Review the brief in Agent and choose a local writer. **Use in Image** and **Use in Video** transfer up to 2,000 characters of the last reply as editable drafts.
 
 ## Writing with Agent
 
@@ -137,7 +137,7 @@ The [desktop](runs/local-video/inspect-1440.png) and [phone](runs/local-video/in
 
 ### Start from a picture
 
-Open **Image to video** to compare a still with a browser camera move. Drop a picture onto the preview, select an upload or choose a picture from Files. Drag the divider, pause the preview and try a direction. The preview moves across a crop of your picture.
+Open **Animate a photo** to compare a still with a browser camera move. Drop a picture onto the preview, select an upload or choose a picture from Files. Drag the divider, pause the preview and try a direction. The preview moves across a crop of your picture.
 
 - **Camera · Browser** opens the chosen move in an editable sequence. You can change the timing and add a soundtrack before export.
 - **Wan 2.1 · Local** opens local video with a copy of the selected picture as a reference. Review the movement prompt, size and duration before choosing Generate.
@@ -145,7 +145,7 @@ Open **Image to video** to compare a still with a browser camera move. Drop a pi
 
 ## Video sequences
 
-1. Choose **Video → Create sequence**, **Try example**, or **Moodboards → Make video**. The sequence takes the first 16 available images in board order. **Start sequence** in Video Editor captures the current graded frame. **Build sequence** in Motion and Video starts from the original still.
+1. Choose **Video → Create sequence**, **Try example**, or **Photo boards → Make video**. The sequence takes the first 16 available images in board order. **Start sequence** in Video Editor captures the current graded frame. **Build sequence** in Motion and Video starts from the original still.
 2. Add, upload, duplicate, replace or reorder up to 16 pictures. A shot lasts 1–10 seconds. Choose a camera preset, or adjust **Start** and **End** zoom and crop position. Pan controls move only when the image extends past the crop. Add an optional caption. A cut, half-second wipe or dissolve leads into the next shot.
 3. Play or scrub the preview. Choose 16:9, 9:16 or 1:1 and a short edge of 360, 720 or 1080 px. **Save project** stores one editable project in this browser. Saving again replaces that project. **Continue draft** resumes edits within the current tab. **Open saved project** restores persisted shots after a reload.
 4. Open **Sound** to add up to two tracks on [desktop](screens/preview/sequence-1440.jpg) or [phone](screens/preview/sequence-390.jpg). Each accepts up to 45 seconds and 40 MB. **Record** requests microphone access for a take of up to 30 seconds. Adjust the start, end, offset in the sequence and volume separately. Audio beyond the last frame is cut. Lower both volumes if you hear distortion. Click the waveform to seek. **Download mix WAV** saves both tracks together. **Save project** includes the recordings.
@@ -178,19 +178,21 @@ Open **Files** and choose **Upload**, **Upload folder** or drag files into the l
 
 [Files checks](../tests/files.spec.js) cover both widths, restoring interrupted imports, missing attachments, metadata handling, folder moves and reversible deletion. There is no cloud synchronization. Export a copy before clearing site data.
 
-## Node Editor
+<a id="node-editor"></a>
 
-**New Workflow** opens the freeform graph editor at `#graph`. The three cards in the banner come from your current canvas, the Cyanotype filter and its output. They use the same starter graph and local rendering code as the editor. Change the input or print effect and choose **Save image** on the output to keep the result in Files.
+## Workflows
+
+**Edit this graph** opens the freeform graph editor at `#graph`. The three cards in the banner come from your current canvas, the Cyanotype filter and its output. They use the same starter graph and local rendering code as the editor. Change the input or print effect and choose **Save image** on the output to keep the result in Files.
 
 Use the tab addresses below to return directly to a collection. Each tab has a search field, a sort order and filters for the available model types. Reloading or using browser Back restores the tab. A link shares the view, while projects and app versions stay in this browser.
 
 | View | Address | What opens |
 | --- | --- | --- |
-| Projects | `#nodes` or `#nodes?tab=projects` | Named local graphs, **New graph** and **Quick filters** |
-| Apps | `#nodes?tab=apps` | Nine starters, saved app versions and a link to the full library at `#apps` |
-| Examples | `#nodes?tab=examples` | Two editable graphs with their original bundled photographs. The cards preview the actual filters. |
-| Templates | `#nodes?tab=templates` | A blank graph and eleven starting points with labels for free pixel art, ComfyUI and paid image nodes. Image input nodes start with your current canvas. |
-| Quick filters | `#nodes?tab=filters` | The linear filter editor. Add or remove effects and select a look for each step. **Save workflow** stores the filter list. **Reset filters** restores the default pair in the editor. **Back to overview** returns to Projects. |
+| My graphs | `#nodes` or `#nodes?tab=projects` | Named local graphs, **New graph** and **Quick filters** |
+| Run apps | `#nodes?tab=apps` | Nine starters, saved app versions and a link to the full library at `#apps` |
+| Demos | `#nodes?tab=examples` | Two editable graphs with their original bundled photographs. The cards preview the actual filters. |
+| Starters | `#nodes?tab=templates` | A blank graph and eleven starting points with labels for free pixel art, ComfyUI and paid image nodes. Image input nodes start with your current canvas. |
+| Quick filters | `#nodes?tab=filters` | The linear filter editor. Add or remove effects and select a look for each step. **Save workflow** stores the filter list. **Reset filters** restores the default pair in the editor. **Workflow library** returns to My graphs. |
 
 **Quick filters** reopens the last saved list and starts with the current canvas. Each card previews its effect on the previous image. Use the arrows to move a filter earlier or later. **Save workflow** remembers the order and strength. Older lists reopen at their original 72% strength. Save the processed picture separately with **Save output to Files**.
 
@@ -198,21 +200,21 @@ Choose **Edit in Graph** to carry your input and up to 22 filters into a connect
 
 ## Pocket icons
 
-1. In **Templates** select **Pocket icons**. The preview is the output of the [recorded local run](runs/workflow/receipt.json). Choose **Prompts** to change the object and seed.
-2. Name the project, choose **Save graph** and reopen it in **Projects**. Press **Run graph**. The first step uses the browser model [Mini Pixel Art](https://huggingface.co/AnticPan/mini-pixel-art) under MIT. It may load 36 MB the first time. It reads the first 12 English words. Use a short description of one object.
+1. In **Workflows → Starters**, select **Pocket icons**. The preview is the output of the [recorded local run](runs/workflow/receipt.json). Choose **Prompts** to change the object and seed.
+2. Name the project, choose **Save graph** and reopen it in **My graphs**. Press **Run graph**. The first step uses the browser model [Mini Pixel Art](https://huggingface.co/AnticPan/mini-pixel-art) under MIT. It may load 36 MB the first time. It reads the first 12 English words. Use a short description of one object.
 3. The graph scales the 16 × 16 output to its square 1024 × 1024 workspace with sharp edges. The next step increases saturation. **Save image** on the output keeps that processed canvas in Files. Use **Image → Choose model → Mini Pixel Art** for the original 16 × 16 PNG.
 
 Run `node tests/local-sprite.mjs` and `node tests/local-sprite.mjs --workflow` to verify both saved outputs. For a fresh run, build the app and add `--capture` to each command separately. This check expects the local launcher to find the pinned model, palette and vocabulary under the shared model directory. It blocks external downloads. See the [worker](../src/local/pixel/worker.js) for file sizes and checksums, and the [model notice](../public/licenses/mini-pixel-art-notice.txt) for provenance.
 
 ### Run a starter app
 
-Choose **Apps**, open **Filter workflows**, then choose **Browser effects**. Pick **Cool blue print**, select an asset and choose **Run app**. Save the result in Files or continue in Image or Enhancer. For a reusable version, choose **Edit a copy**, adjust the graph and choose **Save as app**. The version appears under **My apps** on this device. The built-in starters remain available under **Starter apps**.
+Choose **Workflows → Run apps**, open **Filter workflows**, then choose **Browser effects**. Pick **Cool blue print**, select an asset and choose **Run app**. Save the result in Files or continue in Image or Enhancer. For a reusable version, choose **Edit a copy**, adjust the graph and choose **Save as app**. The version appears under **My apps** on this device. The built-in starters remain available under **Starter apps**.
 
 Starter links such as `#apps?starter=cool-blue-print` open a fresh form. Sharing this address keeps your pictures private. Pocket icons downloads its model only on request. The three ComfyUI starters require a working local image model. The starter list excludes paid providers.
 
 ## Make a clip with narration in a graph
 
-In **Node Editor**, start a blank graph. Select a card’s arrow to see steps that accept its output. **+ Media** adds a separate branch. Only **Run graph** or **Run app** starts generation.
+In **Workflows**, start a blank graph. Select a card’s arrow to see steps that accept its output. **+ Media** adds a separate branch. Only **Run graph** or **Run app** starts generation.
 
 1. Start with **Image input** or **Text to image**. Add **Resize** and choose 512 × 288. Resize crops from the center. Connect **Print filter** and choose a look. Use **AI upscale** for a 2× RGB result from a source up to 1024 px per side. It discards transparency.
 2. Connect **Camera clip** for three seconds of browser camera motion in WebM, up to 1280 px on the long side. For model-generated motion choose **Wan clip** after setting up [local video](#local-video). Connect a **Text** card to its second input. It uses one reference, a movement prompt, a seed and 3–5 seconds. Wide, tall and square inputs give 16∶9, 9∶16 and square outputs.
@@ -255,7 +257,7 @@ If one branch fails in a local run, separate branches can still finish. Their nu
 
 ## Hosted images in workflows
 
-1. Configure your own [provider keys on the local runner](../README.md#generate-from-text-with-your-own-api-key). For a single fal image, open **Node Editor → Templates → Hosted print**. For two independent outputs, choose **Provider comparison**. The comparison starts with Replicate and ImagineArt. Look for the **Paid images** label.
+1. Configure your own [provider keys on the local runner](../README.md#generate-from-text-with-your-own-api-key). For a single fal image, open **Workflows → Starters → Hosted print**. For two independent outputs, choose **Provider comparison**. The comparison starts with Replicate and ImagineArt. Look for the **Paid images** label.
 2. Choose **Prompts** to edit all generation settings, including on phones. Each **Hosted image** node accepts a text prompt up to 1,200 characters. Choose FLUX.1 Schnell on fal or Replicate, or ImagineArt 1.5. You can connect the result to filters, blending, a local **AI redraw** or any number of image outputs. For a mixed workflow, select a local ComfyUI checkpoint in Engines.
 3. Choose **Run graph**. If setup opens, pair your runner, apply the settings and run again. The studio checks the graph, image inputs and available providers before asking you to pay. The runner reports configured providers. Only a real submission can verify key validity and provider availability.
 4. Read the model, provider, request number and prompt in each review. **Send paid request** approves one image. The exact fee is unknown. Only the prompt is sent to the provider. Cancel or press Escape to stop before sending that request. Previous approvals still apply to jobs already submitted.
@@ -267,7 +269,7 @@ The [browser tests](../tests/hosted-nodes.spec.js) use simulated runner response
 
 ## Local generation in workflows
 
-1. Open **Node Editor → Templates → Local prompt study** or **Sketch variations**. The first graph sends text through a local checkpoint and applies a browser print effect. The second redraws the current canvas or a chosen asset. **New project** opens a freeform editor with browser nodes.
+1. Open **Workflows → Starters → Local prompt study** or **Sketch variations**. The first graph sends text through a local checkpoint and applies a browser print effect. The second redraws the current canvas or a chosen asset. **New project** opens a freeform editor with browser nodes.
 2. Set the prompt and seed. For **AI redraw**, choose a strength from 5 to 100 percent. Connect every generation node to an output. Choose **Run graph**. Pair ComfyUI and apply a checkpoint if prompted, then run again. There is no provider fallback.
 3. Change a downstream filter to reuse cached generated pixels. A changed source, seed, prompt, strength or checkpoint requires another run. The graph workspace uses square 1024 px images. Local inference uses the selected checkpoint budget of 512 or 1024 px. Saving and reopening a project preserves image inputs and settings. Generated pixels must be saved separately via **Save image**.
 4. Choose **Save as app**. In Apps, select fresh input pictures and optionally edit prompts and seeds for a single run. Choose **Run app**, then **Save to Files**, **Enhance** or **Use in Image**. Exported app JSON includes prompts and parameters. Review these before sharing. It excludes image inputs, provider credentials and checkpoint files.
@@ -276,7 +278,7 @@ Only the two Run actions can initiate generation. Imports, wiring, project saves
 
 ## Website and HTML brand import
 
-1. In **Ad Studio** (`#ads`) or **Brand kit** (`#ad-studio`), select **Import from website**. Use only a site and brand assets you have permission to use.
+1. In **Ad layouts** (`#ads`) or **Brand kit** (`#ad-studio`), select **Import from website**. Use only a site and brand assets you have permission to use.
 2. Enter the final HTTPS URL and click **Read website**. This contacts the destination directly. It can see your network address, browser origin and requested path. OpenKrea omits credentials and referrer, blocks redirects and uses no proxy. Use a public hostname and the standard HTTPS port. The initial HTML response must allow CORS. The hostname check cannot verify DNS resolution.
 3. If access fails, save the page as HTML and choose **Import HTML file**. The file stays on your device. Both methods accept up to 2 MB of UTF-8 HTML. A [parse5](https://github.com/inikulin/parse5) worker reads the markup as data. It never runs page scripts or loads linked stylesheets, frames, fonts or images.
 4. Review the suggested name, headline, call to action and description. The importer reads HTML metadata, the first heading, common action links and buttons, theme colors and inline hex or RGB styles. Choose an accent from up to six swatches. Dynamic content, external styles, product catalogs and brand analysis are outside this importer.
@@ -301,7 +303,7 @@ The [Realtime tests](../tests/realtime.spec.js) use synthetic streams and simula
 
 | Screen | Controls and limits |
 | --- | --- |
-| Home and Moodboards (`#moodboards`) | Search by title, or choose **Similar** to compare an 8 × 8 grid of sampled colors. This ranks local Files and 16 bundled examples. It cannot identify objects or search the web. Start from one of six editable collections or choose **Start a board**. Add up to 250 items and reorder them with Earlier or Later. **Add visible images** uses the filtered set until the board is full. **Find colors** samples the board locally. **Use palette in Image** opens a draft with the colors and reference collage. Moving an image into Trash preserves its position until you restore it. Export a PNG sheet, save it to Files or send it to Image. The sheet uses square center crops. Boards in IndexedDB store identifiers, so deleting a source file removes it from board views. |
+| Home and Photo boards (`#moodboards`) | Search by title, or choose **Match colors** to compare an 8 × 8 grid of sampled colors. This ranks local Files and 16 bundled examples. It cannot identify objects or search the web. Start from one of six editable collections or choose **Start a board**. Add up to 250 items and reorder them with Earlier or Later. **Add visible images** uses the filtered set until the board is full. **Find colors** samples the board locally. **Use palette in Image** opens a draft with the colors and reference collage. Moving an image into Trash preserves its position until you restore it. Export a PNG sheet, save it to Files or send it to Image. The sheet uses square center crops. Boards in IndexedDB store identifiers, so deleting a source file removes it from board views. |
 | Image (`#image`) | Choose a canvas, Files item, example, upload or dropped image as a reference. The optional second image is blended into the first after center cropping to the selected ratio. Click the composite preview to save it or edit it in the browser. Seven style presets add visible words to the prompt. Before you generate, the composer draft stays in the current tab. |
 | Change region (`#retouch`) | Paint a selection, draw a rectangle, erase or select all. With **Wand**, hover for a preview and tap to add connected pixels of similar color. A lower tolerance limits the selection. This tool does not identify objects. Use Undo for the last eight selection changes. Apply Blur, Pixelate, Tint or Monochrome. Heal interpolates nearby colors across a marked area and works best on small details against a simple background. It cannot reconstruct missing texture. The working edge is capped at 1536 px. The original and up to seven applied revisions remain available until you change the source or leave. Saving and downloading use the chosen revision without its pink mask. |
 
@@ -367,7 +369,7 @@ Run `npm test`, `node --test tests/tool-modules.unit.mjs` and `npm test --prefix
 
 Open [Audio](screens/preview/audio-390.jpg) or [Text to speech](screens/preview/speech-1440.jpg). Both links share the local script in this tab. **Use script** copies one example and its voice into the composer. The play icon generates that example locally and keeps your current draft and output. A preview may start a download. Press the square on the card to stop.
 
-Enter up to 1,200 English characters, choose one of four voices and set the pace. Press **↑ Generate speech** in the composer. **Stop** or leaving Voiceover during generation cancels the worker. Preview, download a 24 kHz mono WAV, save it in Files or choose **Edit audio**. Trim clips over 45 seconds before sending them to Motion Studio.
+Enter up to 1,200 English characters, choose one of four voices and set the pace. Press **↑ Generate speech** in the composer. **Stop** or leaving Narration during generation cancels the worker. Preview, download a 24 kHz mono WAV, save it in Files or choose **Edit audio**. Trim clips over 45 seconds before sending them to Motion Studio.
 
 ### Trim, apply effects and mix
 

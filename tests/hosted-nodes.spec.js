@@ -37,7 +37,7 @@ async function connect(page, provider = 'fal') {
 }
 async function template(page, name) {
   await page.goto('./#nodes')
-  await button(page, 'Templates').click()
+  await button(page, 'Starters').click()
   const tile = page.locator('.nodeTiles button').filter({ hasText: name })
   await expect(tile).toContainText('Paid images')
   await tile.click()

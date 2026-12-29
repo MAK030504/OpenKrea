@@ -161,9 +161,9 @@ for (const viewport of sizes)
       )
       if (graph) {
         for (const [name, tab] of [
-          ['Apps', 'apps'],
-          ['Examples', 'examples'],
-          ['Templates', 'templates'],
+          ['Run apps', 'apps'],
+          ['Demos', 'examples'],
+          ['Starters', 'templates'],
         ]) {
           const nav = page.locator('.nodeTabs').getByRole('button', { name, exact: true })
           await nav.click()
@@ -190,7 +190,7 @@ for (const viewport of sizes)
   }
 
 for (const viewport of sizes)
-  test('Ad Studio entry and manual kit at ' + viewport.width, async ({ page }) => {
+  test('Ad layouts entry and manual kit at ' + viewport.width, async ({ page }) => {
     const phone = viewport.width === 390
     await page.setViewportSize(viewport)
     await page.goto('./#ads')
