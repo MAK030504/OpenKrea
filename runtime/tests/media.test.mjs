@@ -36,7 +36,7 @@ test('all hosted tasks submit fixed endpoints and only expected fields to the SD
     assert.equal(calls.at(-1).input.arbitrary, undefined)
     if (kind === 'train') assert.equal(calls.at(-1).input.images_data_url.type, 'application/zip')
   }
-  assert.equal(calls.length, 9)
+  assert.equal(calls.length, 11)
 })
 test('media rejects unknown tasks, missing consent, invalid files and missing provider keys', async () => {
   const client = { queue: { submit: () => assert.fail('Unexpected submission') } }
@@ -141,7 +141,13 @@ test('face edits require consent for both original and references, then submit o
     runMedia({ ...task, rights: true, people: [{ ...portrait, rights: false }] }, client),
     /permission/,
   )
-  await assert.rejects(runMedia({ ...task, rights: true, people: Array(4).fill(portrait) }, client), /three/)
+  // Kling O1 allows a maximum of four references with video. Require each consent.
+  const four = Array(4).fill(portrait)
+  await assert.rejects(
+    runMedia({ ...task, rights: true, people: [...four.slice(0, 3), { ...portrait, rights: false }] }, client),
+    /permission/,
+  )
+  await assert.rejects(runMedia({ ...task, rights: true, people: [...four, portrait] }, client), /four/)
   assert.equal(sent.length, 0)
   await runMedia({ ...task, rights: true }, client)
   assert.equal(sent[0].video_url.type, 'video/mp4')
@@ -149,4 +155,9 @@ test('face edits require consent for both original and references, then submit o
   assert.match(sent[0].prompt, /speaker.*@Image1/)
   await runMedia({ ...task, kind: 'lipsync', rights: true, audio: 'data:audio/wav;base64,YQ==' }, client)
   assert.equal(sent[1].audio_url.type, 'audio/wav')
+  await runMedia({ ...task, rights: true, people: four }, client)
+  assert.equal(sent[2].image_urls.length, 4)
+  assert.match(sent[2].prompt, /speaker using @Image1 and @Image2 and @Image3 and @Image4/)
+  assert.equal(sent[2].keep_audio, true)
+  assert.equal(sent[2].enable_safety_checker, true)
 })

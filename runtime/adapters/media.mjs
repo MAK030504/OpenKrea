@@ -1,9 +1,13 @@
 import { trainingTransfer, videoTraining } from './training.mjs'
 import { graphQueue, oneSubmission } from './graph-fal.mjs'
+import { runContinuation, continuationEndpoints } from './continuation.mjs'
+import { restorationEndpoint, restorationInput } from './restoration.mjs'
+import { transferEndpoints, transferInput } from './video-transfer.mjs'
+
 // Only these reviewed operations can be submitted. Keep endpoint IDs and provider credentials server-side.
 export const endpoints = {
-  recast: 'fal-ai/kling-video/o1/video-to-video/edit',
-  lipsync: 'fal-ai/sync-lipsync/v2',
+  ...transferEndpoints,
+  restore: restorationEndpoint,
   film: 'fal-ai/wan/v2.2-a14b/text-to-video',
   animate: 'fal-ai/wan/v2.2-5b/image-to-video',
   speech: 'fal-ai/kokoro/american-english',
@@ -15,50 +19,19 @@ export const endpoints = {
 
 function dataFile(data, pattern) {
   if (typeof data !== 'string' || !pattern.test(data)) throw Error('Select a compatible file.')
-  const [prefix, payload] = data.split(',')
-  return new Blob([Buffer.from(payload, 'base64')], { type: prefix.slice(5, -7) })
+  const comma = data.indexOf(',')
+  const type = data.slice(5, comma - 7)
+  const payload = data.slice(comma + 1)
+  const bytes = Buffer.from(payload, 'base64')
+  if (!bytes.length || bytes.toString('base64') !== payload) throw Error('Select a readable file.')
+  // Use a generic name with a real extension. The SDK otherwise uploads MOV files as .quicktime.
+  const ext = { 'video/quicktime': 'mov', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' }[type] || type.split('/')[1]
+  return new File([bytes], 'input.' + ext, { type })
 }
-function buildInput({
-  kind,
-  prompt,
-  source,
-  ratio,
-  voice,
-  trigger,
-  captions,
-  steps,
-  rights,
-  path,
-  frames,
-  resolution,
-  video,
-  audio,
-  people,
-}) {
-  if (kind === 'recast' || kind === 'lipsync') {
-    if (rights !== true) throw Error('Confirm permission for all faces and voices in the clip.')
-    const video_url = dataFile(
-      video,
-      kind === 'recast'
-        ? /^data:video\/(?:mp4|quicktime);base64,/
-        : /^data:video\/(?:mp4|quicktime|webm);base64,/,
-    )
-    if (kind === 'lipsync') {
-      return { video_url, audio_url: dataFile(audio, /^data:audio\/(?:wav|mpeg|mp4|ogg|aac);base64,/) }
-    }
-    if (!Array.isArray(people) || !people.length || people.length > 3)
-      throw Error('Select one to three people.')
-    if (typeof prompt !== 'string' || prompt.length > 1000) throw Error('Use up to 1,000 extra characters.')
-    const lines = []
-    const image_urls = people.map((person, index) => {
-      if (person?.rights !== true) throw Error('Confirm permission for every reference portrait.')
-      if (typeof person.target !== 'string' || !person.target.trim() || person.target.length > 300)
-        throw Error('Describe who to replace in up to 300 characters.')
-      lines.push('Replace ' + person.target.trim() + ' with the person in @Image' + (index + 1) + '.')
-      return dataFile(person.image, /^data:image\/(?:png|jpeg|webp);base64,/)
-    })
-    return { video_url, image_urls, prompt: [...lines, prompt].join(' ').trim(), keep_audio: true }
-  }
+function buildInput(request) {
+  const { kind, prompt, source, ratio, voice, trigger, steps, rights, path, frames, resolution } = request
+  if (kind === 'restore') return restorationInput(request)
+  if (Object.hasOwn(transferEndpoints, kind)) return transferInput(request, dataFile)
   if (
     ['film', 'animate', 'speech', 'style'].includes(kind) &&
     (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000)
@@ -72,7 +45,7 @@ function buildInput({
       trigger_word: trigger,
       // FLUX style mode ignores caption sidecars. With captions, the client
       // includes the trigger in each sidecar and we leave segmentation off.
-      is_style: captions !== true,
+      is_style: request.captions !== true,
       create_masks: false,
       data_archive_format: 'zip',
       steps,
@@ -102,6 +75,8 @@ function buildInput({
   }
 }
 
+const validRequestId = id => typeof id === 'string' && /^[a-z0-9_-]{1,128}$/i.test(id)
+
 export async function runMedia(request, client) {
   if (request.kind === 'audio') {
     const { runAudio } = await import('./audio.mjs')
@@ -112,28 +87,33 @@ export async function runMedia(request, client) {
     return videoTraining(request, client)
   }
   const { kind, action, requestId } = request
+  if (Object.hasOwn(continuationEndpoints, kind)) return runContinuation(request, client)
   if (!Object.hasOwn(endpoints, kind) || typeof kind !== 'string') throw Error('Unsupported media task.')
   const endpoint = endpoints[kind]
   if (action === 'submit') {
     if (request.confirmed !== true) throw Error('Confirm provider charges before sending.')
     const input = buildInput(request)
     const { request_id } = await client.queue.submit(endpoint, { input })
+    if (!validRequestId(request_id)) throw Error('The request ID is missing. Check the fal queue before submitting again.')
     return { requestId: request_id }
   }
-  if (!/^[a-z0-9_-]{1,128}$/i.test(requestId || '')) throw Error('Invalid request ID.')
+  if (!validRequestId(requestId)) throw Error('Invalid request ID.')
   const params = { requestId }
   if (action === 'cancel') {
     await client.queue.cancel(endpoint, params)
     return { status: 'Cancellation requested' }
   }
   if (action !== 'status') throw Error('Unknown media action.')
-  const { status } = await client.queue.status(endpoint, params)
+  const { status, error } = await client.queue.status(endpoint, params)
+  if (error || status === 'FAILED') return { status: 'FAILED' }
   if (status !== 'COMPLETED') return { status }
   const { data } = await client.queue.result(endpoint, params)
   const output = {
     train: data.diffusers_lora_file,
     mesh: data.model_mesh,
     film: data.video,
+    restore: data.video,
+    'motion-transfer': data.video,
     recast: data.video,
     lipsync: data.video,
     animate: data.video,
@@ -147,7 +127,7 @@ export async function runMedia(request, client) {
 export default {
   id: 'media',
   contract: 'fal-media/1',
-  version: '1.0.0',
+  version: '1.1.0',
   async run(input, env) {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
     const { createFalClient } = await import('@fal-ai/client')
