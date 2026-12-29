@@ -1,27 +1,25 @@
+import { editHistory } from './edit-history.js'
+import { savePicture } from './file-import.js'
 import { photos } from '../photos.js'
 import { loadImage, surface } from './references.js'
 import { colorSelection } from './color-selection.js'
 import { changeRegion } from './region.js'
 import './retouch.css'
 
-export async function retouch({
-  screen,
-  $,
-  assets,
-  upload,
-  openAsset,
-  keep,
-  save,
-  toast,
-  signal,
-  src,
-  runner,
-  badge,
-}) {
+export async function retouch(ctx) {
+  const { screen, $, assets, upload, openAsset, save, toast, signal, src, runner, badge } = ctx
   const choose = (url) => {
     if (!signal.aborted) openAsset('retouch', url)
   }
-  const img = await loadImage(src || photos[14])
+  let img
+  try {
+    img = await loadImage(src || photos[14])
+  } catch {
+    if (signal.aborted) return
+    toast('Could not open the picture. Choose another one.')
+    if (src) return retouch({ ...ctx, src: undefined })
+    return assets(choose)
+  }
   if (signal.aborted) return
   const fit = Math.min(1, 1536 / Math.max(img.width, img.height))
   const width = Math.max(1, Math.round(img.width * fit))
@@ -44,7 +42,7 @@ export async function retouch({
         <label hidden id="wandSettings">Tolerance <input id="wandTolerance" type="range" min="0" max="100" value="26"></label>
         <small id="wandTip" hidden>Hover to preview. Tap to add connected colors. Lower tolerance for a smaller area.</small>
         <label id="brushSettings">Size <input id="maskSize" type="range" min="1" max="45" value="9"></label>
-        <div class="regionModes"><button id="maskUndo">Undo</button><button id="maskAll">All</button><button id="maskClear">Clear</button></div>
+        <div class="regionModes"><button id="maskUndo">Undo</button><button id="maskRedo">Redo</button><button id="maskAll">All</button><button id="maskClear">Clear</button></div>
         <label>Effect <select id="regionEffect">
           <option>Heal</option><option>Blur</option><option>Pixelate</option>
           <option>Tint</option><option>Monochrome</option><option>AI redraw</option>
@@ -65,8 +63,8 @@ export async function retouch({
     view = stage.getContext('2d')
   const mask = surface(width, height),
     brush = mask.getContext('2d', { willReadFrequently: true })
-  const versions = [],
-    strokes = []
+  const versions = []
+  let strokes
   const fx = $('regionEffect'),
     info = $('regionInfo'),
     apply = $('applyRegion')
@@ -87,15 +85,16 @@ export async function retouch({
       view.drawImage(preview, 0, 0)
     }
     view.globalAlpha = 1
-    $('maskUndo').disabled = strokes.length === 0
+    $('maskUndo').disabled = !strokes.hasUndo() || !!pointer
+    $('maskRedo').disabled = !strokes.hasRedo() || !!pointer
   }
   function track() {
-    if (strokes.length >= 8) strokes.shift()
     strokes.push(brush.getImageData(0, 0, width, height))
   }
   function reset() {
     brush.clearRect(0, 0, width, height)
-    strokes.length = 0
+    strokes = editHistory(8)
+    track()
     paint()
   }
   function activate(canvas) {
@@ -131,19 +130,23 @@ export async function retouch({
       paint()
       for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
     }
-  $('maskUndo').onclick = () => {
-    if (strokes.length) brush.putImageData(strokes.pop(), 0, 0)
+  function travel(direction) {
+    if (pointer) return
+    strokes[direction]()
+    brush.putImageData(strokes.current(), 0, 0)
     paint()
   }
+  $('maskUndo').onclick = () => travel('undo')
+  $('maskRedo').onclick = () => travel('redo')
   $('maskClear').onclick = () => {
-    track()
     brush.clearRect(0, 0, width, height)
+    track()
     paint()
   }
   brush.fillStyle = brush.strokeStyle = '#ff3088'
   $('maskAll').onclick = () => {
-    track()
     brush.fillRect(0, 0, width, height)
+    track()
     paint()
   }
   function point(e) {
@@ -158,7 +161,7 @@ export async function retouch({
     const [x, y] = point(e)
     const [a, b] = pointer.previous
     if (tool === 'Rectangle') {
-      brush.putImageData(strokes.at(-1), 0, 0)
+      brush.putImageData(strokes.current(), 0, 0)
       brush.fillRect(a, b, x - a, y - b)
     } else {
       brush.globalCompositeOperation = tool === 'Eraser' ? 'destination-out' : 'source-over'
@@ -175,9 +178,9 @@ export async function retouch({
   }
   stage.onpointerdown = (e) => {
     if (pointer || busy || e.button !== 0) return
-    track()
     if (tool === 'Wand') {
       brush.drawImage(selectColor(current, point(e), +$('wandTolerance').value), 0, 0)
+      track()
       paint()
       return
     }
@@ -196,10 +199,17 @@ export async function retouch({
     if (tool === 'Wand') paint()
   }
   signal.addEventListener('abort', () => clearTimeout(hover), { once: true })
-  stage.onpointerup = (e) => stroke(e)
-  stage.onlostpointercapture = (e) => {
-    if (pointer?.id === e.pointerId) pointer = null
+  function finish(e) {
+    if (pointer?.id !== e.pointerId) return
+    pointer = null
+    track()
+    paint()
   }
+  stage.onpointerup = e => {
+    stroke(e)
+    finish(e)
+  }
+  stage.onlostpointercapture = stage.onpointercancel = finish
   function settings() {
     const ai = fx.value === 'AI redraw'
     $('regionColorWrap').hidden = fx.value !== 'Tint'
@@ -254,9 +264,9 @@ export async function retouch({
       edit.append(thumb, entry.effect === 'AI redraw' ? entry.prompt : entry.effect)
       edit.title = 'Edit selection ' + (index + 1)
       edit.onclick = () => {
-        track()
         brush.clearRect(0, 0, width, height)
         brush.drawImage(entry.selected, 0, 0)
+        track()
         $('regionPrompt').value = entry.prompt
         $('regionMix').value = entry.amount
         $('regionColor').value = entry.color
@@ -353,9 +363,17 @@ export async function retouch({
     if (entry) applyEdits([entry])
   }
   $('regionDownload').onclick = () => current.toBlob((blob) => save(blob, 'region.png'))
-  $('regionKeep').onclick = () => {
-    keep(current.toDataURL(), 'Region edit')
-    toast('Saved revision to Files.')
+  $('regionKeep').onclick = async event => {
+    const button = event.currentTarget
+    button.disabled = true
+    try {
+      await savePicture(ctx, current, 'Region edit')
+      if (!signal.aborted) toast('Saved revision to Files.')
+    } catch (error) {
+      toast(error.message)
+    } finally {
+      button.disabled = false
+    }
   }
   $('regionEnhance').onclick = () => openAsset('enhancer', current.toDataURL())
   $('regionVideo').onclick = () => openAsset('animate', current.toDataURL())

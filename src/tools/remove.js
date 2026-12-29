@@ -1,3 +1,5 @@
+import { editHistory } from './edit-history.js'
+import { savePicture } from './file-import.js'
 import { photos } from '../photos.js'
 import { assetEntry } from './asset-entry.js'
 import { colorSelection } from './color-selection.js'
@@ -20,7 +22,7 @@ async function picture(src, edge) {
 }
 
 export async function removeBackground(ctx) {
-  const { screen, signal, src, toast, assets, upload, keep, openAsset, save } = ctx
+  const { screen, signal, src, toast, assets, upload, openAsset, save } = ctx
   const example = photos[5]
   let source
   try {
@@ -103,8 +105,7 @@ export async function removeBackground(ctx) {
       target,
     )
   }
-  const undo = [],
-    redo = []
+  const history = editHistory(10)
   function draw() {
     if (showOriginal) {
       const g = canvas.getContext('2d')
@@ -113,49 +114,58 @@ export async function removeBackground(ctx) {
     } else output(canvas)
     action('original').setAttribute('aria-pressed', showOriginal)
     action('original').textContent = showOriginal ? 'Show cutout' : 'Original'
-    action('undo').disabled = !undo.length
-    action('redo').disabled = !redo.length
+    action('undo').disabled = !history.hasUndo()
+    action('redo').disabled = !history.hasRedo()
   }
-  draw()
+  commit()
   function snapshot() {
     const pixels = mask.getImageData(0, 0, width, height).data
     const alpha = new Uint8Array(width * height)
     for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[4 * i + 3]
     return alpha
   }
-  function remember() {
+  function commit(maskChanged = true) {
     showOriginal = false
-    if (undo.length >= 10) undo.shift()
-    undo.push(snapshot())
-    redo.length = 0
-    $('[role=status]').textContent = ''
+    history.push({
+      alpha: maskChanged ? snapshot() : history.current().alpha,
+      feather: action('feather').value,
+      background: background.value,
+      color: palette.value,
+      photo,
+    })
+    changed()
   }
-  function travel(from, to) {
-    if (!from.length) return
-    showOriginal = false
-    to.push(snapshot())
-    const alpha = from.pop(),
-      data = mask.createImageData(width, height)
-    for (let i = 0; i < alpha.length; i++) data.data[4 * i + 3] = alpha[i]
+  function travel(direction) {
+    if (stroke) return
+    history[direction]()
+    const state = history.current()
+    const data = mask.createImageData(width, height)
+    for (let i = 0; i < state.alpha.length; i++) data.data[4 * i + 3] = state.alpha[i]
     mask.putImageData(data, 0, 0)
-    draw()
+    background.value = state.background
+    palette.value = state.color
+    action('feather').value = state.feather
+    photo = state.photo
+    updateBackground()
+    changed()
   }
-  action('undo').onclick = () => travel(undo, redo)
-  action('redo').onclick = () => travel(redo, undo)
+  action('undo').onclick = () => travel('undo')
+  action('redo').onclick = () => travel('redo')
   action('original').onclick = () => {
     showOriginal = !showOriginal
     draw()
   }
   action('clear').onclick = () => {
-    remember()
     mask.clearRect(0, 0, width, height)
-    draw()
+    background.value = 'Transparent'
+    action('feather').value = '0'
+    updateBackground()
+    commit()
   }
   action('edge').onclick = () => {
-    remember()
     mask.clearRect(0, 0, width, height)
     mask.drawImage(edgeMask(source, +action('tolerance').value), 0, 0)
-    draw()
+    commit()
   }
   let finding
   const button = action('subject')
@@ -180,10 +190,9 @@ export async function removeBackground(ctx) {
         (message) => (status.textContent = message),
       )
       finding.signal.throwIfAborted()
-      remember()
       mask.clearRect(0, 0, width, height)
       mask.drawImage(next, 0, 0)
-      draw()
+      commit()
       status.textContent = 'Subject selected. Brush over any missed details.'
     } catch (e) {
       status.textContent = finding.signal.aborted
@@ -223,10 +232,10 @@ export async function removeBackground(ctx) {
   }
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || stroke) return
-    remember()
+    showOriginal = false
     if (mode === 'Wand') {
       mask.drawImage(choose(source, at(e), +action('tolerance').value), 0, 0)
-      return draw()
+      return commit()
     }
     canvas.setPointerCapture(e.pointerId)
     stroke = { id: e.pointerId, point: at(e) }
@@ -237,26 +246,39 @@ export async function removeBackground(ctx) {
     canvas.onpointercancel =
     canvas.onlostpointercapture =
       (e) => {
-        if (e.pointerId === stroke?.id) stroke = null
+        if (e.pointerId !== stroke?.id) return
+        stroke = null
+        commit()
       }
   function changed() {
     showOriginal = false
+    $('[role=status]').textContent = ''
     draw()
   }
-  background.onchange = () => {
+  function updateBackground() {
     palette.hidden = background.value !== 'Custom color'
     action('photo').hidden = background.value !== 'Picture'
-    if (!action('photo').hidden && !photo) action('photo').click()
-    changed()
+  }
+  background.onchange = () => {
+    if (background.value === 'Picture' && !photo) {
+      // Closing the picker without a choice must leave the last real background intact.
+      background.value = history.current().background
+      return action('photo').click()
+    }
+    updateBackground()
+    commit(false)
   }
   palette.oninput = action('feather').oninput = changed
+  palette.onchange = action('feather').onchange = () => commit(false)
   action('photo').onclick = () =>
     assets(async (value) => {
       try {
         const next = await picture(value, 2048)
         if (signal.aborted) return
         photo = next
-        changed()
+        background.value = 'Picture'
+        updateBackground()
+        commit(false)
       } catch {
         toast('Could not load the background. Choose another image.')
       }
@@ -272,9 +294,17 @@ export async function removeBackground(ctx) {
     fn(output())
   }
   action('keep').onclick = () =>
-    finish((c) => {
-      keep(c.toDataURL(), 'Cutout')
-      $('[role=status]').textContent = 'Saved in Files.'
+    finish(async c => {
+      const button = action('keep')
+      button.disabled = true
+      try {
+        await savePicture(ctx, c, 'Cutout')
+        if (!signal.aborted) status.textContent = 'Saved in Files.'
+      } catch (error) {
+        toast(error.message)
+      } finally {
+        button.disabled = false
+      }
     })
   action('download').onclick = () => finish((c) => c.toBlob((blob) => save(blob, 'cutout.png')))
   action('edit').onclick = () => finish((c) => openAsset('edit', c.toDataURL()))
