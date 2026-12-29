@@ -71,6 +71,8 @@ Open [Text to speech](https://imagine-art.github.io/OpenKrea/#speech), enter an 
 
 In the local app, [Video → Local video](docs/creative-tools.md#local-video) checks whether this computer can run Wan 2.1 VACE. The test Mac offered a 4.5 GB compact download. The standard version is 11.3 GB. A full model render is still unverified. The paid Wan draft opens separately.
 
+Open [Image to video](docs/creative-tools.md#start-from-a-picture) to compare a camera move with a still, edit the shot in the browser or prepare a local or paid video draft.
+
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
 [Browse 38 screen states on desktop and mobile](docs/local-screen-check.md)

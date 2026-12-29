@@ -28,7 +28,14 @@ export async function sequence({
           ratio: '16:9',
           edge: 720,
           format: 'webm',
-          shots: routeData.frames.map((src, i) => shot(src, Object.keys(cameras)[i % 6])),
+          shots: routeData.frames.map((src, i) =>
+            shot(
+              src,
+              i === 0 && Object.hasOwn(cameras, routeData.move)
+                ? routeData.move
+                : Object.keys(cameras)[i % 6],
+            ),
+          ),
         }
   if (signal.aborted) return
   if (!data?.shots?.length) {

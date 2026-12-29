@@ -451,6 +451,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       },
       cards,
       upload,
+      readImage: read,
       assets,
       openAsset,
       keep,

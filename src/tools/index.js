@@ -275,7 +275,19 @@ export const builtinTools = {
     label: 'Image to video',
     icon: Clapperboard,
     color: '#e8a229',
-    mount: media,
+    async mount(ctx) {
+      if (ctx.src || ctx.routeData?.compose) {
+        media(ctx)
+        const back = document.createElement('button')
+        back.textContent = '← Try local video'
+        back.onclick = () =>
+          ctx.openTool('animate', { preview: ctx.state.source, motion: ctx.state.prompt })
+        ctx.screen.querySelector('.mediaStudio').prepend(back)
+        return
+      }
+      const { animate } = await import('./animate.js')
+      if (!ctx.signal.aborted) return animate(ctx)
+    },
     acceptsAsset: true,
   },
   speech: {

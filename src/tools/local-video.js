@@ -26,7 +26,7 @@ export function localVideo(
   const modelButton = document.createElement('button')
   modelButton.innerHTML =
     '<b>Wan 2.1 VACE · 1.3B</b><small>Free · On this computer · Text or a reference</small>'
-  menu.querySelector(':scope > button').after(modelButton)
+  menu?.querySelector(':scope > button').after(modelButton)
   const dialog = document.createElement('dialog')
   dialog.className = 'localClip'
   dialog.setAttribute('aria-labelledby', 'clipTitle')
@@ -332,8 +332,8 @@ export function localVideo(
     },
     { once: true },
   )
-  modelButton.onclick = $('localVideo').onclick = () => {
-    menu.close()
+  function open() {
+    menu?.close()
     fields.namedItem('prompt').value = prompt.value
     updateForm()
     setPicture(draft.frame)
@@ -341,5 +341,12 @@ export function localVideo(
     dialog.scrollTop = 0
     if (draft.clip) showClip()
     inspect()
+  }
+  if (menu) modelButton.onclick = $('localVideo').onclick = open
+  return async (source) => {
+    const frame = await referenceFrame(source)
+    if (signal.aborted) return
+    draft.frame = frame
+    open()
   }
 }

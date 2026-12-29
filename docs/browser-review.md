@@ -311,3 +311,9 @@ A local relief is the only preview before submission. The [browser tests](../tes
 The signed-out [public Video page](https://www.krea.ai/video) showed a blank work area and a top model selector at both widths. The previous text-specific route opened a full-width paid banner. I compared the [desktop](screens/preview/film-1440.jpg) and [phone](screens/preview/film-390.jpg) views side by side. The selector now starts at (364, 20) and (106, 12), matching the two public positions. Its width differs by one pixel for the local model name. The paid banner no longer occupies the work area.
 
 The bottom composer follows the public [video guide](https://www.krea.ai/docs/user-guide/features/video) and offers the studio's local Wan panel. The signed-out page did not expose authenticated controls. The [text draft checks](../tests/film.spec.js) verify local setup, edits, switching to and from a paid draft, clearing a previous prompt and reaching the stills editor without sending a request.
+
+## Image to video, 29 December
+
+I compared the [public image-to-video app](https://www.krea.ai/apps/image-to-video) with the [desktop](screens/preview/animate-1440.jpg) and [phone](screens/preview/animate-390.jpg) entries. The previous route led directly to a paid banner. The new desktop page puts the 784 × 441 comparison at (592, 112) and the upload overlay at (876, 497). The heading starts at (64, 335) and the prompt action at (1133, 702). At 390 px the preview starts at (16, 266) and the upload button at (16, 483). Those landmarks now match the public page. Phone movement settings appear after a picture is selected.
+
+The moving side of the comparison uses a local camera crop. The [browser checks](../tests/animate.spec.js) verify moving and paused frames, drag-and-drop on desktop, phone upload, review of a local reference, explicit handoff to a paid draft, preservation of the edited prompt and transfer to the sequence editor. No video model ran in these checks.

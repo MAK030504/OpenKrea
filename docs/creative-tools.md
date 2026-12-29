@@ -133,6 +133,14 @@ The [desktop](runs/local-video/inspect-1440.png) and [phone](runs/local-video/in
 
 **Text to video** starts with the local model. **Paid Wan draft** copies your current text into a separate review form and shows recent fal jobs. **Local video draft** brings the edited text back without sending it. A model chosen explicitly in the paid catalog opens its own form.
 
+### Start from a picture
+
+Open **Image to video** to compare a still with a browser camera move. Drop a picture onto the preview, select an upload or choose a picture from Files. Drag the divider, pause the preview and try a direction. The preview moves across a crop of your picture.
+
+- **Camera · Browser** opens the chosen move in an editable sequence. You can change the timing and add a soundtrack before export.
+- **Wan 2.1 · Local** opens local video with a copy of the selected picture as a reference. Review the movement prompt, size and duration before choosing Generate.
+- **Wan 2.2 · Paid** opens the separate fal review form. To return with the current image and prompt, choose **Try local video**. **Review saved fal jobs** reopens the request history in this browser.
+
 ## Video sequences
 
 1. Choose **Video → Create sequence**, **Try example**, or **Moodboards → Make video**. The sequence takes the first 16 available images in board order. **Start sequence** in Video Editor captures the current graded frame. **Build sequence** in Motion and Video starts from the original still.
