@@ -57,7 +57,7 @@ export function unpack(src) {
   }
   return buffer
 }
-export function mixChannel(source, dest, track) {
+export function mixChannel(source, dest, track, clip = true) {
   const first = Math.round(track.start * rate)
   const start = Math.round(track.offset * rate)
   const count = Math.min(
@@ -66,17 +66,18 @@ export function mixChannel(source, dest, track) {
     dest.length - start,
   )
   for (let i = 0; i < count; i++) {
-    dest[start + i] = Math.max(-1, Math.min(1, (source[first + i] * track.volume) / 100))
+    const sample = (source[first + i] * track.volume) / 100
+    dest[start + i] = clip ? Math.max(-1, Math.min(1, sample)) : sample
   }
 }
-export function mixTrack(buffer, track, seconds) {
+export function mixTrack(buffer, track, seconds, clip = true) {
   const out = new AudioBuffer({
     sampleRate: rate,
     numberOfChannels: buffer.numberOfChannels,
     length: seconds * rate,
   })
   for (let c = 0; c < buffer.numberOfChannels; c++)
-    mixChannel(buffer.getChannelData(c), out.getChannelData(c), track)
+    mixChannel(buffer.getChannelData(c), out.getChannelData(c), track, clip)
   return out
 }
 

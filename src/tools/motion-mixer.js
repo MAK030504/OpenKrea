@@ -23,13 +23,16 @@ export function combineTracks(buffers) {
 export function mixer() {
   let cache = new Map(), duration, output
   return (tracks, seconds) => {
-    if (duration !== seconds) cache.clear()
+    // Keep headroom in each lane until combineTracks has added every voice.
+    // A single lane goes directly to the encoder, so it needs its own limit.
+    const solo = tracks.length === 1
+    if (duration !== seconds || solo !== (cache.size === 1)) cache.clear()
     duration = seconds
-    if (output && tracks.length === cache.size && tracks.every((track) => cache.has(track)))
+    if (tracks.length && output && tracks.length === cache.size && tracks.every((track) => cache.has(track)))
       return output
     const next = new Map()
     const buffers = tracks.map((track) => {
-      const lane = cache.get(track) || mixTrack(unpack(track.src), track, seconds)
+      const lane = cache.get(track) || mixTrack(unpack(track.src), track, seconds, solo)
       next.set(track, lane)
       return lane
     })
