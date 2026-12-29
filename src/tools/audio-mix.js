@@ -23,7 +23,7 @@ export function audioMix(ctx, host) {
   const note = (text) => {
     if (!signal.aborted) $('[role=status]').textContent = text
   }
-  let frame
+  let frame, revision = 0
   function stop() {
     audio.pause()
     cancelAnimationFrame(frame)
@@ -36,6 +36,7 @@ export function audioMix(ctx, host) {
     audio.position(+position.value)
   }
   function change(record = true) {
+    revision++
     stop()
     audio.sync(data.seconds)
     if (record) history.change()
@@ -105,6 +106,7 @@ export function audioMix(ctx, host) {
   }
   keep.onclick = async () => {
     keep.disabled = true
+    const version = revision
     try {
       const sound = audio.render()
       await saveRecording(
@@ -112,10 +114,10 @@ export function audioMix(ctx, host) {
         wav(sound, 0, sound.duration, 1, false),
         'Mix-' + Date.now() + '.wav',
       )
-      note('Saved mix in Files.')
+      if (revision === version) note('Saved mix in Files.')
     } catch {
-      note('Storage full. Download the mix instead.')
-      keep.disabled = false
+      note('Could not save the mix. Check browser storage or download the WAV.')
+      if (revision === version) keep.disabled = false
     }
   }
   signal.addEventListener('abort', stop, { once: true })

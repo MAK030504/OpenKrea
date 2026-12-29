@@ -57,6 +57,7 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       </div>
       <div id="voiceProgress" role="status"></div>
       <div class="voiceResult" hidden>
+        <small data-earlier hidden>This recording uses earlier settings. Generate speech again to hear your changes.</small>
         <div class="voiceComparison">
           <label hidden>First voice <audio id="voiceOriginal" aria-label="First voice" controls></audio></label>
           <label><span id="voiceResultTitle">Speech</span><audio id="voicePlayer" aria-label="Speech preview" controls></audio></label>
@@ -89,7 +90,11 @@ export function voicePane(ctx, host, tabs, edit, mix) {
     preview.removeAttribute('src')
     if (sampleURL) URL.revokeObjectURL(sampleURL)
     sampleURL = undefined
-    for (const play of cards.querySelectorAll('[data-listen]')) play.textContent = '▶'
+    for (const play of cards.querySelectorAll('[data-listen]')) {
+      play.textContent = '▶'
+      play.setAttribute('aria-label', 'Preview ' + play.dataset.listen)
+    }
+    if (status.textContent.startsWith('Playing ')) status.textContent = ''
   }
   preview.onended = () => {
     status.textContent = ''
@@ -106,11 +111,12 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       (o) => o.value === name,
     ).text
     card.querySelector('p').textContent = text
+    play.dataset.listen = title
     play.setAttribute('aria-label', 'Preview ' + title)
     pick.setAttribute('aria-label', 'Use ' + title)
     play.onclick = () => {
       if (active) return active.abort()
-      if (play.textContent === 'Ⅱ') {
+      if (play.textContent === '■') {
         pauseSample()
         status.textContent = ''
         return
@@ -118,6 +124,7 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       generate(text, name, 1, { play, title })
     }
     pick.onclick = () => {
+      pauseSample()
       script.value = text
       voice.value = name
       $('voiceMode').value = 'single'
@@ -128,6 +135,7 @@ export function voicePane(ctx, host, tabs, edit, mix) {
   }
   let active = null,
     audio,
+    take,
     url
   script.value = state.voiceText || ''
   speed.value = state.speed || '1'
@@ -137,6 +145,8 @@ export function voicePane(ctx, host, tabs, edit, mix) {
     state.speed = speed.value
     state.voice = voice.value
     $('speedNote').textContent = Number(speed.value).toFixed(2) + '×'
+    output.querySelector('[data-earlier]').hidden = !take ||
+      (take.text === script.value.trim() && take.speaker === voice.value && take.pace === +speed.value)
   }
   const design = voiceDesign(ctx, form, update, (message) => { status.textContent = message })
   function release() {
@@ -183,8 +193,8 @@ export function voicePane(ctx, host, tabs, edit, mix) {
   original.onplay = () => { pauseSample(); player.pause() }
   $('motionSpeech').onclick = () => openTool('motion-studio', { audio })
   player.onloadedmetadata = () => {
-    $('motionSpeech').disabled = player.duration > 45
-    if (player.duration > 45) status.textContent = 'Trim to 45 seconds or less for Motion Studio.'
+    $('mixSpeech').disabled = $('motionSpeech').disabled = player.duration > 45
+    if (player.duration > 45) status.textContent = 'Trim to 45 seconds or less for Mix or Motion Studio.'
   }
   form.onsubmit = async (event) => {
     event.preventDefault()
@@ -230,7 +240,7 @@ export function voicePane(ctx, host, tabs, edit, mix) {
         preview.src = sampleURL = URL.createObjectURL(next)
         await preview.play()
         controller.signal.throwIfAborted()
-        example.play.textContent = 'Ⅱ'
+        example.play.textContent = '■'
         status.textContent = 'Playing ' + example.title
         return
       }
@@ -245,6 +255,8 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       }
       $('voiceResultTitle').textContent = compare ? 'Designed voice' : direction ? 'Dialogue' : 'Speech'
       audio = next
+      take = { text, speaker, pace }
+      update()
       url = URL.createObjectURL(audio)
       player.src = url
       output.hidden = false
@@ -255,7 +267,6 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       pauseSample()
       status.textContent = controller.signal.aborted ? 'Stopped. You can try again.' : error.message
     } finally {
-      if (example) example.play.setAttribute('aria-label', 'Preview ' + example.title)
       active = null
       working(false)
     }

@@ -59,17 +59,25 @@ export function audioEditor(ctx, host, reveal, mix) {
   function note(text) {
     if (!signal.aborted) status.textContent = text
   }
+  // Preview renders the current selection. Changing any control invalidates it.
+  for (const field of host.querySelectorAll('input:not([type=file]), select'))
+    field.oninput = () => {
+      stop()
+      if (wave?.getDecodedData()) note('Preview the selection to hear your changes.')
+    }
   async function load(file, restoring = false) {
     if (!file || signal.aborted) return
     reveal(restoring)
-    if (file.size > 40000000) return note('Use a file under 40 MB.')
     stop()
     for (const button of controls) button.disabled = true
     transcript.value = ''
     $('localTranscript').hidden = true
     source = null
-    note('Reading audio…')
     wave?.destroy()
+    wave = undefined
+    $('startAt').value = $('endAt').value = '0'
+    if (file.size > 40000000) return note('Use a file under 40 MB.')
+    note('Reading audio…')
     wave = WaveSurfer.create({
       container: $('waves'),
       barWidth: 2,
@@ -84,15 +92,22 @@ export function audioEditor(ctx, host, reveal, mix) {
     try {
       await wave.loadBlob(file)
       if (signal.aborted || wave !== loading) return
+      const buffer = wave.getDecodedData()
+      if (!buffer?.length) throw Error('Missing sound')
+      wave.on('play', () => player.pause())
       $('startAt').value = 0
-      $('endAt').value = wave.getDuration()
+      $('endAt').value = $('startAt').max = $('endAt').max = buffer.duration
       source = file
       if (!restoring) history.change()
       for (const b of controls) b.disabled = false
-      note('Ready · ' + wave.getDuration().toFixed(2) + ' s')
+      note('Ready · ' + buffer.duration.toFixed(2) + ' s')
     } catch {
+      if (wave === loading && !signal.aborted) {
+        wave.destroy()
+        wave = undefined
+        note('Could not decode this audio format. Try a WAV file.')
+      }
       if (restoring) throw Error('Could not reopen this recording.')
-      if (wave === loading) note('Could not decode this audio format. Try a WAV file.')
     }
   }
   const fields = ['startAt','endAt','gain','audioEffect','effectMix']
@@ -129,13 +144,15 @@ export function audioEditor(ctx, host, reveal, mix) {
       try {
         stop()
         const version = revision
-        const from = +$('startAt').value,
-          to = +$('endAt').value
+        const from = $('startAt').valueAsNumber,
+          to = $('endAt').valueAsNumber
         let buffer = wave.getDecodedData()
         if (!buffer) throw Error('Open a sound first.')
+        if (!(from >= 0 && to > from && to <= buffer.duration))
+          return note('Choose a start and end inside the recording. The end must come after the start.')
         if (id === 'transcribeSelection' && to - from > 30)
           return note('Choose up to 30 seconds for English transcription.')
-        if (id === 'toMotion' && to - from > 45)
+        if (['toMotion', 'sendAudioMix'].includes(id) && to - from > 45)
           return note('Trim the selection to 45 seconds or less.')
         const effects = !$('audioEffects').hidden
         const gain = +$('gain').value / 100,
