@@ -1,3 +1,4 @@
+import { maskedGraph, selection } from '../workflows/masked-edit.mjs';
 import { composeZImage, zImage, zImageAvailable } from '../workflows/z-image.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -15,7 +16,11 @@ export async function inventory() {
   } catch { return { comfy: false, models: [] }; }
 }
 
-export function graph({ model, prompt, width, height, seed, strength }, uploaded) {
+export function graph(input, uploaded, region) {
+  return maskedGraph(imageGraph(input, uploaded), region);
+}
+
+function imageGraph({ model, prompt, width, height, seed, strength }, uploaded) {
   if(model===zImage.name) return composeZImage({prompt,width,height,seed,strength},uploaded);
   const node = (class_type, inputs) => ({ class_type, inputs });
   const max = model === 'v1-5-pruned-emaonly.safetensors' ? 512 : 1024;
@@ -44,7 +49,8 @@ export function graph({ model, prompt, width, height, seed, strength }, uploaded
 }
 
 async function generate(input, pause) {
-  let uploaded;
+  const mask = selection(input);
+  let uploaded, region;
   if (input.image) {
     const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-zA-Z0-9+/=]+)$/.exec(input.image);
     if (!match) throw Error('Invalid reference image.');
@@ -53,7 +59,13 @@ async function generate(input, pause) {
     uploaded = (await request(base + '/upload/image', { method: 'POST', body })).name;
     if (!uploaded) throw Error('ComfyUI did not accept the reference.');
   }
-  const prompt=graph(input,uploaded);
+  if (mask) {
+    const body = new FormData();
+    body.append('image', new Blob([mask], {type: 'image/png'}), randomUUID() + '.png');
+    region = (await request(base + '/upload/image', { method: 'POST', body })).name;
+    if (!region) throw Error('The selection could not be loaded. Choose it again.');
+  }
+  const prompt=graph(input,uploaded,region);
   const save=Object.keys(prompt).find(id=>prompt[id].class_type==='SaveImage');
   const { prompt_id } = await request(base + '/prompt', json({ prompt }));
   if (!prompt_id) throw Error('ComfyUI rejected this checkpoint or graph.');

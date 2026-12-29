@@ -15,3 +15,9 @@ The replaceable video adapter uses [Wan 2.1 VACE 1.3B](https://huggingface.co/Wa
 Use the paired runner's POST `/local-video` route with `model` set to `wan-t2v`. The `inspect` action only checks the device. The `install` action starts the 11.3 GB download when at least 13 GB is free. The first check requires 24 GiB of unified memory or a dedicated GPU with 12 GiB of VRAM and 16 GiB of system memory. This is a screening estimate. See `/status` for progress.
 
 The `submit` action takes a prompt, a 31-bit nonnegative seed, 3 to 5 seconds, a wide, tall or square ratio and optionally one PNG, JPEG or WebP data URL under 4 MiB in `images`. The service returns an id. Pass it to `status` or `cancel` in the same launcher session. Pending jobs are removed individually. A targeted interrupt is sent for a running job only on a service that supports it. On older versions, stop the clip in ComfyUI.
+
+## Paint a selection
+
+The local image adapter accepts an optional grayscale PNG selection in `mask` alongside an `image` reference. Use equal dimensions, a mask of at most 4 MiB, and the same aspect ratio for the output. White redraws, black preserves, and gray blends. Both files remain in the separate ComfyUI input folder.
+
+[image-size](https://github.com/image-size/image-size) ([MIT](LICENSE-image-size.txt)) reads dimensions before either upload. [The selection module](masked-edit.mjs) applies the same scaling and center crop to both files, limits noise to the selected region and composites the result over the scaled reference. It works with the Fuobe Z-Image graph and manually selected checkpoints. See [the graph tests](../tests/masked-edit.test.mjs).

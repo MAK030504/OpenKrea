@@ -16,7 +16,7 @@ export function createProviders(selected, env = process.env) {
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) throw Error('Enter a prompt of 1–2000 characters.');
     if (provider === 'comfyui') return readImage(await selected.comfyui.generate(input, pause), comfyOrigin);
     if (typeof provider !== 'string' || !Object.hasOwn(hosted, provider) || !env[keys[provider]]) throw Error('Provider key is missing.');
-    if (input.image) throw Error('Reference images require ComfyUI.');
+    if (input.image || input.mask !== undefined) throw Error('Reference images require ComfyUI.');
     const { origin, scheme, key } = hosted[provider];
     const api = authenticatedApi(origin, scheme + ' ' + env[key]);
     return readImage(await selected[provider].generate(prompt, api, pause));
