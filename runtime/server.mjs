@@ -5,6 +5,7 @@ import { createConnections } from './connections/service.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { checkpointDir, install, recommend, installationChoice } from './models.mjs';
 import { createProviders } from './providers.mjs';
@@ -20,6 +21,13 @@ async function body(req) {
     data.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(data).toString()); } catch { throw Error('Invalid JSON.'); }
+}
+
+function disconnectSignal(res) {
+  const controller = new AbortController()
+  if (res.destroyed) controller.abort()
+  else res.once('close', () => { if (!res.writableEnded) controller.abort() })
+  return controller.signal
 }
 
 export function runner(token, { modules, env = process.env, ...overrides } = {}) {
@@ -65,6 +73,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   const jobs = routines(selected.agent, deps.agentDatabase)
   const service = createServer(async (req, res) => {
     const reply = (code, obj) => {
+      if (res.destroyed) return
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(obj));
     };
@@ -87,11 +96,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/connections' && req.method === 'POST') {
         if (!origin || origin !== deps.desktop?.origin?.())
           return reply(403, { error: 'Open Connections in the local desktop app.' })
-        const controller = new AbortController()
-        res.once('close', () => { if (!res.writableEnded) controller.abort() })
-        const result = await connections(await body(req), controller.signal)
-        if (!res.destroyed) reply(200, result)
-        return
+        const signal = disconnectSignal(res)
+        return reply(200, await connections(await body(req), signal))
       }
       if (req.url === '/live-video' && req.method === 'POST')
         return reply(200, await liveVideo(await body(req), env))
@@ -100,20 +106,18 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
       if (req.method !== 'POST' || !['/stream', '/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
       const input = await body(req)
+      if (res.destroyed) return
       if (req.url === '/stream') {
         const exclusive = ['install', 'frame'].includes(input.action)
         if (exclusive && locked()) return reply(409, { error: 'Wait for the current job to finish.' })
         if (exclusive) busy = true
-        const controller = new AbortController()
-        res.once('close', () => { if (!res.writableEnded) controller.abort() })
+        const signal = disconnectSignal(res)
         try {
           if (exclusive) await waitForVideo()
           const { createStream } = await import('./adapters/stream.mjs')
           stream ??= createStream(env)
           if (res.destroyed) return
-          const result = await stream.handle(input, controller.signal)
-          if (!res.destroyed) reply(200, result)
-          return
+          return reply(200, await stream.handle(input, signal))
         } finally {
           if (exclusive) busy = false
         }
@@ -133,7 +137,24 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         }
       }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env));
-      if (req.url === '/media') return reply(200, await selected.media.run(input, env));
+      if (req.url === '/media') {
+        if (input.provider !== 'imagineart') return reply(200, await selected.media.run(input, env))
+        const signal = disconnectSignal(res)
+        const result = await selected.imagineart.run(input, env, signal)
+        if (!(result instanceof Response)) return reply(200, result)
+        // Stream validated media only. Never relay provider cookies, redirects or credentials.
+        if (signal.aborted) {
+          await result.body?.cancel()
+          return
+        }
+        res.writeHead(200, {
+          'Content-Type': result.headers.get('content-type'),
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store'
+        })
+        await pipeline(result.body, res, { signal })
+        return
+      }
       if (req.url === '/agent') {
         if (input.schedule === true) return reply(200, await jobs.handle(input))
         const controller = new AbortController()
@@ -160,17 +181,16 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (locked()) return reply(409, { error: 'Wait for the current job to finish.' });
       busy = true;
-      const controller = new AbortController();
-      if (input.provider === 'comfyui') {
-        res.once('close', () => { if (!res.writableEnded) controller.abort(); });
-        if (res.destroyed) controller.abort();
-      }
+      const signal = disconnectSignal(res)
       try {
         if (input.provider === 'comfyui') await stream?.close()
-        return reply(200, { image: await deps.generate(input, undefined, controller.signal) })
+        return reply(200, { image: await deps.generate(input, undefined, signal) })
       }
       finally { busy = false; }
-    } catch (e) { return reply(400, { error: e.message || 'Request failed.' }); }
+    } catch (e) {
+      if (res.headersSent) return res.destroy()
+      return reply(400, { error: e.message || 'Request failed.' })
+    }
   });
   service.once('close', () => jobs.close())
   service.once('close', () => stream?.close())

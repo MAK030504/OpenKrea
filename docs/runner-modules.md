@@ -7,7 +7,7 @@ The [registry](../runtime/modules.mjs) selects nine adapters at startup. Each ad
 | [comfyui](../runtime/adapters/comfyui.mjs) | `local-image/1` | `inventory()` returns availability, device info and checkpoint names. `generate(input, pause)` returns a local ComfyUI image URL. |
 | [fal](../runtime/adapters/fal.mjs) | `hosted-image/1` | `generate(prompt, api, pause)` returns a hosted image URL from fal. |
 | [replicate](../runtime/adapters/replicate.mjs) | `hosted-image/1` | The same method submits and polls a Replicate prediction. |
-| [imagineart](../runtime/adapters/imagineart.mjs) | `hosted-image/1` | The same method submits and polls an ImagineArt generation. |
+| [imagineart](../runtime/adapters/imagineart.mjs) | `imagineart/1` | `generate(input, env, pause, signal)` returns an image data URL. `run(input, env, signal)` handles ImagineArt requests on `/media`. |
 | [hardware](../runtime/adapters/hardware.mjs) | `hardware/1` | `detect(devices, directory)` reports the GPU, dedicated or shared memory, system memory and available disk space. |
 | [huggingface](../runtime/adapters/huggingface.mjs) | `checkpoint/1` | `download(model)` streams the pinned checkpoint from [Hugging Face Hub](https://github.com/huggingface/huggingface.js). |
 | [media](../runtime/adapters/media.mjs) | `fal-media/1` | `run(input, env)` submits a confirmed media job, checks a request ID or requests cancellation with the fal JS SDK. |
@@ -21,7 +21,11 @@ The [server](../runtime/server.mjs) authenticates `GET /status` and the POST rou
 
 The [source launcher](../README.md#start-drawing) opens the studio on `http://127.0.0.1:4932` by default and pairs it automatically with a runner on a dynamically assigned loopback port. For manual pairing, `npm run runner` starts a standalone listener on port 8789 and prints a temporary token. Only one process can use that port at a time.
 
-The image adapters use milliseconds for `pause`. Hosted adapters get an authenticated `api(path, body?)` function that accepts paths on one provider origin. Omitting the body performs a GET. The runner fetches the resulting image without API credentials and checks its host, MIME type and size. The installer verifies bytes and SHA-256 before publishing a file. The browser keeps the same paired routes and provider IDs.
+The image adapters use milliseconds for `pause`. The fal and Replicate image adapters get an authenticated `api(path, body?)` function that accepts paths on one provider origin. Omitting the body performs a GET. The runner fetches the resulting image without API credentials and checks its host, MIME type and size. The installer verifies bytes and SHA-256 before publishing a file.
+
+Choose ImagineArt in the local launcher or set `IMAGINEART_API_KEY` in the runner environment. The runner also accepts the SDK's `IMAGINE_API_KEY`. If both are set, the launcher's key takes priority. Only the runner uses the key. The browser sends `provider: "imagineart"` to select the adapter on `/generate` for text prompts or `/media` for model-specific jobs. Closing the connection signals the adapter to stop waiting. A job ImagineArt already accepted may still finish and incur a charge. Check the provider's history before resubmitting.
+
+For ImagineArt downloads, send `action: "result"` and `binary: true` with the job details on `/media`. The adapter returns a validated, size-limited `Response`. The runner streams its body directly to the paired browser, which can read the result with `response.blob()`. Errors before streaming starts use the usual JSON error response.
 
 ## Upgrade or roll back
 

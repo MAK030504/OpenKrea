@@ -18,7 +18,7 @@ const contracts = {
   comfyui: ['local-image/1', 'inventory', 'generate'],
   fal: ['hosted-image/1', 'generate'],
   replicate: ['hosted-image/1', 'generate'],
-  imagineart: ['hosted-image/1', 'generate'],
+  imagineart: ['imagineart/1', 'generate', 'run'],
   hardware: ['hardware/1', 'detect'],
   huggingface: ['checkpoint/1', 'download']
 };
