@@ -1,9 +1,8 @@
-// A stateless clock allows seeking, reverse scrubbing and exact frame rendering.
-import { Tween, Easing } from '@tweenjs/tween.js'
-import { canAttach, rigPose } from './motion-rig.js'
+// Portable project and template operations also run without a DOM.
+import { Easing, Interpolation } from '@tweenjs/tween.js'
+import { canAttach } from './motion-rig.js'
 import { parseSoundtrack } from './motion-audio-model.js'
 import { photos } from '../photos.js'
-import { cover } from './references.js'
 
 export const curves = {
   Smooth: Easing.Cubic.InOut,
@@ -106,29 +105,22 @@ export function createMotion(name = recipes[0], input) {
   return data
 }
 
+// Standalone JSON edits have no scene. The studio passes the displayed pose.
 export function sample(keys, t) {
-  const right = keys.findIndex((k) => k.t >= t)
-  if (right <= 0 || keys[right].t === t) return { ...(right < 0 ? keys.at(-1) : keys[right]), t }
-  const start = keys[right - 1],
-    finish = keys[right]
-  const values = {},
-    target = {}
-  for (const prop of Object.keys(properties)) {
-    values[prop] = start[prop]
-    target[prop] = finish[prop]
-  }
-  new Tween(values)
-    .to(target, finish.t - start.t)
-    .easing(curves[start.ease])
-    .start(0)
-    .update(t - start.t)
-  return { ...values, t, ease: start.ease }
+  const index = keys.findLastIndex((k) => k.t <= t)
+  const key = keys[index] || keys[0], next = keys[index + 1]
+  if (!next || t <= key.t) return { ...key, t }
+  const fraction = curves[key.ease]((t - key.t) / (next.t - key.t))
+  const result = { t, ease: key.ease }
+  for (const id of Object.keys(properties))
+    result[id] = Interpolation.Linear([key[id], next[id]], fraction)
+  return result
 }
 
-export function insertKey(item, t, changes = {}) {
+export function insertKey(item, t, changes = {}, pose = sample(item.keys, t)) {
   const index = item.keys.findIndex((k) => k.t === t)
   if (index < 0 && item.keys.length >= 24) throw Error('Up to 24 keys per layer.')
-  const next = { ...sample(item.keys, t), ...changes, t }
+  const next = { ...pose, ...changes, t }
   if (index >= 0) item.keys[index] = next
   else item.keys.push(next)
   item.keys.sort((a, b) => a.t - b.t)
@@ -201,58 +193,4 @@ export function parseMotion(data) {
     ...parseSoundtrack(data),
     layers,
   }
-}
-
-export function drawMotion(canvas, data, images, t) {
-  const { width: w, height: h } = canvas
-  const context = canvas.getContext('2d', { willReadFrequently: true })
-  context.fillStyle = data.background
-  context.fillRect(0, 0, w, h)
-  const boxes = []
-  const poses = rigPose(data.layers, data.layers.map((l) => sample(l.keys, t)), w, h)
-  for (const [i, l] of data.layers.entries()) {
-    const pose = poses[i]
-    context.save()
-    context.transform(...pose.matrix)
-    context.globalAlpha = pose.alpha
-    context.fillStyle = l.color
-    let width = w,
-      height = h
-    switch (l.type) {
-      case 'Photo':
-        cover(context, images.get(l.src), -w / 2, -h / 2, w, h)
-        break
-      case 'Circle':
-        width = height = Math.min(w, h) * 0.24
-        context.beginPath()
-        context.arc(0, 0, width / 2, 0, 2 * Math.PI)
-        context.fill()
-        break
-      case 'Bar':
-        width = w * 0.58
-        height = h * 0.106
-        context.fillRect(-width / 2, -height / 2, width, height)
-        break
-      case 'Text':
-        context.font = '800 ' + w * 0.143 + 'px "Inter Variable", sans-serif'
-        width = Math.min(w * 0.92, context.measureText(l.text).width)
-        height = w * 0.146
-        context.textAlign = 'center'
-        context.textBaseline = 'middle'
-        context.shadowColor = '#0006'
-        context.shadowBlur = w * 0.009
-        context.fillText(l.text, 0, 0, w * 0.92)
-        break
-    }
-    boxes.push({ matrix: context.getTransform().inverse(), width, height, visible: pose.alpha > 0, drag: pose.drag })
-    context.restore()
-  }
-  return boxes
-}
-
-export function pickLayer(boxes, x, y) {
-  return boxes.findLastIndex((box) => {
-    const p = box.matrix.transformPoint({ x, y })
-    return box.visible && Math.abs(p.x) <= box.width / 2 && Math.abs(p.y) <= box.height / 2
-  })
 }
