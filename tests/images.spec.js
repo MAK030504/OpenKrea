@@ -729,3 +729,39 @@ test('mobile retry waits for a missing Files reference to be restored', async ({
   await expect(rows).toHaveCount(3)
   expect(calls[2]).toEqual(calls[1])
 })
+
+test('opening storage and receiving a background result preserve live composer controls', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const mount = new MutationObserver(() => {
+      const button = document.querySelector('#pickModel')
+      if (button) {
+        window.originalPicker = button
+        mount.disconnect()
+      }
+    })
+    mount.observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('./#image')
+  await expect(page.locator('#imageSessions option')).toHaveCount(1)
+  await expect(page.locator('#pickModel')).toBeVisible()
+  expect(
+    await page.evaluate(() => window.originalPicker === document.querySelector('#pickModel')),
+  ).toBe(true)
+  await page.locator('#description').fill('Draft in progress')
+  await page.evaluate(() => {
+    const image = document.createElement('canvas')
+    window.dispatchEvent(
+      new CustomEvent('new-image', {
+        detail: { title: 'Previous request', src: image.toDataURL() },
+      }),
+    )
+  })
+  await expect(page.locator('#imageHistory article')).toHaveCount(1)
+  await expect(page.locator('#description')).toBeFocused()
+  await expect(page.locator('#description')).toHaveValue('Draft in progress')
+  expect(
+    await page.evaluate(() => window.originalPicker === document.querySelector('#pickModel')),
+  ).toBe(true)
+})

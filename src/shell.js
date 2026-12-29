@@ -69,9 +69,14 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     write()
     return item
   }
+  function refreshFiles() {
+    // A history update must not replace an Image composer the user is editing.
+    if (route === 'image') window.dispatchEvent(new Event('image-history-change'))
+    else if (registry.resolve(route).tracksFiles) mount()
+  }
   window.addEventListener('new-image', ({ detail }) => {
     keep(detail.src, detail.title, 'generation', detail.recipe, detail.generationContext)
-    if (registry.resolve(route).tracksFiles) mount()
+    refreshFiles()
   })
   window.addEventListener('job', ({ detail }) => {
     if ($('job')) $('job').textContent = detail
@@ -503,7 +508,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   const filesReady = get('data', db)
     .then((data) => {
       files = data || []
-      if (route !== 'files' && registry.resolve(route).tracksFiles) mount()
+      if (route !== 'files') refreshFiles()
     })
     .catch(() => toast('Browser storage unavailable.'))
   show()

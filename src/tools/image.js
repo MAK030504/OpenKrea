@@ -361,6 +361,7 @@ export function imageView({
     go('realtime')
   }
   window.addEventListener('enginechange', refresh, { signal })
+  window.addEventListener('image-history-change', sessions.draw, { signal })
   $('submit').onclick = async () => {
     if (busy) return
     const withImage = !!state.refs.length
