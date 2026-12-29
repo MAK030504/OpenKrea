@@ -1,3 +1,4 @@
+import { drawSprite } from '../local/sprite.js'
 import { render, looks } from '../art.js'
 import { option } from './controls.js'
 import { hostedImages, hostedLabel } from './hosted-images.js'
@@ -27,6 +28,7 @@ export const modules = {
       promptInput +
       '<button data-fresh disabled>New image on next run</button>',
   },
+  sprite: { label: 'Mini Pixel Art', inputs: 0, local: true, fields: promptFields },
   generate: { label: 'Text to image', inputs: 0, local: true, fields: promptFields },
   redraw: {
     label: 'AI redraw',
@@ -62,6 +64,7 @@ export const modules = {
   output: { label: 'Image output', inputs: 1, fields: '<button>Save image</button>' },
 }
 
+export const needsComfy = (n) => modules[n.type].local && n.type !== 'sprite'
 export const isGenerator = (n) => !!(modules[n.type].local || modules[n.type].hosted)
 
 export function order(nodes) {
@@ -103,6 +106,7 @@ export function processNode(n, inputs, source) {
     if (n.type === 'blur') ctx.filter = 'blur(' + Number(n.value) + 'px)'
     if (n.type === 'saturation') ctx.filter = 'saturate(' + Number(n.value) + '%)'
     if (n.type === 'invert') ctx.filter = 'invert(100%)'
+    if (n.type === 'sprite') ctx.imageSmoothingEnabled = false
     ctx.drawImage(source || inputs[0], 0, 0, 1024, 1024)
     if (n.type === 'blend') {
       ctx.globalAlpha = n.value / 100
@@ -204,7 +208,7 @@ function cacheKey(n, checkpoint) {
     n.seed,
     n.strength,
     n.provider,
-    modules[n.type].local && checkpoint,
+    needsComfy(n) && checkpoint,
   ])
 }
 
@@ -236,7 +240,7 @@ export async function renderGraph({
       runner.pair(missing.provider)
       throw Error('Connect ' + hostedLabel(missing.provider) + ' and run again.')
     }
-    if (sorted.some((n) => modules[n.type].local) && (runner.mode() !== 'comfyui' || !checkpoint)) {
+    if (sorted.some(needsComfy) && (runner.mode() !== 'comfyui' || !checkpoint)) {
       runner.pair('comfyui')
       throw Error('Choose a local ComfyUI checkpoint before reviewing paid requests.')
     }
@@ -258,7 +262,8 @@ export async function renderGraph({
       report('Failed')
       // A cancelled review or failed paid request stops before any later charge.
       // Other independent local branches can finish safely.
-      if (!allowGeneration || paid.length || runner.mode() !== 'comfyui') throw error
+      if (!allowGeneration || paid.length || (needsComfy(n) && runner.mode() !== 'comfyui'))
+        throw error
       firstFailure ??= error
       unavailable.add(n.id)
     }
@@ -297,6 +302,18 @@ export async function renderGraph({
         index: paid.indexOf(n) + 1,
         count: paid.length,
         signal,
+      })
+      signal.throwIfAborted()
+    } else if (n.type === 'sprite') {
+      if (!allowGeneration)
+        throw Error('Run graph for Mini Pixel Art · 16 × 16 in your browser · Up to 36 MB.')
+      generated = await drawSprite({
+        prompt: n.value,
+        seed: n.seed,
+        signal,
+        onProgress(percent, label) {
+          note('Mini Pixel Art · ' + label + ' · ' + percent + '%')
+        },
       })
       signal.throwIfAborted()
     } else if (local) {

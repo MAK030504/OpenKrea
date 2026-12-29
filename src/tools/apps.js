@@ -6,10 +6,12 @@ import {
   promptControls,
   readPrompt,
   isGenerator,
+  needsComfy,
   portableGraph,
   projectsKey,
   releaseKey,
 } from './pipeline.js'
+import iconPreview from '../../docs/runs/workflow/output.png?url'
 import { photos } from '../photos.js'
 import { render } from '../art.js'
 
@@ -68,6 +70,23 @@ templates.unshift(
 )
 
 templates.push(
+  {
+    name: 'Pocket icons',
+    preview: iconPreview,
+    entries: [
+      {
+        id: 1,
+        type: 'sprite',
+        x: 35,
+        y: 45,
+        parents: [],
+        seed: 7,
+        value: 'A red apple with a green leaf',
+      },
+      { id: 2, type: 'saturation', x: 310, y: 100, parents: [[1]], value: '135' },
+      { id: 3, type: 'output', x: 585, y: 100, parents: [[2]] },
+    ],
+  },
   {
     name: 'Botanical variations',
     photo: 9,
@@ -222,13 +241,14 @@ export async function projectTabs(ctx, host) {
       const el = document.createElement('button')
       el.innerHTML = '<img alt=""><b></b><small></small>'
       el.querySelector('img').src =
-        row.entries.find((e) => e.image)?.image || photos[row.photo ?? 5]
+        row.entries.find((e) => e.image)?.image || row.preview || photos[row.photo ?? 5]
       el.querySelector('b').textContent = row.name
       el.querySelector('small').textContent =
         row.entries.length +
         ' nodes' +
         (row.version ? ' · v' + row.version : '') +
-        (row.entries.some((n) => modules[n.type].local) ? ' · ComfyUI' : '') +
+        (row.entries.some(needsComfy) ? ' · ComfyUI' : '') +
+        (row.entries.some((n) => n.type === 'sprite') ? ' · Free pixel art · 36 MB' : '') +
         (row.entries.some((n) => modules[n.type].hosted) ? ' · Paid images' : '')
       el.onclick = () => (apps ? openTool('apps', row) : openTool('graph', row))
       grid.append(el)
@@ -375,7 +395,11 @@ export async function apps(ctx) {
         n.id +
         ' · ' +
         modules[n.type].label +
-        (modules[n.type].hosted ? ' · Paid' : ' · local ComfyUI') +
+        (modules[n.type].hosted
+          ? ' · Paid'
+          : n.type === 'sprite'
+            ? ' · Browser · 16 × 16 · 36 MB'
+            : ' · local ComfyUI') +
         '</b>' +
         modules[n.type].fields
       promptControls(
@@ -400,6 +424,9 @@ export async function apps(ctx) {
       button.before(warning)
       result.textContent =
         'Review your prompts, then run the app. Edits do not change the saved version.'
+    } else if (row.entries.some((n) => n.type === 'sprite') && !row.entries.some(needsComfy)) {
+      result.textContent =
+        'Run app makes a small pixel image in this browser. The first run may download 36 MB. Use up to 12 English words.'
     } else if (fields.size)
       result.textContent =
         'Run app sends the displayed prompts and connected images to local ComfyUI. Edits apply to this run only.'

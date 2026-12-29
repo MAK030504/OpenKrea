@@ -119,7 +119,11 @@ export async function graph({
         entry.id +
         ' · ' +
         spec.label +
-        (spec.hosted ? ' · Paid' : ' · ComfyUI') +
+        (spec.hosted
+          ? ' · Paid'
+          : entry.type === 'sprite'
+            ? ' · Free in browser · 16 × 16 · 36 MB'
+            : ' · ComfyUI') +
         '</b>' +
         spec.fields
       promptControls(group, entry)

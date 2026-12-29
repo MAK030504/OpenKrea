@@ -39,7 +39,7 @@
 
 [![OpenKrea Node Editor showing the current drawing, a cyanotype filter and its output](docs/screens/preview/nodes-1440.jpg)](docs/creative-tools.md#node-editor)
 
-Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the ten templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
+Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the eleven templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
 
 [![Motion Studio with a live canvas, four editable tracks and a keyframe timeline](docs/screens/preview/motion-studio-1440.jpg)](docs/creative-tools.md#motion-studio)
 
@@ -94,6 +94,12 @@ The browser keeps one current canvas per origin. Save a project file before clea
 
 [Image tools and limits](docs/creative-tools.md#image-creation-and-retouching) · [Browser checks](tests/images.spec.js)
 
+## Make a pixel icon
+
+Open [Choose a model](https://imagine-art.github.io/OpenKrea/#image?setup=manual), select **Mini Pixel Art** and click **Use Mini Pixel Art**. Describe one object in a few English words and press Enter. The first run can download 36 MB. Your prompt stays in the browser. Find the native 16 × 16 PNG in **Files**.
+
+[See the saved result](docs/runs/sprite/screen.png) or try [Node Editor → Templates → Pocket icons](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates). This three-step workflow makes a pixel image, adjusts its saturation and saves a 1024 × 1024 canvas. [See the completed workflow](docs/runs/workflow/screen.png).
+
 ## Use your own GPU
 
 Start at the [model selection screen](https://imagine-art.github.io/OpenKrea/) or open **Choose model** in Image.
@@ -112,7 +118,7 @@ Project storage is separate for each browser origin. Export work you want to mov
 <details>
 <summary>Advanced · Connect manually, inspect hardware or choose a custom checkpoint</summary>
 
-**OpenKrea checks GPU memory, system RAM, installed models and free disk space.** Only the automatic choice uses the free Z-Image workflow. Launching the app never downloads a model.
+**OpenKrea checks GPU memory, system RAM, installed models and free disk space.** The automatic choice recommends Z-Image Turbo on compatible computers. Launching the app never downloads a model.
 
 1. Start [ComfyUI](https://github.com/Comfy-Org/ComfyUI) locally. The runner defaults to `http://127.0.0.1:8188`. Set `COMFYUI_DIR` to the folder containing `models/checkpoints` if the runner cannot find it.
 2. In a second terminal at the repository root, install the download dependency once and start the runner.
@@ -203,7 +209,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 - **Realtime** captures a webcam or shared screen. **Enhancer** offers tiled neural upscaling and optional prompt-guided ComfyUI details with color matching. **Files** supports named collections and ZIP handoff.
 - **Home** has ten brief templates, a searchable local image gallery and 16 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
-- **Node Editor → Templates** has ten starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
+- **Node Editor → Templates** has eleven starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
 - **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
 

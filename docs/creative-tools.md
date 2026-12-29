@@ -73,10 +73,18 @@ Use the tab addresses below to return directly to a collection. Each tab has a s
 | Projects | `#nodes` or `#nodes?tab=projects` | Named local graphs, **New graph** and **Quick filters** |
 | Apps | `#nodes?tab=apps` | Saved app versions and a link to the full library at `#apps` |
 | Examples | `#nodes?tab=examples` | Two editable graphs with their original bundled photographs. The cards preview the actual filters. |
-| Templates | `#nodes?tab=templates` | Ten starting points with labels for ComfyUI and paid image nodes. Image input nodes start with your current canvas. |
+| Templates | `#nodes?tab=templates` | Eleven starting points with labels for free pixel art, ComfyUI and paid image nodes. Image input nodes start with your current canvas. |
 | Quick filters | `#nodes?tab=filters` | The linear filter editor. Add or remove effects and select a look for each step. **Save workflow** stores the filter list. **Reset filters** restores the default pair in the editor. **Back to overview** returns to Projects. |
 
 **Quick filters** reopens the last saved list and starts with the current canvas. Save the processed picture separately with **Save output to Files**. For multiple named projects with saved inputs, use **New Workflow** and **Save graph**.
+
+## Pocket icons
+
+1. In **Templates** select **Pocket icons**. The preview is the output of the [recorded local run](runs/workflow/receipt.json). Choose **Prompts** to change the object and seed.
+2. Name the project, choose **Save graph** and reopen it in **Projects**. Press **Run graph**. The first step uses the browser model [Mini Pixel Art](https://huggingface.co/AnticPan/mini-pixel-art) under MIT. It may load 36 MB the first time. It reads the first 12 English words. Use a short description of one object.
+3. The graph scales the 16 × 16 output to its square 1024 × 1024 workspace with sharp edges. The next step increases saturation. **Save image** on the output keeps that processed canvas in Files. Use **Image → Choose model → Mini Pixel Art** for the original 16 × 16 PNG.
+
+Run `node tests/local-sprite.mjs` and `node tests/local-sprite.mjs --workflow` to verify both saved outputs. For a fresh run, build the app and add `--capture` to each command separately. This check expects the local launcher to find the pinned model, palette and vocabulary under the shared model directory. It blocks external downloads. See the [worker](../src/local/pixel/worker.js) for file sizes and checksums, and the [model notice](../public/licenses/mini-pixel-art-notice.txt) for provenance.
 
 ## Track and resume a workflow
 

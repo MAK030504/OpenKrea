@@ -1,0 +1,22 @@
+{
+  "timestamp": "2026-12-29T01:37:47.782Z",
+  "model": "AnticPan/mini-pixel-art · l-p1 ONNX",
+  "licence": "MIT",
+  "prompt": "A red apple with a green leaf",
+  "seed": 7,
+  "seconds": 3.892,
+  "colors": 33,
+  "width": 1024,
+  "height": 1024,
+  "stages": [
+    "Save Pocket icons",
+    "Reopen project",
+    "Mini Pixel Art 16 × 16",
+    "Saturation 135%",
+    "Output 1024 × 1024",
+    "Save image",
+    "Reload Files",
+    "Download PNG"
+  ],
+  "sha256": "214e816636bc5197ea53d2bc5a987f06f7117e3ea4b234f00b5c3254e13e57ac"
+}
