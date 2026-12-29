@@ -59,6 +59,12 @@ test('launcher keeps pairing out of public responses and restricts ComfyUI to th
   assert.equal((await get('/asset.js')).data, 'public')
   assert.equal((await get('/runtime/server.mjs')).code, 404)
   const script = { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' }
+  for (const speaker of ['af_bella', 'am_adam', 'am_michael']) {
+    const asset = '/__models/kokoro/voices/' + speaker + '.bin'
+    await writeFile(join(modelDirectory, 'kokoro/' + speaker + '.bin'), Buffer.alloc(522240))
+    assert.equal((await get(asset, script, 'HEAD')).headers['content-length'], '522240')
+    assert.equal((await get(asset)).code, 403)
+  }
   const voice = '/__models/kokoro/voices/af_heart.bin'
   assert.equal((await get(voice)).code, 403)
   assert.equal((await get(voice, { 'sec-fetch-site': 'cross-site' })).code, 403)
