@@ -5,6 +5,7 @@ import { sequenceAudio } from './sequence-audio.js'
 import { sequenceElements, shotDirections } from './sequence-elements.js'
 import { sequenceLooks, lookDirections } from './sequence-looks.js'
 import { annotateFrame } from './sequence-annotate.js'
+import { sceneCamera, pathPanel } from './scene-camera.js'
 import { sceneHistory } from './scene-history.js'
 import './sequence.css'
 const project = 'video-sequence-v1'
@@ -71,6 +72,7 @@ export async function sequence({
       <div class="seqTransport"><button data-play>Play</button><input aria-label="Sequence time" type="range" min="0" step="0.01"><output></output><button data-still>Save frame</button></div>
       <div class="seqStrip" aria-label="Shots"></div>
       <div class="seqTools"><button data-add>+ Add shot</button><button data-upload>Upload</button><button data-duplicate>Duplicate</button><button data-earlier>Earlier</button><button data-later>Later</button><button data-delete>Remove</button></div>
+      <details class="seqPanel" data-path></details>
       <details class="seqPanel" data-elements></details>
       <details class="seqPanel" data-looks></details>
       <details class="seqSound"></details>
@@ -87,7 +89,7 @@ export async function sequence({
       ${['Zoom', 'Horizontal', 'Vertical'].map((name, i) => '<label>' + name + '<input type="range" min="' + (i ? 0 : 100) + '" max="' + (i ? 100 : 225) + '" aria-label="' + name + '"><output></output></label>').join('')}
       <button data-reset>Reset camera</button>
       <button data-wan>Draft AI video ↗</button>
-      <small>Camera moves crop a still image. AI video opens a separate, paid Wan form for this shot.</small>
+      <small>Use flat camera moves here or set a 3D path below the shots. AI video opens a separate paid Wan form for this shot.</small>
      </section>
     </div>
     <div class="seqFoot"><span role="status"></span><button hidden data-stop>Cancel render</button><div hidden class="seqReady"><button data-get>Download</button><button data-keep>Save video</button><button data-edit>Edit clip</button></div></div>
@@ -130,6 +132,22 @@ export async function sequence({
       record()
     },
   })
+  const renderer = sceneCamera(signal)
+  const syncPath = pathPanel({
+    host: btn('path'), current, renderer,
+    time: () => +seek.value - offset(),
+    onChange(time) {
+      change()
+      camera()
+      tick(offset() + time, true)
+      record()
+    },
+    onSeek(time) {
+      stop()
+      tick(offset() + time, true)
+      history.cursor()
+    },
+  })
   const audio = sequenceAudio({
     host: $('.seqSound'),
     data,
@@ -169,8 +187,15 @@ export async function sequence({
     const i = isolated ? selected : locate(shots, t).index
     for (const [k, b] of [...$('.seqStrip').children].entries())
       b.classList.toggle('playing', k === i)
-    if (isolated) drawSequence(canvas, [current()], images, t - offset())
-    else drawSequence(canvas, shots, images, t)
+    try {
+      if (isolated) drawSequence(canvas, [current()], images, t - offset(), renderer.draw)
+      else drawSequence(canvas, shots, images, t, renderer.draw)
+      btn('still').disabled = btn('wan').disabled = false
+    } catch {
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
+      btn('still').disabled = btn('wan').disabled = true
+      note('Cannot draw this path. Enable hardware acceleration or switch to the flat camera.')
+    }
   }
   function change() {
     stop()
@@ -194,6 +219,8 @@ export async function sequence({
     )
   }
   function camera() {
+    for (const control of [...ends, ...ranges, btn('move'), btn('reset')])
+      control.disabled = !!current().path
     ends.forEach((b, i) => b.setAttribute('aria-pressed', i === end))
     btn('move').value = current().move
     ranges.forEach((r, i) => {
@@ -206,6 +233,7 @@ export async function sequence({
     selected = i
     elements()
     looks()
+    syncPath()
     btn('unmark').hidden = !current().annotation
     end = 0
     stop()
@@ -396,11 +424,24 @@ export async function sequence({
   }
   btn('wan').onclick = () => {
     const s = current()
-    const prompt = [s.caption, shotDirections(s), lookDirections(s), s.move === 'Custom' ? '' : s.move + ' camera']
+    const prompt = [s.caption, shotDirections(s), lookDirections(s), s.path || s.move === 'Custom' ? '' : s.move + ' camera']
       .filter(Boolean).join(', ')
     if (prompt.length > 2000) return note('Shorten the directions or guidelines to 2,000 characters.')
+    let frame = s.src
+    if (s.path) {
+      stop()
+      const still = document.createElement('canvas')
+      still.width = canvas.width
+      still.height = canvas.height
+      try {
+        drawSequence(still, [{ ...s, caption: '', look: null }], images, 0, renderer.draw)
+        frame = still.toDataURL()
+      } catch {
+        return note('Could not prepare the first frame. Switch to the flat camera and try again.')
+      }
+    }
     openTool('animate', {
-      frame: s.src,
+      frame,
       compose: true,
       ratio: data.ratio,
       seconds: s.seconds,
@@ -421,6 +462,7 @@ export async function sequence({
         canvas,
         shots,
         images,
+        drawPath: renderer.draw,
         total: total(),
         audio: audio.render(),
         format: data.format,

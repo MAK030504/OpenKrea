@@ -283,3 +283,13 @@
   & [data-paper] { margin: 12px auto; width: fit-content; touch-action: none; cursor: crosshair; }
   & input[type=color] { padding: 2px; }
 }
+.seqCoordinates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 166px), 1fr));
+  gap: 0 16px;
+  & label { display: grid; gap: 5px; }
+  & input { width: 100%; }
+}
+.seqPanel [data-key-note]:empty { display: none; }
+.seqPanel [data-key-note] { color: #ffc986; }
+.sequence button:disabled { opacity: .55; cursor: default; }

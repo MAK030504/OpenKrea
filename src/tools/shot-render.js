@@ -32,33 +32,37 @@ export function locate(shots, time) {
         : Math.min(1, Math.max(0, (time - current.seconds + 0.5) * 2)),
   }
 }
-export function drawSequence(canvas, shots, images, time) {
+export function drawSequence(canvas, shots, images, time, drawPath) {
   const { width: w, height: h } = canvas
   const ctx = canvas.getContext('2d')
   const { index, progress, blend } = locate(shots, time)
   function paint(current, t) {
     const picture = images.get(current.src)
-    const [start, end, x, y, u, v] = current.camera
-    const ease = t * t * (3 - 2 * t)
-    const lerp = (a, b) => (a + ease * (b - a)) / 100
-    const zoom = Math.max(w / picture.width, h / picture.height) * lerp(start, end)
-    const width = w / zoom,
-      height = h / zoom
     if (ctx.globalAlpha === 1) {
       ctx.fillStyle = '#111'
       ctx.fillRect(0, 0, w, h)
     }
-    ctx.drawImage(
-      picture,
-      (picture.width - width) * lerp(x, u),
-      (picture.height - height) * lerp(y, v),
-      width,
-      height,
-      0,
-      0,
-      w,
-      h,
-    )
+    if (current.path) {
+      ctx.drawImage(drawPath(picture, current.path, t, w, h), 0, 0)
+    } else {
+      const [start, end, x, y, u, v] = current.camera
+      const ease = t * t * (3 - 2 * t)
+      const lerp = (a, b) => (a + ease * (b - a)) / 100
+      const zoom = Math.max(w / picture.width, h / picture.height) * lerp(start, end)
+      const width = w / zoom,
+        height = h / zoom
+      ctx.drawImage(
+        picture,
+        (picture.width - width) * lerp(x, u),
+        (picture.height - height) * lerp(y, v),
+        width,
+        height,
+        0,
+        0,
+        w,
+        h,
+      )
+    }
     gradeFrame(ctx, w, h, current.look)
     if (current.caption) {
       ctx.save()
@@ -87,6 +91,7 @@ export async function encodeSequence({
   canvas,
   shots,
   images,
+  drawPath,
   total,
   format,
   signal,
@@ -100,6 +105,6 @@ export async function encodeSequence({
     format,
     signal,
     progress,
-    draw: (time) => drawSequence(canvas, shots, images, time),
+    draw: (time) => drawSequence(canvas, shots, images, time, drawPath),
   })
 }
