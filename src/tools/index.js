@@ -258,7 +258,15 @@ export const builtinTools = {
     label: 'Text to video',
     icon: Film,
     color: '#f68b1c',
-    mount: media,
+    mount(ctx) {
+      if (!ctx.routeData?.compose && !ctx.routeData?.prompt)
+        return assetEditor({ ...ctx, id: 'video', textVideo: true })
+      media(ctx)
+      const back = document.createElement('button')
+      back.textContent = '← Local video draft'
+      back.onclick = () => ctx.openTool('film', { returnDraft: ctx.state.prompt })
+      ctx.screen.querySelector('.mediaStudio').prepend(back)
+    },
     acceptsAsset: false,
   },
   animate: {

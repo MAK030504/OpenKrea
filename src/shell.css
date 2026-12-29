@@ -1850,6 +1850,12 @@ nav a,
   align-items: center;
   gap: 28px;
 }
+.filmStudio {
+  justify-content: flex-end;
+}
+.filmStudio .videoPrompt textarea {
+  min-width: min(100%, 250px);
+}
 .videoStart {
   display: flex;
   flex-direction: column;
@@ -1946,7 +1952,7 @@ nav a,
   margin: 0;
 }
 @media (max-width: 800px) {
-  body[data-tool='video'] .modelbar {
+  body:is([data-tool='video'], [data-tool='film']) .modelbar {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
@@ -1954,7 +1960,7 @@ nav a,
     z-index: 4;
     width: max-content;
   }
-  body[data-tool='video'] .modelbar button {
+  body:is([data-tool='video'], [data-tool='film']) .modelbar button {
     font-size: 13px;
   }
   .videoStudio {
@@ -2609,7 +2615,7 @@ body[data-tool='enhancer'] .properties {
   }
 }
 
-body[data-tool='video'] #samplePick {
+body:is([data-tool='video'], [data-tool='film']) #samplePick {
   width: 179px;
   padding-inline: 8px;
   gap: 5px;
@@ -2635,10 +2641,10 @@ body[data-tool='enhancer'] #samplePick {
   padding: 5px 8px;
 }
 @media (max-width: 800px) {
-  body:is([data-tool='video'], [data-tool='enhancer']) .modelbar {
+  body:is([data-tool='video'], [data-tool='film'], [data-tool='enhancer']) .modelbar {
     top: 12px;
   }
-  body[data-tool='video'] #samplePick {
+  body:is([data-tool='video'], [data-tool='film']) #samplePick {
     font-size: 13px;
   }
   body[data-tool='enhancer'] .landing {

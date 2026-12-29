@@ -305,3 +305,9 @@ The local relief uses image brightness on an open surface. The rotating preview 
 I compared the [public 3D app](https://www.krea.ai/apps/ai-3d-model-generator) with the [desktop](screens/preview/mesh-1440.jpg) and [phone](screens/preview/mesh-390.jpg) entry points. The previous mesh page opened a banner and a paid form. It now has the same split comparison, image input and text draft as 3D relief. The 504 px comparison starts at (732, 112) on desktop and the 358 px comparison at (16, 281) on mobile. The extra link below the prompt reopens saved TRELLIS jobs. On desktop its height is offset so the heading stays aligned with the comparison.
 
 A local relief is the only preview before submission. The [browser tests](../tests/mesh.spec.js) check that the image survives a return from the paid form, a dismissed confirmation sends nothing and a saved job can be checked again. Those tests simulate fal. No paid reconstruction has been verified.
+
+## Text to video, 29 December
+
+The signed-out [public Video page](https://www.krea.ai/video) showed a blank work area and a top model selector at both widths. The previous text-specific route opened a full-width paid banner. I compared the [desktop](screens/preview/film-1440.jpg) and [phone](screens/preview/film-390.jpg) views side by side. The selector now starts at (364, 20) and (106, 12), matching the two public positions. Its width differs by one pixel for the local model name. The paid banner no longer occupies the work area.
+
+The bottom composer follows the public [video guide](https://www.krea.ai/docs/user-guide/features/video) and offers the studio's local Wan panel. The signed-out page did not expose authenticated controls. The [text draft checks](../tests/film.spec.js) verify local setup, edits, switching to and from a paid draft, clearing a previous prompt and reaching the stills editor without sending a request.

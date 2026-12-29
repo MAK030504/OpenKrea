@@ -106,7 +106,7 @@ export function media({
   }
   $('composeMedia').onclick = open
   if (routeData?.compose || routeData?.prompt || routeData?.weights) open()
-  if (routeData?.prompt) state.prompt = routeData.prompt
+  if (typeof routeData?.prompt === 'string') state.prompt = routeData.prompt
   if (train) {
     banner.querySelector('h1').insertAdjacentHTML('afterbegin', badge('train'))
     banner.querySelector('p').textContent =

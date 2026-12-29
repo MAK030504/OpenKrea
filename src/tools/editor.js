@@ -144,7 +144,12 @@ export function assetEditor(context) {
     }
     if (id === 'video') {
       const trigger = $('samplePick')
-      trigger.innerHTML = '<span>Model</span> Camera motion ' + ico(ChevronDown)
+      const textVideo = context.textVideo
+      trigger.innerHTML =
+        '<span>Model</span> ' +
+        (textVideo ? 'Wan 2.1 VACE' : 'Camera motion') +
+        ' ' +
+        ico(ChevronDown)
       const menu = document.createElement('dialog')
       menu.className = 'videoModels'
       menu.innerHTML =
@@ -161,7 +166,10 @@ export function assetEditor(context) {
         entry.innerHTML = '<b>' + model + '</b><small>' + caption + ' · ' + host + ' · Paid</small>'
         entry.onclick = () => {
           menu.close()
-          openTool(route, { compose: true })
+          openTool(route, {
+            compose: true,
+            prompt: textVideo && route === 'film' ? state.videoPrompt : undefined,
+          })
         }
         menu.append(entry)
       }
@@ -169,6 +177,23 @@ export function assetEditor(context) {
       trigger.onclick = () => menu.showModal()
       const welcome = screen.querySelector('.landing')
       welcome.className = 'videoStudio'
+      if (textVideo) {
+        welcome.classList.add('filmStudio')
+        welcome.innerHTML = `<section class="videoComposer">
+          <div class="row"><b>Text to video</b><small>Local Wan · 3–5 seconds · Silent MP4</small></div>
+          <div class="row videoPrompt"><textarea aria-label="Video draft" maxlength="2000" placeholder="Describe a scene and its movement…"></textarea>
+          <button class="primary" id="localVideo">Local video</button><button id="composeMedia">Paid Wan draft ↗</button></div>
+          <div class="row"><button id="filmShots">Animate stills</button><button id="filmEditor">Edit a video</button><small>Review saved fal jobs in Paid Wan draft.</small></div>
+        </section>`
+        const prompt = welcome.querySelector('textarea')
+        prompt.value = state.videoPrompt = routeData?.returnDraft ?? state.videoPrompt ?? ''
+        prompt.oninput = () => (state.videoPrompt = prompt.value)
+        localVideo(context, { menu, prompt })
+        $('composeMedia').onclick = () => openTool('film', { compose: true, prompt: prompt.value })
+        $('filmShots').onclick = () => go('video')
+        $('filmEditor').onclick = () => go('video-editor')
+        return
+      }
       const quick = screen.querySelector('.intro .row')
       const videoText = document.createElement('div')
       videoText.className = 'videoStart'
