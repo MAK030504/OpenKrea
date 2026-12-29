@@ -123,7 +123,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
         ? 'Use a local checkpoint to redraw your canvas. Run ComfyUI and set COMFYUI_DIR for downloads.'
         : 'Set ' +
           keys[provider] +
-          ' in the runner environment before starting it. Only your text prompt goes to ' +
+          ' before starting the local app. Review the text, files and settings you send to ' +
           names[provider] +
           '. Usage costs may apply.'
     $('runner').hidden = browser
@@ -174,7 +174,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     setMessage(
       status.error ||
         (status.installing
-          ? 'Installing model · ' + Math.round(status.progress) + '%'
+          ? 'Installing model' + (Number.isFinite(status.progress) ? ' · ' + Math.round(status.progress) + '%' : '…')
           : !status.comfy
             ? 'ComfyUI is unavailable. Start it and refresh.'
             : !status.models.length
@@ -362,7 +362,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     reviewed = undefined
     $('reviewedText').textContent = ''
   }
-  $('bill').oncancel = clearReview
+  $('bill').oncancel = $('bill').onclose = clearReview
   $('cancel').onclick = () => {
     clearReview()
     $('bill').close()
@@ -538,7 +538,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       ? { action: 'connect', approved: true }
       : { action: 'inspect' }, signal)
   }
-  redraw.media = (input) => request('media', input)
+  redraw.media = (input, signal) => request('media', input, signal)
   redraw.agent = (input, signal) => request('agent', input, signal)
   $('settings').addEventListener('close', () => {
     if ($('settings').open) return

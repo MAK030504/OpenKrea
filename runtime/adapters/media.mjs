@@ -53,15 +53,31 @@ function buildInput(request) {
   }
   if (kind === 'speech') {
     if (!['af_heart', 'af_bella', 'am_michael', 'am_echo'].includes(voice)) throw Error('Select a voice.')
-    return { prompt, voice }
+    const speed = request.speed ?? 1
+    if (!Number.isFinite(speed) || speed < 0.5 || speed > 2)
+      throw Error('Choose a reading speed between 0.5 and 2.')
+    return { prompt, voice, speed }
   }
   if (kind === 'style') {
     if (typeof path !== 'string' || !/^https:\/\/(?:[\w-]+\.)*fal\.media\//.test(path))
       throw Error('Use the fal.media weights link from your training job.')
-    return { prompt, loras: [{ path, scale: 1 }] }
+    const scale = request.scale ?? 1
+    if (!Number.isFinite(scale) || scale < 0.1 || scale > 2)
+      throw Error('Choose a style strength between 0.1 and 2.')
+    return { prompt, loras: [{ path, scale }], output_format: 'png' }
   }
   const image = kind !== 'film' ? dataFile(source, /^data:image\/(?:png|jpeg|webp);base64,/) : null
-  if (kind === 'remove' || kind === 'mesh') return { image_url: image }
+  if (kind === 'remove') {
+    const model = request.cutout ?? 'General Use (Light)'
+    if (!['General Use (Light)', 'Portrait', 'Matting'].includes(model))
+      throw Error('Choose a cutout mode.')
+    return { image_url: image, model, output_format: 'png' }
+  }
+  if (kind === 'mesh') {
+    const texture = request.texture ?? 1024
+    if (![512, 1024, 2048].includes(texture)) throw Error('Choose a texture size.')
+    return { image_url: image, texture_size: texture }
+  }
   if (!['16:9', '9:16', '1:1'].includes(ratio)) throw Error('Invalid ratio.')
   const sizes = image ? ['580p', '720p'] : ['480p', '580p', '720p']
   if (resolution !== undefined && !sizes.includes(resolution)) throw Error('Unsupported resolution.')
@@ -104,9 +120,10 @@ export async function runMedia(request, client) {
     return { status: 'Cancellation requested' }
   }
   if (action !== 'status') throw Error('Unknown media action.')
-  const { status, error } = await client.queue.status(endpoint, params)
+  const { status, error, queue_position } = await client.queue.status(endpoint, params)
   if (error || status === 'FAILED') return { status: 'FAILED' }
-  if (status !== 'COMPLETED') return { status }
+  if (status !== 'COMPLETED')
+    return { status, ...(status === 'IN_QUEUE' && Number.isInteger(queue_position) && { position: queue_position }) }
   const { data } = await client.queue.result(endpoint, params)
   const output = {
     train: data.diffusers_lora_file,

@@ -741,7 +741,7 @@ export async function apps(ctx) {
         message.remove()
       } catch (e) {
         failed = true
-        note(job.aborted ? 'Stopped. A submitted request may finish on the service.' : e.message)
+        note(job.aborted && !e.cancelFailed ? 'Stopped. A submitted request may finish on the service.' : e.message)
       } finally {
         // Saving metadata should never leave the form inert after the run ends.
         void history({
