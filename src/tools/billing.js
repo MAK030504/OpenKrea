@@ -42,7 +42,12 @@ export async function billing({ root, api, signal, me }) {
           <button>Update limit</button>
         </form>
       </div>
-      <details><summary>Advanced · Enable models</summary><p>Ask the server host to set <code>FAL_KEY</code> and <code class="grant"></code> in the workspace server environment. For local generation and chat, set <code class="grantLocal"></code>. Restart the workspace. The key stays on that server. Check the monthly limit before running a paid request.</p></details>
+      <form data-credits>
+        <h3>fal account balance</h3>
+        <p>These credits cover the provider account across all of its apps. The monthly workspace limit is separate.</p>
+        <button>Check provider balance</button><output></output>
+      </form>
+      <details><summary>Advanced · Enable models</summary><p>Ask the server host to set <code>FAL_KEY</code> and <code class="grant"></code> in the workspace server environment. To check available credits, also set <code>OPENKREA_FAL_BILLING_KEY</code> to a separate read-only billing key for that account. For local generation and chat, set <code class="grantLocal"></code>. Restart the workspace. The key stays on that server. Check the monthly limit before running a paid request.</p></details>
       <label>Usage month in UTC<input type="month" name="month"></label>
       <div class="costTable"></div>
       <details><summary>Request history · latest 250</summary><div class="costHistory"></div></details>
@@ -98,6 +103,15 @@ export async function billing({ root, api, signal, me }) {
         }
       }
     }
+    el('[data-credits]').hidden = !data.canReadCredits
+    submit(el('[data-credits]'), async () => {
+      const output = el('[data-credits] output')
+      output.textContent = ''
+      const { username, currency, available } = await api('/billing/credits', {})
+      output.textContent = username + ' · ' + available.toLocaleString('en-US', {
+        style: 'currency', currency, maximumFractionDigits: 6,
+      }) + ' available'
+    })
     el('[data-limit]').hidden = !owner || !current
     el('[name=limit]').value = data.limitUSD
     submit(el('[data-limit]'), async fields => {

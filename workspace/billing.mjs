@@ -68,6 +68,8 @@ export function installBilling(app, db, auth) {
   const rates = new Map()
   const falKey = workspace => (auth.falWorkspace ?? process.env.OPENKREA_FAL_WORKSPACE) === workspace
     ? auth.falKey ?? process.env.FAL_KEY : undefined
+  const billingKey = workspace => (auth.falWorkspace ?? process.env.OPENKREA_FAL_WORKSPACE) === workspace
+    ? auth.billingKey ?? process.env.OPENKREA_FAL_BILLING_KEY : undefined
   const localEnabled = workspace => (auth.localWorkspace ?? process.env.OPENKREA_LOCAL_WORKSPACE) === workspace
   const allowed = (me, model) => {
     if (!workspaceModels.has(model)) fail(400, 'Choose a supported workspace model.')
@@ -167,6 +169,7 @@ export function installBilling(app, db, auth) {
     const blocked = new Set(db.prepare('SELECT model FROM blocked_models WHERE workspace=?').all(workspace).map(r => r.model))
     return c.json({
       ...overview(workspace, period), current: month(), hasFal: !!falKey(workspace), hasLocal: localEnabled(workspace),
+      canReadCredits: me.role === 'owner' && !!billingKey(workspace),
       models: [...workspaceModels].map(([id, name]) => ({ id, name, paid: paid(id), inference: inference.has(id), blocked: blocked.has(id) })),
       totals: totals.map(({ cost, ...row }) => ({ ...row, totalUSD: dollars(cost) })),
       invoices: invoices.map(row => ({ reference: row.reference, amountUSD: dollars(row.amount) })),
@@ -174,6 +177,23 @@ export function installBilling(app, db, auth) {
         ...row, estimateUSD: dollars(estimate), actualUSD: actual == null ? null : dollars(actual),
       })),
     })
+  })
+  // A separate read-only key grants account-wide billing access. Never
+  // expose that account balance to a different workspace or to an API key.
+  app.post('/billing/credits', async c => {
+    const { workspace } = owner(c)
+    const key = billingKey(workspace)
+    if (!key) fail(409, 'Ask the host to enable account balance under Advanced.')
+    const unavailable = () => fail(503, 'Could not read fal credits. Check the billing key and try again.')
+    const response = await fetch('https://api.fal.ai/v1/account/billing?expand=credits', {
+      headers: { Authorization: 'Key ' + key }, redirect: 'error', signal: AbortSignal.timeout(10000),
+    }).catch(unavailable)
+    if (!response.ok) unavailable()
+    const { credits, username } = await response.json().catch(unavailable)
+    if (!Number.isFinite(credits?.current_balance) || credits.current_balance < 0 ||
+        !/^[A-Z]{3}$/.test(credits.currency) || typeof username !== 'string') unavailable()
+    if (workspace !== owner(c).workspace || key !== billingKey(workspace)) fail(403, 'Workspace changed.')
+    return c.json({ username, currency: credits.currency, available: credits.current_balance })
   })
   app.post('/billing/estimate', async c => {
     const { model, units } = await c.req.json()

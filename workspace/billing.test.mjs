@@ -82,3 +82,20 @@ test('provider invoices restricted to administrators of the original workspace',
   assert.equal((await app.request(path)).status, 403)
   assert.deepEqual((await (await app.request('/billing')).json()).invoices, [])
 })
+
+test('provider credit balance uses a separate read-only connection and only the authorized owner sees it', async t => {
+  const { auth, post, me } = setup(t)
+  auth.billingKey = 'offline-balance'
+  const requests = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://api.fal.ai/v1/account/billing?expand=credits')
+    assert.equal(init.headers.Authorization, 'Key ' + auth.billingKey)
+    return Response.json({ username: 'studio', credits: { current_balance: 4.5, currency: 'USD' } })
+  })
+  assert.deepEqual(await (await post('credits', {})).json(), { username: 'studio', currency: 'USD', available: 4.5 })
+  me.workspace = 'other'
+  assert.equal((await post('credits', {})).status, 409)
+  me.workspace = 'studio'
+  me.role = 'admin'
+  assert.equal((await post('credits', {})).status, 403)
+  assert.equal(requests.mock.callCount(), 1)
+})
