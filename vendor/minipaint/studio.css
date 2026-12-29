@@ -1,0 +1,41 @@
+body.theme-dark {
+  --background: #101010;
+  --section-background-color: #161616;
+  --header-background-color: #222;
+  --area-background-color: #212121;
+  --block-background-color: #1c1c1c;
+  --menu-background-color: #1c1c1c;
+  --button-background-color: #282828;
+  --background-color-active: #c7bcff;
+  --input-border-color-active: #baadff;
+  --button-text-color-active: #d6ceff;
+  --link-color: #cec5ff;
+  --border-color: #363636;
+}
+html body, html button, html input, html select, html textarea {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+}
+#notifications {
+  position: fixed;
+  z-index: 999999;
+  bottom: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+#notifications > div {
+  background: #242424;
+  color: #f6f6f6;
+  padding: 10px 14px;
+  border: 1px solid #444;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #0005;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+#notifications .error { color: #ffb8b8 }
+#notifications .warning { color: #ffe0aa }

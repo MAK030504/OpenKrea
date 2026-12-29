@@ -1,0 +1,7 @@
+[miniPaint](https://github.com/viliusle/miniPaint) 5.0.1 at e5aa8781fd2f9cb043ab9541ca60b6dfdea48eab, MIT.
+
+The editor source, tool icons, dictionaries and GIF worker come from this revision. The frame in `minipaint/index.html` retains the original editor body and loads a separate Vite entry. The studio talks to the editor only via `src/tools/photo-layers.js`. The layer document uses the native JSON format. Old photo projects open as one source layer with their original finishing controls and revisions.
+
+For updates, copy the upstream src directory (JS, CSS and language dictionaries only), without the model directory or binary weights. Apply `python3 vendor/minipaint/fit.py` to the fresh copy before staging. Keep the local catalog, notice and pixels modules, globals and theme. Copy images/icons and move the GIF worker into the corresponding paths under public/minipaint. The dependency pins live in the root package lock.
+
+The import patch uses Vite module discovery and module workers. It excludes the prebuilt bundle, AlertifyJS and its styles, ImageFilters.js, hosted model tools, remote font and image search, API keys, external links, URL loading, samples, branding and the upstream site. Object removal uses the built-in local PatchMatch method. JSManipulate supplies the filter operations in place of ImageFilters.js. Notices ship in public/minipaint. OpenKrea retains its own perspective camera, two-light finishing, local redraw and Files handoff because these are outside the layer editor.
