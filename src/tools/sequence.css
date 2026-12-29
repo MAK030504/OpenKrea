@@ -259,3 +259,27 @@
   }
   & [data-pinned] button { overflow-wrap: anywhere; max-width: 100%; }
 }
+.seqPanel [data-swatches] {
+  & > div { display: flex; align-items: center; gap: 4px; }
+  & input[type=color] { width: 36px; padding: 2px; }
+  & input[maxlength] { width: 86px; flex: none; }
+}
+.seqPanel .seqTools label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  & input { flex: none; }
+}
+.seqAnnotation {
+  width: min(920px, 96vw);
+  padding: 16px;
+  background: #18191c;
+  color: white;
+  border-radius: 18px;
+  border: 1px solid #45454a;
+  &::backdrop { background: #000b; }
+  & h2 { font-size: 18px; margin: 0 0 10px; }
+  & [data-paper] { margin: 12px auto; width: fit-content; touch-action: none; cursor: crosshair; }
+  & input[type=color] { padding: 2px; }
+}

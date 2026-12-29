@@ -1,3 +1,4 @@
+import { gradeFrame } from './sequence-looks.js'
 import { encodeFrames } from './media-export.js'
 export { encodeFrames, fps } from './media-export.js'
 
@@ -58,6 +59,7 @@ export function drawSequence(canvas, shots, images, time) {
       w,
       h,
     )
+    gradeFrame(ctx, w, h, current.look)
     if (current.caption) {
       ctx.save()
       ctx.fillStyle = '#fff'

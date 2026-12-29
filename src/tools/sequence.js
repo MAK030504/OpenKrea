@@ -3,6 +3,8 @@ import { loadImage } from './references.js'
 import { cameras, shot, drawSequence, dimensions, encodeSequence, locate } from './shot-render.js'
 import { sequenceAudio } from './sequence-audio.js'
 import { sequenceElements, shotDirections } from './sequence-elements.js'
+import { sequenceLooks, lookDirections } from './sequence-looks.js'
+import { annotateFrame } from './sequence-annotate.js'
 import { sceneHistory } from './scene-history.js'
 import './sequence.css'
 const project = 'video-sequence-v1'
@@ -70,6 +72,7 @@ export async function sequence({
       <div class="seqStrip" aria-label="Shots"></div>
       <div class="seqTools"><button data-add>+ Add shot</button><button data-upload>Upload</button><button data-duplicate>Duplicate</button><button data-earlier>Earlier</button><button data-later>Later</button><button data-delete>Remove</button></div>
       <details class="seqPanel" data-elements></details>
+      <details class="seqPanel" data-looks></details>
       <details class="seqSound"></details>
      </div>
      <section class="seqProps">
@@ -79,6 +82,7 @@ export async function sequence({
       <label>Transition<select data-join>${options(['Cut', 'Dissolve', 'Wipe'])}</select></label>
       <label>Caption<input maxlength="65" data-caption placeholder="Optional"></label>
       <button data-replace>Replace image</button>
+      <div class="seqTools"><button data-annotate>Annotate frame</button><button data-blank>Blank 16:9</button><button data-unmark hidden>Restore original</button></div>
       <div class="seqEnds"><button>Start</button><button>End</button></div>
       ${['Zoom', 'Horizontal', 'Vertical'].map((name, i) => '<label>' + name + '<input type="range" min="' + (i ? 0 : 100) + '" max="' + (i ? 100 : 225) + '" aria-label="' + name + '"><output></output></label>').join('')}
       <button data-reset>Reset camera</button>
@@ -117,6 +121,15 @@ export async function sequence({
     return () => {}
   })
   if (signal.aborted) return
+  const looks = sequenceLooks({
+    host: btn('looks'), current, images, assets, upload, db, signal, toast,
+    apply(look) {
+      current().look = look
+      change()
+      tick(offset(), true)
+      record()
+    },
+  })
   const audio = sequenceAudio({
     host: $('.seqSound'),
     data,
@@ -192,6 +205,8 @@ export async function sequence({
   function selectShot(i) {
     selected = i
     elements()
+    looks()
+    btn('unmark').hidden = !current().annotation
     end = 0
     stop()
     $('.seqProps h2').textContent = 'Shot ' + (i + 1) + ' of ' + shots.length
@@ -305,15 +320,20 @@ export async function sequence({
   }
   btn('earlier').onclick = () => move(-1)
   btn('later').onclick = () => move(1)
-  function pick(method, replace = false) {
+  function pick(method, replace = false, annotation) {
+    const target = current()
     stop()
     method(async (src) => {
       try {
         const img = await loadImage(src)
         if (signal.aborted || job) return
         images.set(src, img)
-        if (replace) current().src = src
-        else if (shots.length < 16) shots.push(shot(src))
+        if (replace) {
+          if (current() !== target) return
+          target.src = src
+          target.annotation = annotation
+          if (annotation) keep(src, 'Annotated frame')
+        } else if (shots.length < 16) shots.push(shot(src))
         refresh(replace ? selected : shots.length - 1)
         record()
       } catch {
@@ -321,6 +341,16 @@ export async function sequence({
       }
     })
   }
+  for (const mode of ['annotate', 'blank']) {
+    btn(mode).onclick = () => {
+      stop()
+      annotateFrame({
+        screen, shot: current(), blank: mode === 'blank' || !!current().annotation?.blank, signal, toast,
+        confirm: (src, marks) => pick((fn) => fn(src), true, marks),
+      }).catch(() => toast('Could not open the original. Try a different frame.'))
+    }
+  }
+  btn('unmark').onclick = () => pick((fn) => fn(current().annotation.source), true)
   btn('replace').onclick = () => pick(assets, true)
   btn('add').onclick = () => pick(assets)
   btn('upload').onclick = () => pick(upload)
@@ -366,7 +396,7 @@ export async function sequence({
   }
   btn('wan').onclick = () => {
     const s = current()
-    const prompt = [s.caption, shotDirections(s), s.move === 'Custom' ? '' : s.move + ' camera']
+    const prompt = [s.caption, shotDirections(s), lookDirections(s), s.move === 'Custom' ? '' : s.move + ' camera']
       .filter(Boolean).join(', ')
     if (prompt.length > 2000) return note('Shorten the directions or guidelines to 2,000 characters.')
     openTool('animate', {
