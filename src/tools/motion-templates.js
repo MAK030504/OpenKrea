@@ -19,6 +19,7 @@ const limit = 40
 function portable(project) {
   const clean = parseMotion(project)
   delete clean.audio
+  delete clean.extraAudio
   for (const item of clean.layers) {
     delete item.src
     if (item.type !== 'Text') item.text = ''
@@ -34,6 +35,7 @@ export function parseTemplate(entry, source) {
     !Array.isArray(p.layers) ||
     p.layers.length > 8 ||
     p.audio !== undefined ||
+    p.extraAudio !== undefined ||
     p.layers.some((layer) => layer?.src !== undefined)
   )
     throw Error('Use an OpenKrea template without photos or audio.')
@@ -210,6 +212,7 @@ export function templateLibrary({ screen, db, save, signal, current, install, st
       if (project.seconds !== current().seconds)
         throw Error('Keep the current duration when you have audio, or remove the recording first.')
       project.audio = current().audio
+      if (current().extraAudio) project.extraAudio = current().extraAudio
     }
     const texts = project.layers.filter((layer) => layer.type === 'Text').map((layer) => layer.text)
     review.querySelector('p').textContent = [

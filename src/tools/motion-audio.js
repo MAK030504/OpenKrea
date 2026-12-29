@@ -65,7 +65,7 @@ export function audioLane({
   </div>
   <dialog class="laneRecorder" aria-label="Microphone">
     <h2>Record audio</h2><p>Waiting for microphone access…</p>
-    <small>Record up to 30 seconds on this device. Using the take replaces the audio track.</small>
+    <small>Record up to 30 seconds on this device. Using the take replaces only the selected track.</small>
     <div class="row"><button data-discard>Discard</button><button data-use class="primary" disabled>Stop and use</button></div>
   </dialog>`
   const $ = (s) => host.querySelector(s),
@@ -98,7 +98,7 @@ export function audioLane({
         normalize: false,
       })
       wave.on('interaction', (value) => seek((value * 1000) / seconds))
-      wave.on('ready', () => wave.setTime((position * seconds) / 1000))
+      wave.on('ready', () => wave?.setTime((position * seconds) / 1000))
     }
     const peaks = Array.from({ length: mix.numberOfChannels }, (_, i) => mix.getChannelData(i))
     wave.load('', peaks, seconds).catch((e) => {

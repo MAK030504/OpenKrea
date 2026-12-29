@@ -79,3 +79,30 @@ export function mixTrack(buffer, track, seconds) {
     mixChannel(buffer.getChannelData(c), out.getChannelData(c), track)
   return out
 }
+
+export const maxTracks = 4
+export function soundtrack(project) {
+  return project.audio ? [project.audio, ...(project.extraAudio || [])] : []
+}
+
+// Keep the original single-track project format when possible. An edit always
+// replaces the array so that undo never mutates the previous mix.
+export function assignTracks(project, tracks) {
+  if (tracks.length > maxTracks) throw Error('Use up to four audio tracks.')
+  if (tracks.length) project.audio = tracks[0]
+  else delete project.audio
+  if (tracks.length > 1) project.extraAudio = tracks.slice(1)
+  else delete project.extraAudio
+}
+
+export function parseSoundtrack(project) {
+  const extra = project.extraAudio
+  if (
+    extra !== undefined &&
+    (!Array.isArray(extra) || extra.length >= maxTracks || !project.audio)
+  ) throw Error('Invalid audio tracks in the project.')
+  if (project.audio === undefined) return {}
+  const result = {}
+  assignTracks(result, [project.audio, ...(extra || [])].map((item) => parseTrack(item, project.seconds)))
+  return result
+}

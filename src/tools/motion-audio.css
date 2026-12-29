@@ -86,3 +86,14 @@
     grid-template-columns: 77px minmax(0, 1fr);
   }
 }
+.motionAudio .soundTabs {
+  display: inline-flex;
+  margin: 0 8px 8px 0;
+  & button[aria-pressed='true'] {
+    color: #d7fff3;
+    background: #19574d;
+  }
+}
+.motionAudio > [data-audio-wav] {
+  margin-bottom: 8px;
+}

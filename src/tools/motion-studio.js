@@ -1,4 +1,5 @@
-import { audioLane } from './motion-audio.js'
+import { motionSoundtrack } from './motion-soundtrack.js'
+import { soundtrack, assignTracks } from './motion-audio-model.js'
 import { get, set, update } from 'idb-keyval'
 import { zipSync } from 'fflate'
 import { loadImage, surface } from './references.js'
@@ -23,7 +24,7 @@ const saved = 'motion-studio-v1'
 const options = (items) => items.map((s) => '<option>' + s + '</option>').join('')
 const percent = (value) => Math.round(value * 10) / 10
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
-const maxBytes = 16000000
+const maxBytes = 80000000
 
 async function photo(src) {
   const image = await loadImage(src)
@@ -117,7 +118,7 @@ export async function motionStudio({
       <button class="primary" data-render>Render video</button>
       <button data-png>Download frame PNG</button><button data-zip>Keyframe PNGs (ZIP)</button>
       <button data-json>Export keyframes (JSON)</button>
-      <small>JSON includes the whole recording, uploaded photos and layer text. Review your project before sharing.</small>
+      <small>JSON includes all recordings, uploaded photos and layer text. Review your project before sharing.</small>
     </dialog>
   </div>`
   const $ = (s) => screen.querySelector(s)
@@ -143,10 +144,13 @@ export async function motionStudio({
     result,
     drag,
     editing
-  const audio = audioLane({
+  const audio = motionSoundtrack({
     host: $('.motionAudio'),
     signal,
-    stop,
+    stop: () => {
+      stop()
+      editing = null
+    },
     save,
     note,
     task,
@@ -156,12 +160,9 @@ export async function motionStudio({
       position(value)
       controls()
     },
-    commit: (track, target) => {
-      remember(target)
-      if (track) data.audio = track
-      else delete data.audio
-      refresh()
-    },
+    project: () => data,
+    remember,
+    refresh,
   })
   const history = [],
     redo = []
@@ -189,6 +190,8 @@ export async function motionStudio({
       },
       index,
       time,
+      zoom,
+      track: audio.selected(),
     }
   }
   function remember(target) {
@@ -289,9 +292,10 @@ export async function motionStudio({
   }
   function refresh() {
     size()
-    if (data.audio && data.audio.offset > data.seconds - 0.01)
-      data.audio = { ...data.audio, offset: 0 }
-    audio.sync(data.audio, data.seconds)
+    assignTracks(data, soundtrack(data).map((track) =>
+      track.offset > data.seconds - 0.01 ? { ...track, offset: data.seconds - 0.01 } : track,
+    ))
+    audio.sync()
     field('Motion name').value = data.name
     field('Seconds').value = data.seconds
     field('Motion aspect').value = data.ratio
@@ -304,6 +308,9 @@ export async function motionStudio({
     controls()
     invalidate()
     state.project = data
+  }
+  function projectFile() {
+    return { ...data, editor: { index, time, zoom, track: audio.selected() } }
   }
   async function install(value, selection, when = 0) {
     const next = parseMotion(value)
@@ -318,8 +325,12 @@ export async function motionStudio({
     if (data) remember()
     data = next
     images = cache
-    index = selection ?? data.layers.length - 1
-    time = when
+    const editor = value.editor || {}
+    const valid = (n, limit) => Number.isInteger(n) && n >= 0 && n <= limit
+    index = valid(editor.index, data.layers.length - 1) ? editor.index : selection ?? data.layers.length - 1
+    time = valid(editor.time, 1000) ? editor.time : when
+    zoom = [50, 75, 100, 125, 150, 175, 200].includes(editor.zoom) ? editor.zoom : 100
+    audio.select(valid(editor.track, soundtrack(data).length - 1) ? editor.track : 0)
     refresh()
   }
   async function task(fn) {
@@ -450,7 +461,8 @@ export async function motionStudio({
       images = picture
       from.pop()
       to.push(next)
-      ;({ data, index, time } = prev)
+      ;({ data, index, time, zoom } = prev)
+      audio.select(Math.min(prev.track, Math.max(0, soundtrack(data).length - 1)))
       editing = null
       refresh()
     })
@@ -528,10 +540,11 @@ export async function motionStudio({
     editing = null
   }
   templateLibrary({ screen, db, save, signal, current: () => data, install, stop, task, note })
+  $('.motionWork').addEventListener('change', () => { editing = null })
   btn('back').onclick = () => go('motion')
   btn('save').onclick = () =>
     task(async () => {
-      await set(saved, data, db)
+      await set(saved, projectFile(), db)
       note('Project saved in this browser.')
     })
   btn('open').onclick = () =>
@@ -546,7 +559,7 @@ export async function motionStudio({
     btn('file').value = ''
     if (!file) return
     task(async () => {
-      if (file.size > maxBytes) throw Error('Use a project under 16 MB.')
+      if (file.size > maxBytes) throw Error('Use a project under 80 MB.')
       const source = await file.text()
       signal.throwIfAborted()
       await install(JSON.parse(source))
@@ -576,8 +589,8 @@ export async function motionStudio({
   btn('close').onclick = () => dialog.close()
   btn('json').onclick = () => {
     dialog.close()
-    const file = new Blob([JSON.stringify(data)], { type: 'application/json' })
-    if (file.size > maxBytes) return note('Project exceeds 16 MB. Remove a photo before sharing.')
+    const file = new Blob([JSON.stringify(projectFile())], { type: 'application/json' })
+    if (file.size > maxBytes) return note('Project exceeds 80 MB. Remove a photo or sound before sharing.')
     save(file, stem() + '.json')
   }
   btn('png').onclick = () => {

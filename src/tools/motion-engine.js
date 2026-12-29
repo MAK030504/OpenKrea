@@ -1,6 +1,6 @@
 // A stateless clock allows seeking, reverse scrubbing and exact frame rendering.
 import { Tween, Easing } from '@tweenjs/tween.js'
-import { parseTrack } from './motion-audio-model.js'
+import { parseSoundtrack } from './motion-audio-model.js'
 import { photos } from '../photos.js'
 import { cover } from './references.js'
 
@@ -189,7 +189,7 @@ export function parseMotion(data) {
     ratio: data.ratio,
     edge: data.edge,
     background: color(data.background),
-    ...(data.audio === undefined ? {} : { audio: parseTrack(data.audio, data.seconds) }),
+    ...parseSoundtrack(data),
     layers,
   }
 }
