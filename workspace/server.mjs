@@ -17,6 +17,7 @@ import { installProjects } from './projects.mjs'
 import { installBilling } from './billing.mjs'
 import { installPublish } from './publish.mjs'
 import { installDeveloper } from './developer.mjs'
+import { installDevices } from './devices.mjs'
 
 const site = fileURLToPath(new URL('../dist/', import.meta.url))
 const home = fileURLToPath(new URL('./.local/', import.meta.url))
@@ -30,12 +31,14 @@ export function workspaceApp(db, origin, { directory = site } = {}) {
   const app = new Hono()
   const api = new Hono()
   const headers = secureHeaders({ xFrameOptions: 'DENY', strictTransportSecurity: false })
+  const editorHeaders = secureHeaders({ xFrameOptions: 'SAMEORIGIN', strictTransportSecurity: false })
   const embedHeaders = secureHeaders({
     xFrameOptions: false, strictTransportSecurity: false, crossOriginResourcePolicy: false,
   })
   app.use('*', async (c, next) => {
     const host = c.req.header('host') || new URL(c.req.url).host
     if (host !== address.host) return c.json({ error: 'Use the configured workspace address.' }, 403)
+    if (c.req.path === '/minipaint/index.html') return editorHeaders(c, next)
     const embed = c.req.path.startsWith('/api/publish/embed/')
     return (embed ? embedHeaders : headers)(c, next)
   })
@@ -51,11 +54,12 @@ export function workspaceApp(db, origin, { directory = site } = {}) {
     const path = c.req.path
     const assertion = c.req.method === 'POST' && /^\/api\/organization\/saml\/[\w-]+$/.test(path)
     const provision = path.startsWith('/api/organization/scim/')
+    const device = c.req.method === 'POST' && (path === '/api/device/code' || path === '/api/device/token')
     if (!assertion && !provision && source && source !== origin)
       return c.json({ error: 'Open this action in your workspace.' }, 403)
     if (!assertion && !provision && !['GET','HEAD'].includes(c.req.method) &&
-        c.req.header('content-type')?.split(';')[0] !== 'application/json')
-      return c.json({ error: 'Send a JSON request.' }, 415)
+        c.req.header('content-type')?.split(';')[0] !== (device ? 'application/x-www-form-urlencoded' : 'application/json'))
+      return c.json({ error: device ? 'invalid_request' : 'Send a JSON request.' }, 415)
     await next()
   })
   api.use('*', bodyLimit({ maxSize: 16 * 1024 * 1024, onError: c =>
@@ -63,7 +67,8 @@ export function workspaceApp(db, origin, { directory = site } = {}) {
   const auth = { ...installTeams(api, db, { origin }), origin }
   auth.billing = installBilling(api, db, auth)
   installOrganization(api, db, auth)
-  installProjects(api, db, auth)
+  const projectAuth = installDevices(api, db, auth)
+  installProjects(api, db, projectAuth)
   installStyles(api, db, auth)
   installPublish(api, db, auth)
   installDeveloper(api, db, auth)
