@@ -4,6 +4,8 @@ import { loadImage, surface } from './references.js'
 // redraw permission, including when a browser display track ends on its own.
 export function live({ $, resize, place, toast, signal, runner, keep, openAsset, assets }) {
   resize()
+  // Display track handling adapted from webrtc/samples getdisplaymedia
+  // (BSD-3-Clause, see public/third-party-notices.txt).
   let stream,
     frame,
     request = 0
@@ -56,7 +58,8 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset,
   }
   function stop(mode = 'draw') {
     request++
-    cancelAnimationFrame(frame)
+    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frame)
+    else cancelAnimationFrame(frame)
     stream?.getTracks().forEach((track) => track.stop())
     video.srcObject = null
     stream = null
@@ -82,12 +85,18 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset,
         )
       feed.dispatchEvent(new Event('liveframe'))
     }
-    frame = requestAnimationFrame(draw)
+    frame = video.requestVideoFrameCallback
+      ? video.requestVideoFrameCallback(draw)
+      : requestAnimationFrame(draw)
   }
   async function start(name, mode) {
     if (cloud()) return
     stop()
     const id = request
+    $('captureNote').hidden = false
+    $('captureNote').textContent = mode === 'screen'
+      ? 'Choose a tab or window in the browser. Audio stays off.'
+      : 'Allow camera access in your browser. The microphone stays off.'
     try {
       if (!navigator.mediaDevices?.[name])
         throw Error('Capture unavailable. Use a secure browser window with capture permission.')
@@ -98,9 +107,13 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset,
       }
       stream = media
       video.srcObject = media
-      media.getVideoTracks()[0].onended = () => {
-        if (id === request) stop()
-      }
+      const track = media.getVideoTracks()[0]
+      if (!track || track.readyState === 'ended') throw Error('Capture ended. Select the input again.')
+      track.addEventListener('ended', () => {
+        if (id !== request) return
+        stop()
+        toast('Sharing stopped. Choose an input to start again.')
+      }, { once: true })
       await video.play()
       if (id !== request) return
       source(mode)
@@ -108,7 +121,13 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset,
     } catch (e) {
       if (id === request) {
         stop()
-        toast(e.message)
+        const messages = {
+          NotAllowedError: 'Capture was not allowed. Check your browser permissions or use Draw.',
+          NotReadableError: 'This input is busy. Close other capture apps and try again.',
+          NotFoundError: 'No camera was found. Connect one or choose Share screen.',
+          AbortError: 'Sharing was cancelled. Select the input again to retry.',
+        }
+        toast(messages[e.name] || e.message)
       }
     }
   }
@@ -146,6 +165,7 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset,
   $('shuffleSeed').onclick = () => {
     $('seed').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648)
     $('seed').dispatchEvent(new Event('input'))
+    $('seed').dispatchEvent(new Event('change'))
   }
   const release = () => stop()
   signal.addEventListener('abort', release, { once: true })

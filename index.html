@@ -96,7 +96,7 @@
             <button id="enhanceLive">Enhance</button>
             <button id="animateLive">Animate</button>
           </div>
-          <small id="captureNote" hidden></small>
+          <small id="captureNote" role="status" hidden></small>
           <div class="dock">
             <div class="tools" role="group" aria-label="Drawing tools">
               <div id="toolset"></div>
@@ -156,8 +156,9 @@
                 ></textarea>
                 <div class="form">
                   <label id="strengthWrap"
-                    >Redraw <input type="range" id="strength" min="5" max="100" value="60"
-                  /></label>
+                    >Redraw <input type="range" id="strength" min="5" max="100" value="60" />
+                    <output id="livePower">60%</output>
+                  </label>
                   <label id="seedWrap"
                     >Seed <input type="number" id="seed" min="0" max="2147483647" value="42"
                   /></label>
@@ -165,7 +166,16 @@
                   <label id="autoWrap" title="Redraw after canvas edits or prompt changes"
                     ><input type="checkbox" id="auto" />Auto redraw</label
                   >
+                  <select id="liveSize" aria-label="Redraw quality">
+                    <option value="512">Fast · 512</option>
+                    <option value="1024">HD · 1024</option>
+                  </select>
+                  <label id="liveDelayWrap" title="Wait after the most recent edit">
+                    Pause <input type="range" id="liveDelay" min="150" max="2000" step="50" value="650" />
+                    <output id="liveWait">650 ms</output>
+                  </label>
                   <small id="sourceNote"></small>
+                  <button id="stopRedraw" hidden>Stop redraw</button>
                   <button id="generate" class="primary">
                     <i data-lucide="sparkles"></i>Generate
                   </button>
@@ -177,7 +187,7 @@
                   ><i data-lucide="chevron-down"></i>
                 </button>
                 <small id="advice"
-                  >Draw or drop an image to start. Filters run on your device.</small
+                  >Draw or import a picture to try live effects. Choose Models for AI redraw.</small
                 >
                 <span class="space"></span>
                 <button id="help" title="Keyboard shortcuts"><i data-lucide="keyboard"></i></button>
@@ -315,7 +325,7 @@
       <h2>Project</h2>
       <div class="stack">
         <p>
-          Your latest canvas saves in this browser. Export a project file to keep a separate,
+          This browser saves your latest drawing and redraw settings. Capture and auto redraw always start off. Export a project file to keep a separate,
           editable copy.
         </p>
         <button id="saveProject">Download editable project</button>
@@ -358,7 +368,7 @@
       </p>
       <p>
         B paints, X erases, C draws circles, R rectangles and T triangles. Drag to set a shape’s
-        size. Use I to add an image or paste it directly.
+        size. Use I to add an image, paste it directly or press G to place the preview.
       </p>
       <p>
         Change the foreground swatch to recolor a selected shape. The second swatch sets the

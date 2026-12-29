@@ -21,6 +21,8 @@ function flower(x, y, r, fill) {
 export const examples = [
   {
     name: 'Poppies',
+    prompt: 'Three red poppies in a striped cobalt vase, warm light on a wooden table',
+    strength: 55,
     paper: '#f8e9c5',
     nodes: [
       path('M0 748 Q410 704 1024 732 V1024 H0 Z', '#edaf68'),
@@ -48,6 +50,8 @@ export const examples = [
   },
   {
     name: 'Dunes',
+    prompt: 'Wind-swept dunes at sunset, deep violet shadows and a vermilion sun, gouache',
+    strength: 65,
     paper: '#f9dbaa',
     nodes: [
       circle(687, 341, 211, '#f65532'),
@@ -59,6 +63,8 @@ export const examples = [
   },
   {
     name: 'Orbit',
+    prompt: 'Ringed amber planet and tiny moons, dark indigo sky, screen printed poster',
+    strength: 45,
     paper: '#182340',
     nodes: [
       circle(197, 203, 67, '#e66147'),

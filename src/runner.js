@@ -2,6 +2,7 @@ import { automaticModel, launcherSession, localEdge, localName } from './tools/m
 import { modelGuide } from './tools/model-guide.js'
 import { hostedImages, reviewHosted } from './tools/hosted-images.js'
 import { dimensions } from './tools/references.js'
+import { liveQueue, liveSize } from './tools/live-redraw.js'
 import { liveFrame } from './tools/live-frame.js'
 const names = {
   browser: 'Browser filters',
@@ -65,24 +66,26 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     },
   })
   let sourceVersion = 0
-  let revision = 0,
-    redrawTimer
-  function redraw() {
-    revision++
-    clearTimeout(redrawTimer)
-    if (
-      active === 'comfyui' &&
-      !$('live').hidden &&
-      $('auto').checked &&
-      $('prompt').value.trim() &&
-      !pending
-    ) {
-      redrawTimer = setTimeout(() => {
-        if (!$('live').hidden && $('auto').checked) generate()
-      }, 650)
-    }
+  let liveRequest
+  function stopRedraw() {
+    if (!liveRequest) return
+    $('auto').checked = false
+    liveRequest.abort()
+    redraw()
   }
-  for (const id of ['prompt', 'seed', 'strength', 'auto', 'liveAspect'])
+  $('stopRedraw').onclick = stopRedraw
+  const queue = liveQueue(
+    $,
+    () => active === 'comfyui' && !$('live').hidden && $('auto').checked && !!$('prompt').value.trim(),
+    () => generate(),
+  )
+  function redraw() {
+    $('livePower').textContent = $('strength').value + '%'
+    $('liveWait').textContent = $('liveDelay').value + ' ms'
+    $('liveDelayWrap').hidden = active !== 'comfyui' || !$('auto').checked
+    queue.requestFrame()
+  }
+  for (const id of ['prompt', 'seed', 'strength', 'auto', 'liveAspect', 'liveSize', 'liveDelay'])
     $(id).addEventListener('input', redraw)
   const chosen = () => $('provider').value
   const setMessage = (text) => ($('connection').textContent = text)
@@ -296,10 +299,14 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     pixel = provider === 'pixel'
     // Realtime still uses browser effects. The small text model only runs inside Image.
     if (pixel) provider = 'browser'
-    clearTimeout(redrawTimer)
     $('auto').checked = false
     active = provider
     model = provider === 'comfyui' ? file || $('checkpoint').value : ''
+    const hd = liveSize(model, '1:1', '1024').width === 1024
+    $('liveSize').hidden = provider !== 'comfyui'
+    $('liveSize').options[1].disabled = !hd
+    const remembered = $('liveSize').dataset.preferred
+    $('liveSize').value = hd && remembered ? remembered : String(localEdge(model))
     $('filters').hidden = provider !== 'browser'
     $('generation').hidden = provider === 'browser'
     $('advice').hidden = provider !== 'browser'
@@ -329,7 +336,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   }
   function openSettings(provider, file) {
     $('auto').checked = false
-    clearTimeout(redrawTimer)
+    redraw()
     requestedCheckpoint = file
     $('provider').value = provider || (active === 'browser' ? 'comfyui' : active)
     guide.open(provider, file)
@@ -374,16 +381,14 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   }
   async function generate(recipe) {
     if (pending) return
-    clearTimeout(redrawTimer)
-    const snapshot = revision
     const version = sourceVersion
     const capture = !$('capture').hidden
     const automatic = $('auto').checked
     const data = { provider: active, prompt: $('prompt').value.trim() }
     if (active === 'comfyui') {
       if (!$('seed').checkValidity()) return toast('Choose a seed between 0 and 2147483647.')
-      const edge = localEdge(model)
-      const size = redraw.localDimensions($('liveAspect').value)
+      const edge = +$('liveSize').value
+      const size = liveSize(model, $('liveAspect').value, $('liveSize').value)
       Object.assign(data, { ...size, model, seed: +$('seed').value })
       if ($('live').dataset.source !== 'text') {
         const source = capture ? $('cameraFeed') : flatten(edge)
@@ -391,33 +396,51 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
         data.strength = +$('strength').value / 100
       }
     }
+    const ticket = queue.begin(automatic)
     pending = true
     $('engine').disabled = $('connect').disabled = $('generate').disabled = true
     window.dispatchEvent(new CustomEvent('job', { detail: 'Generating…' }))
     $('mode').textContent = 'Generating…'
+    const requestController = active === 'comfyui' ? new AbortController() : null
+    liveRequest = requestController
+    $('stopRedraw').hidden = !requestController
     try {
-      const result = await request('generate', data)
+      const result = await request('generate', data, requestController?.signal)
       const image = await decode(result.image)
+      requestController?.signal.throwIfAborted()
       if (
-        active === 'comfyui' &&
-        (version !== sourceVersion || (automatic && snapshot !== revision))
+        data.provider === 'comfyui' &&
+        (active !== data.provider || version !== sourceVersion || !ticket.current())
       ) {
-        $('mode').textContent = 'Previous preview'
+        if (active === data.provider) $('mode').textContent = 'Previous preview'
         return
+      }
+      if (active === 'comfyui') {
+        $('previewTime').textContent = ticket.elapsed()
+        $('previewTime').hidden = false
       }
       showResult(image, recipe?.draft || data.prompt, !capture, recipe)
     } catch (err) {
+      if (requestController?.signal.aborted || (data.provider === 'comfyui' && !ticket.current())) {
+        if (active === data.provider)
+          $('mode').textContent = requestController?.signal.aborted ? 'Stopped' : 'Previous preview'
+        return
+      }
       $('auto').checked = false
+      $('liveDelayWrap').hidden = true
       $('mode').textContent = 'Failed'
       toast(err.message + ' Check the runner before retrying.')
     } finally {
       pending = false
+      liveRequest = null
+      $('stopRedraw').hidden = true
       window.dispatchEvent(new CustomEvent('job', { detail: '' }))
-      if (snapshot !== revision || (capture && automatic && $('auto').checked)) redraw()
+      queue.finish(capture && automatic && $('auto').checked)
       $('engine').disabled = $('connect').disabled = $('generate').disabled = false
     }
   }
   redraw.sourceChanged = () => {
+    stopRedraw()
     sourceVersion++
     $('auto').checked = false
     redraw()
@@ -443,7 +466,6 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     if (session !== token || !redraw.hostedReady(provider) || pending)
       throw Error('The runner changed. Review your settings and run again.')
     pending = true
-    clearTimeout(redrawTimer)
     $('engine').disabled = $('connect').disabled = $('generate').disabled = true
     try {
       const result = await request('generate', { provider, prompt })
@@ -457,6 +479,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       throw Error(error.message + ' Check your provider history before retrying.')
     } finally {
       pending = false
+      queue.finish(false)
       $('engine').disabled = $('connect').disabled = $('generate').disabled = false
     }
   }
@@ -496,7 +519,6 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       throw Error('Choose a local ComfyUI checkpoint first.')
     if (pending) throw Error('Wait for the current job to finish.')
     pending = true
-    clearTimeout(redrawTimer)
     $('engine').disabled = $('connect').disabled = $('generate').disabled = true
     try {
       const result = await request(
@@ -518,6 +540,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       return await decode(result.image)
     } finally {
       pending = false
+      queue.finish(false)
       $('engine').disabled = $('connect').disabled = $('generate').disabled = false
     }
   }

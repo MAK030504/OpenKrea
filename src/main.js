@@ -155,7 +155,11 @@ function showResult(image, title, remember, recipe) {
 }
 function changeEngine(next) {
   engine = next
-  $('previewTime').hidden = $('freeze').hidden = next !== 'browser'
+  $('freeze').hidden = next !== 'browser'
+  $('previewTime').hidden = next !== 'browser'
+  $('previewTime').title = next === 'browser'
+    ? 'Time from edit to browser preview, including the animation frame'
+    : 'Time to local result, including the pause after an automatic edit'
   paused = false
   $('liveAspect').disabled = false
   icon($('freeze'), 'pause')
@@ -368,9 +372,17 @@ async function decode(src) {
   await image.decode()
   return image
 }
+// Capture, paid approvals, and automatic redraw are session permissions and
+// must never be restored by opening a project.
+const controls = ['liveAspect', 'seed', 'strength', 'liveDelay', 'size', 'ink']
 function describe() {
   return {
     format: 'openkrea-1',
+    settings: {
+      ...Object.fromEntries(controls.map((id) => [id, $(id).value])),
+      liveSize: $('liveSize').dataset.preferred,
+      prompt: $('prompt').value,
+    },
     paper: paper.fill(),
     look,
     mix: Number($('mix').value),
@@ -457,6 +469,24 @@ function commit() {
 async function restore(doc, at) {
   const nodes = await Promise.all(doc.nodes.map(makeNode))
   select(null)
+  const settings = doc.settings
+  if (settings && typeof settings === 'object') {
+    for (const id of controls) {
+      const input = $(id)
+      const saved = settings[id]
+      if (typeof saved !== 'string') continue
+      const before = input.value
+      input.value = saved
+      if (!input.checkValidity() || !input.value) input.value = before
+    }
+    if (['512', '1024'].includes(settings.liveSize)) {
+      $('liveSize').dataset.preferred = settings.liveSize
+      if (settings.liveSize === '512' || !$('liveSize').options[1].disabled)
+        $('liveSize').value = settings.liveSize
+    }
+    if (typeof settings.prompt === 'string') $('prompt').value = settings.prompt.slice(0, 2000)
+    $('size').oninput()
+  }
   objects.destroyChildren()
   for (const node of nodes) objects.add(node.draggable(current === 'select'))
   paper.fill(doc.paper)
@@ -468,6 +498,13 @@ async function restore(doc, at) {
     cursor = at
     persist()
   }
+}
+for (const id of ['liveAspect', 'liveSize', 'prompt', 'seed', 'strength', 'liveDelay', 'size']) {
+  $(id).addEventListener('change', () => {
+    if ($('live').hidden) return
+    if (id === 'liveSize') $('liveSize').dataset.preferred = $('liveSize').value
+    commit()
+  })
 }
 $('undo').onclick = () => restore(history[cursor - 1], cursor - 1)
 $('redo').onclick = () => restore(history[cursor + 1], cursor + 1)
@@ -500,6 +537,11 @@ for (const example of examples) {
   button.append(thumbnail, name, source)
   button.onclick = () => {
     $('samples').close()
+    if (engine === 'comfyui') {
+      $('prompt').value = example.prompt
+      $('strength').value = example.strength
+      $('strength').dispatchEvent(new Event('input'))
+    }
     restore(example)
   }
   $('sampleList').append(button)
@@ -566,6 +608,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (key === 'delete' || key === 'backspace') $('remove').click()
   if (key === 'i') $('add').click()
+  if (key === 'g') $('toCanvas').click()
   if (key === 'escape') select(null)
   const tool = tools.find((entry) => entry[2] === key)
   if (tool) setTool(tool[0])
@@ -596,6 +639,7 @@ $('projectFile').onchange = async (e) => {
       !/^#[0-9a-f]{6}$/i.test(doc.paper)
     )
       throw Error()
+    $('drawSource').click()
     await restore(doc)
   } catch {
     toast('Unable to open this project file.')
