@@ -1,4 +1,3 @@
-import './live-video.css'
 import { saveRecording } from './audio-files.js'
 import { recordClip, startSession } from './live-session.js'
 

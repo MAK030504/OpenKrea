@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter/index.css'
 import './styles.css'
 import './shell.css'
+import './tools/live-video.css'
 import { shell } from './shell.js'
 import Konva from 'konva'
 import { createStore, get, set } from 'idb-keyval'
