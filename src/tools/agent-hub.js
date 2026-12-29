@@ -40,7 +40,9 @@ export async function assistantHub(ctx) {
     if (!signal.aborted) summary()
   }
   function put(text) {
-    brief.value = text.slice(0, brief.maxLength)
+    if (text.length > brief.maxLength)
+      throw Error('This text is too long for chat. Shorten it to ' + brief.maxLength + ' characters first.')
+    brief.value = text
     brief.dispatchEvent(new Event('input'))
     dialog.close()
     brief.focus()
@@ -252,12 +254,19 @@ function contextPanel({ host, store, element, input, card, choice, line, button,
   }
   const permissions = card(host)
   element(permissions, 'b', 'Permissions')
-  element(permissions, 'p', 'Ask requires your review. Allow includes the step in the approved plan. Block prevents new use. Stop existing routines in Routines.')
+  element(permissions, 'p', 'Blocking drafts also prevents new schedules. Existing tasks keep running until you stop them in Routines.')
   for (const [tool, title] of Object.entries(abilities)) {
-    const policy = choice(permissions, title, ['Ask', 'Allow', 'Block'], data.permissions[tool] || 'Ask')
+    const saved = () => store.data.permissions[tool] === 'Block' ? 'Block' : 'Allow'
+    const policy = choice(permissions, title, ['Allow', 'Block'], saved())
     policy.onchange = protect(async () => {
-      await change(d => { d.permissions[tool] = policy.value })
-      say(title + ' · ' + policy.value)
+      policy.disabled = true
+      try {
+        await change(d => { d.permissions[tool] = policy.value })
+        say(title + ' · ' + policy.value)
+      } finally {
+        policy.value = saved()
+        policy.disabled = false
+      }
     })
   }
   if (document.querySelector('[data-tool="connections"]')) {
@@ -267,7 +276,7 @@ function contextPanel({ host, store, element, input, card, choice, line, button,
 }
 
 function botPanel({ host, store, element, input, card, choice, line, button, change, show, save, put, brief, protect }) {
-  element(host, 'p', 'Choose or make an assistant, then use its name with @ in a request. Each local draft or tool action uses one of its actions.')
+  element(host, 'p', 'Choose or make an assistant, then use its name with @ in a request. Each draft reserves one action when you send or schedule it, even if you stop it later.')
   const data = store.data
   const refresh = () => show('Bots')
   const query = input(host, 'Find a bot', '', 'search', 60)

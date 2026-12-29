@@ -29,6 +29,8 @@ export async function agentPhoto(url) {
 export function chatInputs({ $, brief, assets, upload, signal, toast, state }) {
   let picture, listening, reading, finishRecording, revision = 0
   const controls = $('agentOptions')
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
+  $('agentDictate').hidden = !Speech
   function preview(item) {
     picture = item
     $('agentRecognize').hidden = !item || !!item.identified
@@ -55,7 +57,7 @@ export function chatInputs({ $, brief, assets, upload, signal, toast, state }) {
   }
   $('agentFile').onclick = () => upload(attach)
   $('agentAssets').onclick = () => assets(attach)
-  $('agentDetach').onclick = () => preview()
+  $('agentDetach').onclick = () => { revision++; preview() }
   $('agentRecording').onchange = (event) => {
     const file = event.target.files[0]
     event.target.value = ''
@@ -65,8 +67,16 @@ export function chatInputs({ $, brief, assets, upload, signal, toast, state }) {
   $('agentListen').onclick = () => finishRecording ? finishRecording() : read('speech')
   $('agentRecognize').onclick = () => read('picture')
   $('agentInputStop').onclick = () => reading?.abort()
+  function addDictation(text) {
+    const draft = (brief.value + ' ' + text).trim()
+    state.draft = brief.value = draft.slice(0, brief.maxLength)
+    if (draft.length > brief.maxLength)
+      toast('The request reached its character limit. Shorten it before adding more dictation.')
+    brief.focus()
+  }
   async function read(task, file) {
-    if (reading || listening) return
+    if (listening) return toast('Stop browser dictation first.')
+    if (reading) return
     const request = new AbortController()
     reading = request
     const abort = AbortSignal.any([signal, request.signal])
@@ -99,8 +109,7 @@ export function chatInputs({ $, brief, assets, upload, signal, toast, state }) {
       const text = await readInput(task, input, abort, progress)
       abort.throwIfAborted()
       if (task === 'speech') {
-        state.draft = brief.value = (brief.value + ' ' + text).trim().slice(0, 2000)
-        brief.focus()
+        addDictation(text)
       } else if (picture === item) {
         preview({ ...item, identified: true, text: item.text + '. Possible subjects: ' + text })
       }
@@ -118,8 +127,6 @@ export function chatInputs({ $, brief, assets, upload, signal, toast, state }) {
       listening.stop()
       return
     }
-    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!Speech) return toast('This browser does not support dictation. Type your request instead.')
     if (
       !window.confirm(
         'Start dictation? Your browser may send this recording to its speech service.',
@@ -133,9 +140,7 @@ export function chatInputs({ $, brief, assets, upload, signal, toast, state }) {
       session.interimResults = false
       session.onresult = ({ results }) => {
         if (signal.aborted || listening !== session) return
-        state.draft = brief.value = (brief.value + ' ' + results[0][0].transcript)
-          .trim()
-          .slice(0, 2000)
+        addDictation(results[0][0].transcript)
       }
       session.onerror = () => {
         if (!signal.aborted && listening === session)
