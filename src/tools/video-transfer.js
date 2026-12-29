@@ -2,15 +2,15 @@ import { inspectTracks } from './transfer-tracks.js'
 import { transferReview } from './transfer-review.js'
 
 const descriptions = {
-  lipsync: 'Match a speaker’s mouth to a new voice recording. Try a short introduction filmed facing the camera.',
   recast: 'Change a person or outfit in a clip. Try the same presenter from two angles using the same description for both pictures.',
   'motion-transfer': 'Animate a character with movement from a video. Try a drawing and a clip of someone waving with their head and hands in view.',
 }
 
 function portrait(swap, first) {
-  return `<fieldset data-reference>
+  return `<fieldset data-reference data-source="portrait">
     <legend>${swap ? 'Reference picture' : 'Character picture'}</legend>
     <label>Choose a picture<input type="file" name="portrait" required accept="image/png,image/jpeg,image/webp"></label>
+    <button type="button" data-files>From Files</button>
     <img hidden alt="Picture for this edit">
     ${swap ? '<label>What to replace<input name="target" required maxlength="300" placeholder="The presenter on the left"></label>' : ''}
     <label><input type="checkbox" name="portraitRights" required> I have permission to upload and use this picture.</label>
@@ -22,19 +22,43 @@ export function transferFields(id) {
   const swap = id === 'recast'
   const sync = id === 'lipsync'
   return `<section class="transferFields">
-    <p>${descriptions[id]}</p>
-    <label>Source video<input type="file" name="video" required accept="video/mp4,video/quicktime${sync ? ',video/webm' : ''}"></label>
-    <video controls playsinline hidden id="faceVideo"></video>
-    ${sync ? `<label>Speech track<input type="file" name="audio" required accept="audio/wav,audio/mpeg,audio/ogg,audio/mp4,audio/aac"></label>
-      <audio id="faceAudio" hidden controls></audio>
-      <label>When lengths differ<select name="syncMode">
+    ${sync ? `<label>Start with<select name="speechMode">
+        <option value="lipsync">Video and recording</option>
+        <option value="portrait-audio">Portrait and recording</option>
+        <option value="portrait-script">Portrait and script</option>
+      </select></label>
+      <label data-video>Model<select name="lipModel">
+        <option value="lipsync-2">Sync Lipsync 2</option><option value="lipsync-2-pro">Sync Lipsync 2 Pro · higher cost</option>
+      </select></label>
+      <fieldset data-photo hidden disabled><legend>VEED Fabric</legend>
+        <label>Portrait<input type="file" name="photo" required accept="image/png,image/jpeg,image/webp"></label>
+        <button type="button" data-files>From Files</button><img hidden alt="Speaking portrait">
+        <label>Output size<select name="resolution"><option>480p</option><option>720p</option></select></label>
+      </fieldset>
+      <fieldset data-script hidden disabled>
+        <label>Speech<textarea name="script" required maxlength="2000" rows="3" placeholder="Welcome to my studio."></textarea></label>
+        <label>Voice description<input name="voiceDescription" maxlength="500" placeholder="Soft, calm and unhurried"></label>
+      </fieldset>` : `<p>${descriptions[id]}</p>`}
+    ${swap ? `<label>Model<select name="editModel">
+      <option value="recast">Kling O1</option><option value="recast-standard">Kling O3 Standard</option>
+      <option value="recast-pro">Kling O3 Pro</option><option value="recast-4k">Kling O3 4K</option>
+    </select></label>` : ''}
+    <fieldset data-video>
+      <label>Source video<input type="file" name="video" required accept="video/mp4,video/quicktime${sync ? ',video/webm' : ''}"></label>
+      <video controls playsinline hidden id="faceVideo"></video>
+    </fieldset>
+    ${sync ? `<fieldset data-recording>
+        <label>Speech track<input type="file" name="audio" required accept="audio/wav,audio/mpeg,audio/ogg,audio/mp4,audio/aac"></label>
+        <audio id="faceAudio" hidden controls></audio>
+      </fieldset>
+      <label data-video>When lengths differ<select name="syncMode">
         <option value="cut_off">Trim to the shorter track</option>
         <option value="loop">Repeat the video</option>
         <option value="bounce">Play forward and back</option>
         <option value="silence">Fill with silence</option>
         <option value="remap">Adjust timing to fit</option>
       </select></label>` :
-      `${swap ? '<small>MP4 or MOV · 3–10 seconds · 720–2160 pixels per side · 24–60 frames per second</small>' :
+      `${swap ? '<small data-limits>MP4 or MOV · 3–10 seconds · 720–2160 pixels per side · 24–60 frames per second</small>' :
         `<label>Which way should the character face?<select name="orientation">
           <option value="video">Follow the video · up to 30 seconds</option>
           <option value="image">Follow the picture · up to 10 seconds</option>
@@ -48,7 +72,7 @@ export function transferFields(id) {
   </section>`
 }
 
-async function checkSource(id, file, video, orientation) {
+async function checkSource(id, file, video, orientation, extended) {
   if (!video.videoWidth || !Number.isFinite(video.duration) || video.duration <= 0)
     throw Error('Wait for a playable video preview or choose a different clip.')
   if (id === 'lipsync') return
@@ -57,6 +81,11 @@ async function checkSource(id, file, video, orientation) {
     const limit = orientation === 'image' ? 10 : 30
     if (short < 340 || video.duration > limit)
       throw Error('Use a clip at least 340 pixels per side and up to ' + limit + ' seconds.')
+    return
+  }
+  if (extended) {
+    if (video.duration < 3 || video.duration > 15 || short < 720 || Math.max(video.videoWidth, video.videoHeight) > 3840)
+      throw Error('Use a 3–15 second clip between 720 and 3840 pixels per side.')
     return
   }
   if (video.duration < 3 || video.duration > 10.05 || short < 720 ||
@@ -68,7 +97,7 @@ async function checkSource(id, file, video, orientation) {
   if (fps < 24 || fps > 60) throw Error('Choose a clip with 24–60 frames per second.')
 }
 
-export function bindTransfer({ id, form, signal, dataURL, toast }) {
+export function bindTransfer({ id, form, signal, dataURL, toast, assets }) {
   const panel = form.querySelector('.transferFields')
   const field = name => form.elements.namedItem(name)
   const video = panel.querySelector('video')
@@ -89,13 +118,59 @@ export function bindTransfer({ id, form, signal, dataURL, toast }) {
   function revokeConsent() {
     revision++
     field('rights').checked = false
+    for (const box of panel.querySelectorAll('[name=portraitRights]')) box.checked = false
+  }
+  const mode = () => field('speechMode')?.value || field('editModel')?.value || id
+  const extended = () => mode().startsWith('recast-')
+  function draw() {
+    if (audio) {
+      const photo = mode() !== 'lipsync'
+      const script = mode() === 'portrait-script'
+      for (const [key, enabled] of Object.entries({ video: !photo, recording: !script, photo, script })) {
+        for (const el of panel.querySelectorAll('[data-' + key + ']')) {
+          el.hidden = !enabled
+          if ('disabled' in el) el.disabled = !enabled
+          else el.querySelector('select').disabled = !enabled
+          if (!enabled) el.querySelector('video,audio')?.pause()
+        }
+      }
+    }
+    if (add) panel.querySelector('[data-limits]').textContent = extended()
+      ? 'MP4 or MOV · 3–15 seconds · 720–3840 pixels per side'
+      : 'MP4 or MOV · 3–10 seconds · 720–2160 pixels per side · 24–60 frames per second'
+  }
+  function setFile(input, file) {
+    const selection = new DataTransfer()
+    if (file) selection.items.add(file)
+    input.files = selection.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  panel.addEventListener('click', event => {
+    if (!event.target.matches('[data-files]')) return
+    const input = event.target.closest('fieldset').querySelector('[type=file]')
+    assets(async url => {
+      try {
+        const file = await (await fetch(url, { signal })).blob()
+        if (form.inert || !input.isConnected) return
+        if (!input.accept.split(',').includes(file.type)) throw Error('Choose a PNG, JPEG or WebP picture.')
+        setFile(input, new File([file], 'From Files', { type: file.type }))
+      } catch (error) { if (!signal.aborted) toast(error.message) }
+    })
+  })
+  function resize(count) {
+    if (!add) return
+    while (pictures.childElementCount > count) {
+      clear(pictures.lastElementChild.querySelector('img'))
+      pictures.lastElementChild.remove()
+    }
+    while (pictures.childElementCount < count) pictures.insertAdjacentHTML('beforeend', portrait(true, false))
+    add.hidden = pictures.childElementCount >= 4
   }
   if (add) {
     add.onclick = () => {
       if (pictures.childElementCount >= 4) return
       revokeConsent()
-      pictures.insertAdjacentHTML('beforeend', portrait(true, false))
-      add.hidden = pictures.childElementCount >= 4
+      resize(pictures.childElementCount + 1)
       pictures.lastElementChild.querySelector('input').focus()
     }
     pictures.onclick = event => {
@@ -112,11 +187,13 @@ export function bindTransfer({ id, form, signal, dataURL, toast }) {
     if (!['rights', 'portraitRights'].includes(target.name)) field('rights').checked = false
   }
   panel.onchange = ({ target }) => {
-    if (target.type !== 'file') return
+    if (target.type !== 'file') {
+      if (!['rights', 'portraitRights'].includes(target.name)) field('rights').checked = false
+      return draw()
+    }
     revokeConsent()
     const item = target.closest('fieldset')
-    for (const box of panel.querySelectorAll('[name=portraitRights]')) box.checked = false
-    const preview = item ? item.querySelector('img') : target.name === 'video' ? video : audio
+    const preview = target.name === 'video' ? video : target.name === 'audio' ? audio : item.querySelector('img')
     clear(preview)
     if (!target.files.length) return
     const url = URL.createObjectURL(target.files[0])
@@ -128,16 +205,31 @@ export function bindTransfer({ id, form, signal, dataURL, toast }) {
   async function read() {
     const selected = revision
     const file = field('video').files[0]
-    const files = [...panel.querySelectorAll('[type=file]')].map(input => input.files[0])
+    const files = [...panel.querySelectorAll('[type=file]:enabled')].map(input => input.files[0])
     if (files.some(item => !item?.size) || files.reduce((sum, item) => sum + item.size, 0) > 11_000_000)
       throw Error('Choose files that add up to 11 MB or less.')
     if (!field('rights').checked) throw Error('Confirm permission first.')
     const orientation = field('orientation')?.value
-    await checkSource(id, file, video, orientation)
-    const request = { video: await dataURL(file), rights: true, prompt: '' }
+    if (audio && (!field('audio').matches(':disabled')) &&
+        (!Number.isFinite(audio.duration) || audio.duration <= 0))
+      throw Error('Wait for the speech preview or choose another recording.')
+    if (mode().startsWith('portrait-')) {
+      if (!panel.querySelector('[data-photo] img').naturalWidth) throw Error('Choose a readable portrait.')
+      const request = { kind: mode(), photo: await dataURL(field('photo').files[0]),
+        rights: true, resolution: field('resolution').value }
+      if (mode() === 'portrait-script') {
+        request.text = field('script').value.trim()
+        if (!request.text) throw Error('Write a short script first.')
+        request.voiceDescription = field('voiceDescription').value.trim()
+      } else request.audio = await dataURL(field('audio').files[0])
+      signal.throwIfAborted()
+      if (revision !== selected) throw Error('Review the new selection first.')
+      return request
+    }
+    await checkSource(id, file, video, orientation, extended())
+    const request = { kind: mode(), video: await dataURL(file), rights: true, prompt: '' }
     if (audio) {
-      if (!Number.isFinite(audio.duration) || audio.duration <= 0)
-        throw Error('Wait for the speech preview or choose another recording.')
+      request.lipModel = field('lipModel').value
       request.audio = await dataURL(field('audio').files[0])
       request.syncMode = field('syncMode').value
     } else {
@@ -165,5 +257,6 @@ export function bindTransfer({ id, form, signal, dataURL, toast }) {
   }
   const review = (row, blob, entry) =>
     transferReview({ row, blob, entry, id, signal, toast, selected: () => field('video').files[0] })
-  return { read, review }
+  draw()
+  return { read, review, draw, resize, setFile }
 }

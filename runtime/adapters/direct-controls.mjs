@@ -7,11 +7,11 @@ export function lipSettings({ lipModel = 'lipsync-2', sync = 'cut_off' }) {
   return { model: lipModel, sync_mode: sync }
 }
 
-export function styleSettings({ path, scale = 1, shape = 'landscape_4_3', seed, format = 'jpeg' }) {
+export function styleSettings({ path, scale = 1, shape = 'landscape_4_3', seed, format = 'png' }) {
   if (typeof path !== 'string' || !/^https:\/\/(?:[\w-]+\.)*fal\.media\/[^\s]+$/.test(path))
     throw Error('Choose a completed FLUX style or a fal.media weights link.')
-  if (!Number.isFinite(scale) || scale <= 0 || scale > 1.5)
-    throw Error('Set style strength between 1% and 150%.')
+  if (!Number.isFinite(scale) || scale <= 0 || scale > 2)
+    throw Error('Set style strength between 1% and 200%.')
   return { ...pictureSettings({ shape, seed, format }), loras: [{ path, scale }] }
 }
 

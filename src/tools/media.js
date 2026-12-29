@@ -22,17 +22,14 @@ import { mountPaidDirection } from './video-direction.js'
 
 const modes = {
   'motion-transfer': ['Motion transfer', 'Kling 2.6 Pro · Motion control', 5],
-  lipsync: ['Lip sync', 'Sync Lipsync v2', 12],
-  recast: ['Replace a person', 'Kling O1 · Video edit', 5],
   film: ['Text to video', 'Wan 2.2 · 14B', 4],
   animate: ['Animate a photo', 'Wan 2.2 · 5B', 6],
   speech: ['Text to speech', 'Kokoro · US English', 1],
   train: ['Style training', 'FLUX · Style training', 14],
   mesh: ['Image to 3D', 'TRELLIS', 12],
   remove: ['Cut out a subject', 'BiRefNet v2', 5],
-  style: ['Use a trained style', 'FLUX · Custom weights', 10],
 }
-const dataURL = (file) =>
+export const dataURL = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
@@ -62,15 +59,14 @@ export function media(ctx) {
   } = ctx
   const [heading, model, picture] = modes[id]
   const image = ['animate', 'mesh', 'remove'].includes(id)
-  const face = ['recast', 'lipsync', 'motion-transfer'].includes(id)
+  const face = id === 'motion-transfer'
   const clip = face || ['animate', 'film'].includes(id)
-  const prompt = ['speech', 'style', 'animate', 'film'].includes(id)
+  const prompt = ['speech', 'animate', 'film'].includes(id)
   const train = id === 'train'
   const example = {
     film: 'An overhead view of a blue canoe crossing a clear lake.',
     animate: 'The wind lifts the curtains and the light moves across the room.',
     speech: 'Welcome to our walking tour. Our first stop is the old observatory.',
-    style: 'A terracotta vase filled with sweet peas, painted in my saved style.',
   }[id]
   screen.innerHTML = `<div class="nodeLanding mediaStudio">
     <div class="banner"><h1></h1><p></p><button class="primary" id="composeMedia">${train ? 'Prepare images' : 'Create new'}</button></div>
@@ -84,7 +80,6 @@ export function media(ctx) {
     ${clip && !face ? '<label>Aspect ratio<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>' : ''}
     ${clip && !face ? `<label>Length<select name="frames"><option value="49">3 s</option><option value="81" selected>5 s</option><option value="129">8 s</option><option value="161">10 s</option></select></label><label>Resolution<select name="resolution">${image ? '' : '<option>480p</option>'}<option>580p</option><option>720p</option></select></label>` : ''}
     ${id === 'speech' ? '<label>Voice<select name="voice"><option value="af_heart">Heart</option><option value="af_bella">Bella</option><option value="am_michael">Michael</option><option value="am_echo">Echo</option></select></label><label>Reading speed<select name="speed"><option value="0.75">Slower</option><option selected value="1">Natural</option><option value="1.25">Faster</option></select></label>' : ''}
-    ${id === 'style' ? '<label>Style strength<input name="scale" type="number" min="0.1" max="2" step="0.1" value="1" required></label><label>Style link from fal<input name="path" type="url" required placeholder="https://fal.media/…"></label>' : ''}
     <small>You need a fal key for paid jobs. Set it up above. Only confirmed requests send your selected files and settings. Provider rates apply.</small>
     <button class="primary" type="submit">Review request →</button>
     </form>
@@ -129,14 +124,13 @@ export function media(ctx) {
   $('pairMedia').onclick = () => runner.pair('fal')
   const field = (name) => form.elements.namedItem(name)
   if (face) open()
-  const transfer = face && bindTransfer({ id, form, signal, dataURL, toast })
+  const transfer = face && bindTransfer({ id, form, signal, dataURL, toast, assets })
   if (prompt) {
     const box = form.querySelector('textarea')
     box.placeholder = example
     box.value = state.prompt || ''
     $('mediaExample').onclick = () => {
-      const prefix = id === 'style' && routeData?.trigger ? routeData.trigger + ' ' : ''
-      box.value = prefix + example
+      box.value = example
       box.dispatchEvent(new Event('input', { bubbles: true }))
       box.focus()
     }
@@ -145,13 +139,6 @@ export function media(ctx) {
   const direction = clip && !face && mountPaidDirection({
     prompt: form.querySelector('textarea'), db, signal, getFrame: () => image && state.source, image,
   })
-  if (id === 'style' && routeData?.weights) {
-    field('path').value = routeData.weights
-    if (routeData.trigger) {
-      state.prompt = routeData.trigger + ' '
-      form.querySelector('textarea').value = state.prompt
-    }
-  }
   if (image) {
     const choose = (source) => {
       state.source = source
@@ -193,7 +180,6 @@ export function media(ctx) {
       }
       if (direction) request.prompt = direction.resolve(request.prompt)
       if (id === 'speech') request.speed = +field('speed').value
-      if (id === 'style') request.scale = +field('scale').value
       if (id === 'remove') request.cutout = field('cutout').value
       if (id === 'mesh' && field('texture').value !== '1024') request.texture = +field('texture').value
       if (clip && !face)

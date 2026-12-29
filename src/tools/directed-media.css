@@ -27,33 +27,51 @@
   color: #c4c4cd;
   margin: 0;
 }
-.directed fieldset, .directed .personList, .directed .sourcePick {
+.directed .studioPanel, .directed .transferFields {
+  grid-template-columns: minmax(0, 1fr);
+}
+.directed fieldset {
   min-width: 0;
   margin: 0;
-  padding: 0;
-  border: none;
+  padding: 14px;
+  border: 1px solid #414146;
+  border-radius: 14px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-content: start;
 }
-.directed .sourceGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+.directed :is(img, video, audio) {
+  width: 100%;
+  object-fit: contain;
 }
-.directed .sourcePick {
-  background: #151517;
-  padding: 14px;
-  border-radius: 16px;
+.directed .transferFields > :is([data-photo], [data-video], [data-script], [data-recording]) {
+  background: #19191b;
 }
-.directed .sourcePick input {
+.directed .transferFields > label {
+  padding: 8px;
+  border-radius: 10px;
+}
+.directed input[type=file] {
   width: 100%;
   font-size: 12px;
 }
-.directed [data-preview] {
-  width: 100%;
-  object-fit: contain;
+.directed :is(legend, [data-release]) {
+  color: #c2d8ff;
+}
+@media (min-width: 761px) {
+  .directed .transferFields, .directed .transferPictures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .directed .transferFields > * {
+    grid-column: 1 / -1;
+  }
+  .directed .transferFields:has([name=speechMode]) > fieldset {
+    grid-column: auto;
+  }
+  .directed .transferPictures > :only-child {
+    grid-column: 1 / -1;
+  }
 }
 .directed label {
   gap: 8px;
@@ -85,7 +103,6 @@
   gap: 10px;
 }
 @media(max-width: 760px) {
-  .directed .sourceGrid { grid-template-columns: minmax(0, 1fr); }
   .directed .studioPanel {gap: 14px;}
   .directed .studioPanel .row {gap: 6px;}
   .directed button.primary {width: 100%;}

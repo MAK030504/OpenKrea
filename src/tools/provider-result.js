@@ -64,7 +64,7 @@ export async function downloadResult(kind, url, signal) {
   if (!file.size) throw Error('The downloaded file is empty.')
   if (kind === 'train') await inspectWeights(file)
   else if (kind === 'mesh') await inspectMesh(file)
-  else if (kind === 'style' || kind === 'remove') {
+  else if (['style', 'remove', 'references'].includes(kind)) {
     const image = await createImageBitmap(file)
     image.close()
   } else await playable(file, kind === 'speech' ? 'audio' : 'video', signal)
@@ -76,5 +76,5 @@ export function resultName(kind, blob) {
     'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'image/jpeg': 'jpg', 'image/webp': 'webp',
     'video/webm': 'webm', 'video/quicktime': 'mov' }[blob.type]
   return kind + '.' + ({ train: 'safetensors', mesh: 'glb' }[kind] || ext ||
-    { style: 'png', remove: 'png', speech: 'wav' }[kind] || 'mp4')
+    { style: 'png', references: 'png', remove: 'png', speech: 'wav' }[kind] || 'mp4')
 }

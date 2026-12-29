@@ -126,6 +126,11 @@ export async function runMedia(request, client) {
     restore: data.video,
     'motion-transfer': data.video,
     recast: data.video,
+    'recast-standard': data.video,
+    'recast-pro': data.video,
+    'recast-4k': data.video,
+    'portrait-audio': data.video,
+    'portrait-script': data.video,
     lipsync: data.video,
     animate: data.video,
     speech: data.audio,
@@ -143,7 +148,9 @@ export default {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
     const { createFalClient } = await import('@fal-ai/client')
     const client = createFalClient({ credentials: env.FAL_KEY, fetch: trainingTransfer(input, oneSubmission()), retry: { maxRetries: 0 } })
-    if (input.action === 'rate' && ['style', 'lipsync', 'recast'].includes(input.kind))
+    if (input.kind === 'references' || input.kind === 'layout')
+      return (await import('./image-references.mjs')).runReferences(input, client, env)
+    if (input.action === 'rate' && (input.kind === 'style' || Object.hasOwn(transferEndpoints, input.kind)))
       return graphRate(endpoints[input.kind], env.FAL_KEY)
     if (input.workflow === true) return graphQueue(client)(input, env)
     return runMedia(input, client)

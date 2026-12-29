@@ -17,9 +17,9 @@ function button(text, click) {
 }
 
 // A row owns one timer. A refresh, cancellation or remount can never submit a second job.
-export function providerHistory(ctx, { clip, transfer, heading, dataURL }) {
+export function providerHistory(ctx, { clip, transfer, heading, dataURL, list }) {
   const { id, runner, db, signal, save, openVideo, openTool, $, toast, go } = ctx
-  const tasks = $('mediaJobs')
+  const tasks = list || $('mediaJobs')
   const key = 'jobs-' + id
   const urls = new Set()
   const timers = new Set()
@@ -49,7 +49,7 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL }) {
     function title() {
       const position = entry.status === 'IN_QUEUE' && Number.isInteger(entry.position)
         ? ' · Queue position ' + entry.position : ''
-      label.textContent = (labels[entry.status] || entry.status) + position + ' · ' + entry.requestId
+      label.textContent = (entry.model ? entry.model + ' · ' : '') + (labels[entry.status] || entry.status) + position + ' · ' + entry.requestId
     }
     function remove() {
       controls.append(button('Remove from history', async () => {
@@ -86,8 +86,21 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL }) {
           if (clip) {
             const item = { id: crypto.randomUUID(), blob, name, created: Date.now() }
             await update('video-library-v1', (list = []) => [item, ...list], db)
-          } else if (id === 'remove' || id === 'style') {
+          } else if (['remove', 'style', 'references'].includes(id)) {
             const item = { id: crypto.randomUUID(), src: await dataURL(blob), kind: 'image', title: heading, created: Date.now() }
+            const image = await createImageBitmap(blob)
+            item.provenance = {
+              origin: 'fal', model: entry.model || heading, requestId: entry.requestId,
+              width: image.width, height: image.height,
+              ...(entry.trigger && { trigger: entry.trigger }),
+              ...(entry.workspaceStyle ? { workspaceStyle: entry.workspaceStyle } :
+                entry.styleJob && { styleJob: entry.styleJob }),
+              ...(entry.scale != null && { styleStrength: entry.scale }),
+              ...(entry.conditioning && { conditioning: entry.conditioning }),
+            }
+            image.close()
+            if (entry.recipe) item.recipe = entry.recipe
+            if (entry.generationContext) item.generationContext = entry.generationContext
             await ctx.storeFiles([item, ...ctx.allFiles()])
           } else await saveRecording(ctx, blob, name)
           if (!signal.aborted) go('files')
@@ -97,7 +110,7 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL }) {
         }
       }))
       remove()
-      if (transfer) transfer.review(row, blob, entry)
+      if (transfer && !entry.kind?.startsWith('portrait-')) transfer.review(row, blob, entry)
     }
     async function retrieve() {
       if (busy || signal.aborted) return
@@ -191,7 +204,7 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL }) {
       busy = controls.inert = true
       note.textContent = action === 'cancel' ? 'Requesting cancellation…' : 'Checking with fal…'
       try {
-        const changes = await runner.media({ kind: id, requestId: entry.requestId, action },
+        const changes = await runner.media({ kind: entry.kind || id, requestId: entry.requestId, action },
           action === 'status' ? signal : undefined)
         await persist(changes)
       } catch (error) {
