@@ -118,6 +118,13 @@ export async function community(ctx) {
         await operation(job)
       } catch (error) {
         if (job.aborted) return
+        if (!client?.member() && !$('galleryProfile').hidden) {
+          clearPrivateView()
+          renderAccount()
+          account.open = true
+          status.textContent = 'Your gallery session ended. Sign in again to continue.'
+          return
+        }
         status.textContent = error.isAbort || error.status === 0
           ? 'Could not reach the gallery. Check the address and your connection.'
           : error.status === 404
@@ -138,7 +145,7 @@ export async function community(ctx) {
     account.hidden = !client || !!person
     account.open = !!client && !person && (pending || params.has('sent') || mode !== 'posts')
     $('galleryProfile').hidden = !person
-    $('galleryConnection').textContent = client ? 'Connected to ' + client.origin : 'Connect your gallery to browse member posts.'
+    $('galleryConnection').textContent = client ? 'Gallery · ' + client.origin : 'Connect your gallery to browse member posts.'
     $('gallerySetup').open = !client
     controls.hidden = !client
     $('communityInbox').hidden = $('communitySent').hidden = !person
@@ -152,7 +159,7 @@ export async function community(ctx) {
     return run('Opening profile…', async (job) => {
       artist = owner
       search.value = category.value = ''
-      await list(job)
+      await list(job, 1, 'posts')
     })
   }
   async function copyPicture(row, index, job) {
@@ -250,11 +257,14 @@ export async function community(ctx) {
   }
   async function list(job, page = 1, active = mode) {
     job.throwIfAborted()
-    const posts = active === 'posts'
-    const found = posts
+    const found = active === 'posts'
       ? await client.list({ page, query: search.value.trim(), category: category.value, artist: artist?.id })
       : await client.shares(page, active === 'sent')
     job.throwIfAborted()
+    showResults(found, page, active)
+  }
+  function showResults(found, page, active) {
+    const posts = active === 'posts'
     mode = active
     results = found.items
     $('communityFilter').hidden = !posts
@@ -276,7 +286,7 @@ export async function community(ctx) {
     if (page < found.totalPages) pages.append(button('Next', run('Loading…', (job) => list(job, page + 1))))
     status.textContent = !results.length
       ? 'No results here. Try another search or choose another collection.'
-      : posts ? 'Select a picture to save it to Files and use it in Image.' : 'Only the sender and recipient have access. Download files from people you trust.'
+      : posts ? 'Select a picture to save it to Files and use it in Image.' : 'Download shared files only from people you trust.'
   }
   function reviewShare() {
     review.replaceChildren()
@@ -335,20 +345,18 @@ export async function community(ctx) {
   }
   $('galleryConnect').onsubmit = run('Connecting to gallery…', async (job) => {
     const next = communityClient(host.value.trim())
-    const previous = client
+    // Keep the current account until the new address replies. Never send a
+    // search or creator filter from the old gallery to the new one.
+    job.addEventListener('abort', () => next.cancel(), { once: true })
+    const found = await next.list({ page: 1 })
+    job.throwIfAborted()
+    client?.logout()
     client = next
-    artist = undefined
-    try {
-      await list(job, 1, 'posts')
-      job.throwIfAborted()
-      previous?.logout()
-      try { localStorage.setItem(addressKey, client.origin) } catch {}
-      login.reset()
-      $('joinCommunity').onchange()
-      renderAccount()
-    } catch (error) {
-      if (client === next) client = previous
-      throw error
+    clearPrivateView()
+    renderAccount()
+    showResults(found, 1, 'posts')
+    try { localStorage.setItem(addressKey, client.origin) } catch {
+      status.textContent = 'Gallery opened. Browser storage is unavailable, so enter the address again after reloading.'
     }
   })
   $('joinCommunity').onchange = () => {
@@ -374,17 +382,33 @@ export async function community(ctx) {
     await list(job)
     status.textContent = 'Profile saved.'
   })
-  $('myPublicPosts').onclick = () => showProfile(client.member())?.()
-  $('signOut').onclick = run('Signing out…', async (job) => {
-    client.logout()
+  $('myPublicPosts').onclick = () => {
+    const member = client.member()
+    if (member) return showProfile(member)()
+    clearPrivateView()
+    renderAccount()
+    account.open = true
+    status.textContent = 'Sign in again to see your posts.'
+  }
+  function clearPrivateView() {
     login.reset()
     $('joinCommunity').onchange()
     artist = undefined
     mode = 'posts'
     results = []
+    search.value = category.value = ''
+    $('galleryArtist').replaceChildren()
+    $('communityFilter').hidden = false
+    $('clipPublic').hidden = true
+    $('clipPublic').querySelector('input').value = ''
+    for (const btn of $('communityNav').children) btn.removeAttribute('aria-pressed')
     grid.replaceChildren()
     pages.replaceChildren()
     review.replaceChildren()
+  }
+  $('signOut').onclick = run('Signing out…', async (job) => {
+    client.logout()
+    clearPrivateView()
     renderAccount()
     await list(job)
   })
