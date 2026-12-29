@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { measurePlayback, sample } from './video-playback.mjs'
+import { fixture } from './sound-fixture.mjs'
 
 const origin = 'http://127.0.0.1:47886'
 const model = 'wan-t2v'
@@ -259,4 +260,85 @@ test('the video setup explains first-frame and text-only support before submissi
   await expect(action(page, 'upload')).toBeDisabled()
   await expect(action(page, 'run')).toBeVisible()
   expect(calls).toEqual(Array(2).fill({ action: 'inspect', model }))
+})
+
+const guided = { ...ready, supportsKeyframes: true, supportsAudio: true, supportsControls: true }
+for (const width of [1440, 390])
+  test('time three pictures and attach a stereo track at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    const calls = await setup(page, ({ action }) => {
+      if (action === 'inspect') return guided
+      if (action === 'submit') return { id: 'guided' }
+      return { state: action === 'cancel' ? 'cancelled' : 'pending' }
+    })
+    await page.locator('#localVideo').click()
+    const panel = clip(page)
+    await action(page, 'example').click()
+    await panel.getByLabel('Subject movement').fill('The boat tips to the left.')
+    for (const [i, button] of [
+      action(page, 'file'), action(page, 'middle').getByText('Files'), action(page, 'end').getByText('Files'),
+    ].entries()) {
+      await button.click()
+      await page.locator('#assetGrid button').nth(i + 1).click()
+      await expect(panel.locator('img:visible')).toHaveCount(i + 1)
+    }
+    await panel.getByLabel('Middle picture time').fill('1.25')
+    await panel.getByText('Advanced', { exact: true }).click()
+    await panel.getByLabel('Steps').fill('18')
+    await panel.getByLabel('Guidance').fill('3.5')
+    await panel.getByLabel('What to avoid').fill('waves')
+    await action(page, 'sound').locator('summary').click()
+    await action(page, 'sound-mode').selectOption('upload')
+    await panel.locator('input[type=file]').setInputFiles(await fixture())
+    await expect(panel.locator('audio')).toBeVisible()
+    await panel.getByLabel('Seconds').selectOption('4')
+    await expect(action(page, 'run')).toBeEnabled()
+    await expect(panel.locator('audio')).toHaveJSProperty('duration', 4.0625)
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect(calls).toEqual([{ model, action: 'inspect' }])
+    await action(page, 'run').click()
+    await expect(action(page, 'stop')).toBeVisible()
+    const submission = calls.find((x) => x.action === 'submit')
+    expect(submission).toMatchObject({
+      steps: 18, guidance: 3.5, seconds: 4, motion: 'The boat tips to the left.', avoid: 'waves',
+    })
+    expect(submission.keyframes.map((x) => x.time)).toEqual([0, 1.25, 4])
+    expect(new Set(submission.keyframes.map((x) => x.image)).size).toBe(3)
+    const track = Buffer.from(submission.audio.split(',')[1], 'base64')
+    expect(track.readUInt16LE(22)).toBe(2)
+    expect(track.readUInt32LE(40)).toBe(4.0625 * 48000 * 4)
+    expect(track.subarray(44).some(Boolean)).toBe(true)
+    await action(page, 'stop').click()
+    await expect(action(page, 'run')).toBeVisible()
+    await action(page, 'middle').getByText('Remove').click()
+    await expect(action(page, 'time')).toBeHidden()
+  })
+
+test('voiceover is explicit and must be refreshed after the script changes', async ({ page }) => {
+  await page.addInitScript((data) => {
+    window.voices = []
+    window.Worker = class {
+      postMessage(job) {
+        window.voices.push(job)
+        const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))
+        this.onmessage({ data: { blob: new Blob([bytes], { type: 'audio/wav' }) } })
+      }
+      terminate() {}
+    }
+  }, (await fixture()).buffer.toString('base64'))
+  const calls = await setup(page, () => guided)
+  await page.locator('#localVideo').click()
+  await action(page, 'example').click()
+  await action(page, 'sound').locator('summary').click()
+  await action(page, 'sound-mode').selectOption('voice')
+  await clip(page).getByLabel('English script').fill('Hello from the pond.')
+  expect(await page.evaluate(() => window.voices.length)).toBe(0)
+  await action(page, 'speak').click()
+  await expect(clip(page).locator('audio')).toBeVisible()
+  expect(await page.evaluate(() => window.voices[0].text)).toBe('Hello from the pond.')
+  await clip(page).getByLabel('English script').fill('New words')
+  await action(page, 'run').click()
+  await expect(clip(page).getByRole('status')).toContainText('Make the voiceover')
+  await expect(clip(page).locator('audio')).toBeHidden()
+  expect(calls).toEqual([{ model, action: 'inspect' }])
 })

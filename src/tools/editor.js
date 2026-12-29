@@ -186,7 +186,7 @@ export function assetEditor(context) {
       if (textVideo) {
         welcome.classList.add('filmStudio')
         welcome.innerHTML = `<section class="videoComposer">
-          <div class="row"><b>Text to video</b><small>Local Wan · 3–5 seconds · Silent MP4</small></div>
+          <div class="row"><b>Text to video</b><small>Local Wan · 3–5 seconds · MP4</small></div>
           <div class="row videoPrompt"><textarea aria-label="Video draft" maxlength="2000" placeholder="Describe a scene and its movement…"></textarea>
           <button class="primary" id="localVideo">Local video</button><button id="composeMedia">Paid Wan draft ↗</button></div>
           <div class="row"><button id="filmShots">Animate stills</button><button id="filmEditor">Edit a video</button><small>Review saved fal jobs in Paid Wan draft.</small></div>

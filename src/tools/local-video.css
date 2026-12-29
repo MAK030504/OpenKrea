@@ -1,3 +1,6 @@
+@import './video-direction.css';
+@import './video-continuation.css';
+
 .localClip {
   width: min(520px, 94vw);
   padding: 22px;
@@ -61,6 +64,45 @@
   gap: 8px;
   justify-content: flex-start;
   flex-wrap: wrap;
+}
+.localClip :is(.clipGuides, [data-script]) {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.localClip details {
+  min-width: 0;
+  border-top: 1px solid #39393e;
+  padding-top: 10px;
+}
+.localClip details summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.localClip details > :not(summary) {
+  margin-top: 10px;
+}
+.localClip details .clipFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.localClip [data-lock] {
+  display: flex;
+  align-items: center;
+}
+.localClip input[type='checkbox'] {
+  width: auto;
+}
+.localClip audio {
+  width: 100%;
+}
+.localClip .clipGuides b {
+  min-width: 54px;
+  font-size: 13px;
+}
+.localClip [data-memory] {
+  display: block;
+  color: #ffd493;
+  padding-top: 8px;
 }
 .localClip img {
   width: 56px;

@@ -1,5 +1,8 @@
 import { update } from 'idb-keyval'
 import { loadImage } from './references.js'
+import { clipSound } from './clip-sound.js'
+import { mountVideoDirection } from './video-direction.js'
+import { videoContinuation } from './video-continuation.js'
 
 const sizes = { '16:9': '512 × 288', '9:16': '288 × 512', '1:1': '384 × 384' }
 const jobKey = 'openkrea-local-clip'
@@ -7,13 +10,15 @@ const validId = (id) => typeof id === 'string' && /^[\w-]{1,128}$/.test(id)
 
 async function referenceFrame(src) {
   const image = await loadImage(src)
-  const scale = Math.min(1, 1024 / Math.max(image.width, image.height))
+  // Leave room for three frames and a stereo soundtrack in the launcher's
+  // 16 MiB JSON request, including base64 overhead.
+  const scale = Math.min(1, 896 / Math.max(image.width, image.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(image.width * scale))
   canvas.height = Math.max(1, Math.round(image.height * scale))
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
   const frame = canvas.toDataURL('image/png')
-  if (frame.length < 5_592_400) return frame
+  if (frame.length < 4_600_000) return frame
   return canvas.toDataURL('image/jpeg', 0.94)
 }
 
@@ -31,9 +36,11 @@ export function localVideo(
   dialog.className = 'localClip'
   dialog.setAttribute('aria-labelledby', 'clipTitle')
   dialog.innerHTML = `<header><h2 id="clipTitle">Make a local video</h2><button aria-label="Close local video" data-close>×</button></header>
-    <small data-model>Wan 2.1 VACE · 1.3B · Apache 2.0 · Silent MP4</small>
+    <small data-model>Wan 2.1 VACE · 1.3B · Apache 2.0 · MP4</small>
     <form><fieldset>
       <label>Describe the movement<textarea name="prompt" maxlength="2000" required rows="3" placeholder="A paper boat drifts across a quiet pond"></textarea></label>
+      <div class="row"><button type="button" data-example>Try a paper boat prompt</button></div>
+      <label data-motion hidden>Subject movement<input name="motion" maxlength="240" placeholder="The boat turns and tilts to the left."></label>
       <div class="clipFields">
         <label>Shape<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
         <label>Seconds<select name="seconds"><option>3</option><option>4</option><option>5</option></select></label>
@@ -41,7 +48,25 @@ export function localVideo(
       </div>
       <div class="row"><img hidden alt="Reference preview"><button type="button" data-file>Choose image</button><button type="button" data-upload>Upload</button><button type="button" data-remove hidden>Remove</button></div>
       <small data-guidance>Optional picture. Check this computer to see how it will be used.</small>
+      <div class="clipGuides" data-frames hidden>
+        <label data-lock><input type="checkbox" name="lock">Use the picture as the first frame</label>
+        <div class="row" data-middle><b>Middle</b><button type="button">Files</button><button type="button">Upload</button><button type="button" hidden>Remove</button></div>
+        <label data-time hidden>Middle picture time (s)<input type="number" name="at" required min="0.25" step="0.25" value="1.5" max="2.75"></label>
+        <div class="row" data-end><b>End</b><button type="button">Files</button><button type="button">Upload</button><button type="button" hidden>Remove</button></div>
+        <small>Pictures are cropped to fit. Adding a middle or end picture also fixes the starting picture in place if you chose one.</small>
+      </div>
+      <details data-sound hidden></details>
+      <details data-settings hidden>
+        <summary>Advanced</summary>
+        <div class="clipFields">
+          <label>Steps<input name="steps" type="number" min="8" max="40" value="22"></label>
+          <label>Guidance<input name="guidance" type="number" step="0.5" min="1" max="10" value="5"></label>
+        </div>
+        <small>More steps take longer. Higher guidance follows the prompt more closely.</small>
+        <label>What to avoid<input name="avoid" maxlength="500" placeholder="Use the model defaults"></label>
+      </details>
     </fieldset>
+    <small data-memory hidden role="alert">Keep this page open. Your browser cannot remember this job after a reload.</small>
     <p role="status" aria-live="polite"></p><progress max="100" hidden></progress>
     <div class="row"><button class="primary" data-run hidden>Generate</button>
       <button type="button" class="primary" data-install hidden></button>
@@ -56,6 +81,7 @@ export function localVideo(
   const find = (name) => dialog.querySelector('[data-' + name + ']')
   const form = dialog.querySelector('form')
   const fields = form.elements
+  const middleTime = fields.namedItem('at')
   const fieldset = dialog.querySelector('fieldset')
   const preview = dialog.querySelector('img')
   const progress = dialog.querySelector('progress')
@@ -67,47 +93,96 @@ export function localVideo(
     install = find('install'),
     stop = find('stop')
   const draft = (state.localClip ??= { ratio: '16:9', seconds: '3', seed: '' })
-  for (const key of ['ratio', 'seconds', 'seed']) fields.namedItem(key).value = draft[key]
+  const keys = ['ratio', 'seconds', 'seed', 'steps', 'guidance', 'avoid', 'motion', 'at']
+  for (const key of keys) if (draft[key] != null) fields.namedItem(key).value = draft[key]
+  fields.lock.checked = draft.lock !== false
   try {
     const id = sessionStorage.getItem(jobKey)
     if (validId(id)) draft.id = id
   } catch {
-    /* a private browser can keep the handle in this tab */
+    find('memory').hidden = false
   }
   function job(id) {
     draft.id = id
     try {
       if (id) sessionStorage.setItem(jobKey, id)
       else sessionStorage.removeItem(jobKey)
-    } catch {}
+      find('memory').hidden = true
+    } catch {
+      find('memory').hidden = !id
+    }
   }
   const note = (message) => {
     status.textContent = message
   }
   let supportsPicture = true,
+    supportsKeyframes = false,
+    supportsAudio = false,
+    supportsControls = false,
     timer,
     revision = 0,
     imageVersion = 0,
     objectURL
   const active = (id) => dialog.open && !signal.aborted && id === revision
+  const sound = clipSound({ host: find('sound'), draft, runner, signal, note, dialog, run })
+  const getFrames = () => ({ start: draft.frame, middle: draft.middle, end: draft.end })
+  const direction = mountVideoDirection({
+    prompt, menu, db, signal, dialog, state, note, assets, upload, getFrames, choose, setPicture,
+    updateForm, open, draft, supportsPicture: () => supportsPicture, supportsKeyframes: () => supportsKeyframes,
+  })
+  videoContinuation({ $, runner, signal, state, save, openVideo, db, screen }, {
+    menu, prompt, result, draft, dialog, supportsKeyframes: () => supportsKeyframes,
+    chooseStart: async (src) => {
+      setPicture(undefined, 'middle')
+      setPicture(undefined, 'end')
+      fields.lock.checked = draft.lock = true
+      await choose(src)
+      dialog.scrollTop = 0
+    },
+  })
+  find('example').onclick = () => {
+    fields.prompt.value = 'A folded paper boat drifts past reeds in the golden light of morning.'
+    fields.prompt.dispatchEvent(new Event('input', { bubbles: true }))
+  }
   function updateForm() {
     state.videoPrompt = prompt.value = fields.namedItem('prompt').value
-    for (const key of ['ratio', 'seconds', 'seed']) draft[key] = fields.namedItem(key).value
+    const previous = draft.seconds
+    middleTime.max = String(+fields.seconds.value - 0.25)
+    if (+middleTime.value > +middleTime.max) middleTime.value = middleTime.max
+    for (const key of keys) draft[key] = fields.namedItem(key).value
+    draft.lock = fields.lock.checked
+    if (previous !== draft.seconds) sound.resize()
     run.textContent = 'Generate · ' + sizes[draft.ratio]
   }
   form.oninput = updateForm
-  function setPicture(frame) {
-    draft.frame = frame
-    preview.hidden = find('remove').hidden = !frame
-    if (frame) preview.src = frame
-    else preview.removeAttribute('src')
+  function setPicture(frame, key = 'start') {
+    if (key === 'start') {
+      draft.frame = frame
+      preview.hidden = find('remove').hidden = !frame
+      if (frame) preview.src = frame
+      else preview.removeAttribute('src')
+    } else {
+      draft[key] = frame
+      const host = find(key)
+      host.querySelector('img')?.remove()
+      host.lastElementChild.hidden = !frame
+      if (frame) {
+        const img = new Image()
+        img.src = frame
+        img.alt = key === 'middle' ? 'Middle picture' : 'End picture'
+        host.prepend(img)
+      }
+    }
+    find('time').hidden = middleTime.disabled = !draft.middle
+    find('lock').hidden = !draft.frame || !!draft.middle || !!draft.end
+    direction.changed()
   }
-  async function choose(src) {
+  async function choose(src, key = 'start') {
     const version = ++imageVersion
     fieldset.disabled = run.disabled = true
     try {
       const frame = await referenceFrame(src)
-      if (version === imageVersion && !signal.aborted) setPicture(frame)
+      if (version === imageVersion && !signal.aborted) setPicture(frame, key)
     } catch {
       note('Choose a smaller PNG, JPEG or WebP image.')
     } finally {
@@ -117,9 +192,15 @@ export function localVideo(
       }
     }
   }
-  find('file').onclick = () => assets(choose)
-  find('upload').onclick = () => upload(choose)
+  find('file').onclick = () => assets((src) => choose(src))
+  find('upload').onclick = () => upload((src) => choose(src))
   find('remove').onclick = () => setPicture()
+  for (const key of ['middle', 'end']) {
+    const [files, add, remove] = find(key).querySelectorAll('button')
+    files.onclick = () => assets((src) => choose(src, key))
+    add.onclick = () => upload((src) => choose(src, key))
+    remove.onclick = () => setPicture(undefined, key)
+  }
   find('setup').href = $('getLocal').href
   function buttons(mode) {
     clearTimeout(timer)
@@ -184,18 +265,30 @@ export function localVideo(
       if (model.model !== 'wan-t2v' || model.license !== 'Apache-2.0')
         throw Error('Update the local app.')
       supportsPicture = model.supportsReference !== false
+      supportsKeyframes = model.supportsKeyframes === true
+      supportsAudio = model.supportsAudio === true
+      supportsControls = model.supportsControls === true
+      find('frames').hidden = !supportsKeyframes && !draft.middle && !draft.end
+      for (const key of ['middle', 'end']) {
+        const [files, add] = find(key).querySelectorAll('button')
+        files.disabled = add.disabled = !supportsKeyframes
+      }
+      find('sound').hidden = !supportsAudio && (!draft.soundMode || draft.soundMode === 'silent')
+      find('motion').hidden = find('settings').hidden = !supportsControls
       find('file').disabled = find('upload').disabled = !supportsPicture
       find('guidance').textContent = !supportsPicture
         ? 'Text only. Update ComfyUI to add a picture, or remove the picture to continue.'
-        : model.referenceMode === 'first-frame'
+        : supportsKeyframes
+          ? 'Choose a starting picture, add another moment or just use words.'
+          : model.referenceMode === 'first-frame'
           ? 'Add a picture to set the opening frame. It will be cropped to fit the selected shape.'
           : 'An optional picture guides the scene. The first frame may look different.'
-      find('model').textContent = model.name + ' · Apache 2.0 · Silent MP4'
+      find('model').textContent = model.name + ' · Apache 2.0 · ' + (supportsAudio ? 'MP4 with optional sound' : 'Silent MP4')
       buttons(model.ready ? 'ready' : model.canInstall ? 'available' : 'retry')
       if (model.canInstall) install.textContent = 'Download ' + model.gb + ' GB'
       note(
         model.ready
-          ? 'Ready. Your prompt and image stay on this computer.'
+          ? 'Ready. Your words and files stay on this computer.'
           : watch && device.error
             ? 'Download stopped. Check free space and your connection, then retry.'
             : model.reason || 'Open the local app and check again.',
@@ -242,10 +335,13 @@ export function localVideo(
       if (!active(current) || id !== draft.id) return
       if (!clip.size) throw Error('The video is empty.')
       draft.clip = clip
+      draft.direction = draft.pendingDirection
       draft.name = 'OpenKrea-Wan-' + Date.now() + '.mp4'
       draft.saved = false
+      draft.savedId = undefined
       job()
       showClip()
+      result.scrollIntoView({ block: 'nearest' })
       buttons('ready')
       note('Ready. Save the clip to keep it in Files.')
     } catch (error) {
@@ -279,9 +375,32 @@ export function localVideo(
     event.preventDefault()
     if (run.hidden || run.disabled || draft.id || draft.sending) return
     updateForm()
-    const text = state.videoPrompt.trim()
-    if (!text) return note('Describe the movement first.')
+    if (!state.videoPrompt.trim()) return note('Describe the movement first.')
     if (draft.frame && !supportsPicture) return note('Remove the picture or update ComfyUI and check again.')
+    if ((draft.middle || draft.end) && !supportsKeyframes)
+      return note('Remove the middle and end pictures or update the local app.')
+    const extras = {}
+    let text
+    try {
+      text = direction.resolve(state.videoPrompt.trim())
+      const audio = sound.audio()
+      if (audio && !supportsAudio) return note('Choose Silent or update the local app.')
+      if (audio) extras.audio = audio
+      if (supportsKeyframes && (draft.middle || draft.end || (draft.frame && draft.lock))) {
+        extras.keyframes = []
+        if (draft.frame) extras.keyframes.push({ time: 0, image: draft.frame })
+        if (draft.middle) extras.keyframes.push({ time: +draft.at, image: draft.middle })
+        if (draft.end) extras.keyframes.push({ time: +draft.seconds, image: draft.end })
+      } else if (draft.frame) extras.images = [draft.frame]
+      if (supportsControls) {
+        if (draft.motion.trim()) extras.motion = draft.motion.trim()
+        if (draft.avoid.trim()) extras.avoid = draft.avoid.trim()
+        if (draft.guidance && +draft.guidance !== 5) extras.guidance = +draft.guidance
+        if (draft.steps && +draft.steps !== 22) extras.steps = +draft.steps
+      }
+    } catch (error) {
+      return note(error.message)
+    }
     const current = ++revision
     const seed =
       draft.seed === '' ? crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648 : +draft.seed
@@ -296,10 +415,11 @@ export function localVideo(
         seed,
         ratio: draft.ratio,
         seconds: Number(draft.seconds),
-        ...(draft.frame ? { images: [draft.frame] } : {}),
+        ...extras,
       })
       if (!validId(answer.id)) throw Error('Missing job.')
       job(answer.id)
+      draft.sending = false
       if (active(current)) await poll(current)
     } catch (error) {
       if (active(current))
@@ -313,11 +433,13 @@ export function localVideo(
     }
   }
   find('save').onclick = async () => {
-    const item = { id: crypto.randomUUID(), name: draft.name, blob: draft.clip }
+    const item = { id: crypto.randomUUID(), name: draft.name, blob: draft.clip, direction: draft.direction }
     find('save').disabled = true
     try {
       await update('video-library-v1', (items = []) => [item, ...items], db)
+      if (draft.clip !== item.blob) return
       draft.saved = true
+      draft.savedId = item.id
       note('Saved to Files → Videos.')
     } catch {
       find('save').disabled = false
@@ -346,6 +468,8 @@ export function localVideo(
     fields.namedItem('prompt').value = prompt.value
     updateForm()
     setPicture(draft.frame)
+    setPicture(draft.middle, 'middle')
+    setPicture(draft.end, 'end')
     dialog.showModal()
     dialog.scrollTop = 0
     if (draft.clip) showClip()

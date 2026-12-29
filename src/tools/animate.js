@@ -39,13 +39,13 @@ export function animate(context) {
             <button id="motionAction"></button>
           </div>
         </div>
-        <p id="motionNote">Local Wan uses a loose reference. The first frame may differ from your picture.</p>
+        <p id="motionNote">Check the local video options to see how your picture guides the clip.</p>
       </div>
     </div>
     <section class="entryTips">
       <h2>Make a clip from one picture</h2>
       <div><button id="pickAnimate">Choose from Files</button><p>Use a PNG, JPEG or WebP. Try the camera buttons to see a three-second preview. Choose Camera to adjust the shot, add sound and export in Video.</p>
-      <p>Choose Wan to review a movement prompt. Local video makes a silent clip. The paid option requires a separate confirmation before your picture leaves this device.</p><button id="motionJobs">Review saved fal jobs ↗</button></div>
+      <p>Choose Wan to describe the action. Compatible local setups let you add timed pictures and sound. The paid option asks before your picture leaves this device.</p><button id="motionJobs">Review saved fal jobs ↗</button></div>
     </section>
   </div>`
   entryNav(screen.querySelector('.assetEntry'), ico)
@@ -106,7 +106,7 @@ export function animate(context) {
         ]
       : 'Choose a photo'
     $('motionNote').textContent = {
-      local: 'Local Wan uses a loose reference. The first frame may differ from your picture.',
+      local: 'Check the local video options to see how your picture guides the clip.',
       camera: 'Camera moves crop your picture. Edit timing and add audio in Video.',
       paid: 'Wan 2.2 on fal requires a separate review. Provider fees apply.',
     }[method.value]
