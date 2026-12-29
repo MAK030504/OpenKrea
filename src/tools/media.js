@@ -12,7 +12,6 @@ import {
 } from 'lucide'
 import { chatInputs } from './agent-inputs.js'
 import { draftText, writerId, writerLabel, writerApproval } from '../local/writer/draft.js'
-import './agent.css'
 import { zipSync } from 'fflate'
 import { del, get, set, update } from 'idb-keyval'
 import { concepts, categories } from './discover.js'

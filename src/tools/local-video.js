@@ -1,6 +1,5 @@
 import { update } from 'idb-keyval'
 import { loadImage } from './references.js'
-import './local-video.css'
 
 const sizes = { '16:9': '512 × 288', '9:16': '288 × 512', '1:1': '384 × 384' }
 const jobKey = 'openkrea-local-clip'

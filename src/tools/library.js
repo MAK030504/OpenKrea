@@ -13,7 +13,6 @@ import {
 } from 'lucide'
 import { archive, folderName, importFiles } from './file-import.js'
 import { previewFiles, shareFiles } from './file-preview.js'
-import './library.css'
 
 const foldersKey = 'file-folders-v1'
 const layoutKey = 'files-layout-v1'

@@ -1,6 +1,5 @@
 import { get, set } from 'idb-keyval'
 import { batchButton } from './image-actions.js'
-import './image-sessions.css'
 
 const key = 'image-sessions-v1'
 const initial = () => ({
