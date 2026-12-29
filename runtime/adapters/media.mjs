@@ -24,6 +24,7 @@ function buildInput({
   ratio,
   voice,
   trigger,
+  captions,
   steps,
   rights,
   path,
@@ -68,7 +69,11 @@ function buildInput({
     return {
       images_data_url: dataFile(source, /^data:application\/zip;base64,UEs/),
       trigger_word: trigger,
-      is_style: true,
+      // FLUX style mode ignores caption sidecars. With captions, the client
+      // includes the trigger in each sidecar and we leave segmentation off.
+      is_style: captions !== true,
+      create_masks: false,
+      data_archive_format: 'zip',
       steps,
     }
   }

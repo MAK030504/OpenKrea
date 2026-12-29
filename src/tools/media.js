@@ -12,7 +12,6 @@ import {
 } from 'lucide'
 import { chatInputs } from './agent-inputs.js'
 import { draftText, writerId, writerLabel, writerApproval } from '../local/writer/draft.js'
-import { zipSync } from 'fflate'
 import { del, get, set, update } from 'idb-keyval'
 import { concepts, categories } from './discover.js'
 import { photos } from '../photos.js'
@@ -53,6 +52,9 @@ export function media({
   badge,
   toast,
   keep,
+  allFiles,
+  filesReady,
+  storeFiles,
 }) {
   const [heading, model, picture] = modes[id]
   const image = ['animate', 'mesh', 'remove'].includes(id)
@@ -79,16 +81,6 @@ export function media({
     ${clip && !face ? `<label>Length<select name="frames"><option value="49">3 s</option><option value="81" selected>5 s</option><option value="129">8 s</option><option value="161">10 s</option></select></label><label>Resolution<select name="resolution">${image ? '' : '<option>480p</option>'}<option>580p</option><option>720p</option></select></label>` : ''}
     ${id === 'speech' ? '<label>Voice<select name="voice"><option>af_heart</option><option>af_bella</option><option>am_michael</option><option>am_echo</option></select></label>' : ''}
     ${id === 'style' ? '<label>LoRA weights<input name="path" type="url" required placeholder="https://fal.media/…"></label>' : ''}
-    ${
-      train
-        ? `<b>1 · Choose training images</b><input type="file" name="dataset" accept="image/png,image/jpeg,image/webp" multiple required>
-      <small>3–30 PNG, JPEG or WebP images · 10 MB total</small>
-      <b>2 · Configure the model</b><label>Trigger word<input required name="trigger" pattern="[a-zA-Z0-9_]{2,32}" value="MY_STYLE"></label>
-      <label>Training steps<select name="steps"><option>500</option><option>1000</option><option>1500</option></select></label>
-      <button type="button" id="zipDataset">Export dataset ZIP</button>
-      <b>3 · Review and submit</b><label><input type="checkbox" name="rights" required> I have the rights to train with these images.</label>`
-        : ''
-    }
     <small>Hosted by fal. Inputs leave your device only after confirmation. Provider rates apply.</small>
     <button class="primary" type="submit">Review request →</button>
     </form>
@@ -110,21 +102,25 @@ export function media({
   if (train) {
     banner.querySelector('h1').insertAdjacentHTML('afterbegin', badge('train'))
     banner.querySelector('p').textContent =
-      'Train a FLUX style from a set of images. Prepare a dataset locally or use your fal key to train and reuse custom weights.'
+      'Teach a style from your pictures. Prepare examples here for free, then train with your paid fal account.'
     const how = document.createElement('button')
     how.className = 'learnTraining'
     how.textContent = 'Learn more'
     const guide = document.createElement('dialog')
-    guide.innerHTML = `<h2>Training a style LoRA</h2><p>Choose 3–30 authorized images with a consistent style and a variety of subjects. Keep the set under 10 MB.</p><p>Set a unique trigger word to use in future prompts. Export dataset ZIP prepares the images in this browser.</p><p>For hosted training, pair a runner with a fal key, choose steps and review the upload. Charges apply after confirmation. Check the job status here, then choose Generate with this LoRA to reuse the weights.</p><button>Close</button>`
+    guide.innerHTML = `<h2>Training a style LoRA</h2><p>Choose 3–30 authorized images with a consistent style and a variety of subjects. Keep the set under 10 MB.</p><p>Choose a unique word to use in future prompts. Describe each picture to separate the subject from the style. For example, try a blue teapot in morning light. Save a version or export the pictures and captions as a ZIP.</p><p>For hosted training, pair a runner with a fal key, choose steps and review the upload. Charges apply after confirmation. Check the job status here, then choose Generate with this LoRA to reuse the weights.</p><button>Close</button>`
     guide.querySelector('button').onclick = () => guide.close()
     banner.append(guide)
     how.onclick = () => guide.showModal()
-    form.elements.namedItem('dataset').onchange = () =>
-      (form.elements.namedItem('rights').checked = false)
     const actions = document.createElement('div')
     actions.className = 'trainActions'
     actions.append($('composeMedia'), how)
     banner.append(actions)
+    form.replaceChildren()
+    return import('./training.js').then(({ training }) => {
+      if (!signal.aborted) return training({
+        $, form, open, runner, db, save, signal, openTool, toast, dataURL, allFiles, filesReady, storeFiles,
+      })
+    })
   }
   $('pairMedia').onclick = () => runner.pair('fal')
   const field = (name) => form.elements.namedItem(name)
@@ -190,24 +186,6 @@ export function media({
       choose(src || state.source)
     }
   }
-  async function archive() {
-    const files = Array.from(field('dataset').files)
-    if (
-      files.length < 3 ||
-      files.length > 30 ||
-      files.reduce((total, file) => total + file.size, 0) > 10000000
-    )
-      throw Error('Select 3–30 images totalling up to 10 MB.')
-    const data = {}
-    for (const [index, file] of files.entries()) {
-      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw Error('Unsupported training image.')
-      const decoded = await createImageBitmap(file)
-      decoded.close()
-      data[index + '.' + file.type.slice(6)] = new Uint8Array(await file.arrayBuffer())
-    }
-    return new Blob([zipSync(data, { level: 0 })], { type: 'application/zip' })
-  }
-  if (train) $('zipDataset').onclick = guard(async () => save(await archive(), 'training.zip'))
   const key = 'jobs-' + id
   const store = (job) =>
     update(
@@ -255,12 +233,6 @@ export function media({
             go('files')
           })
           row.append(img, add)
-        }
-        if (train) {
-          const reuse = document.createElement('button')
-          reuse.textContent = 'Generate with this LoRA'
-          reuse.onclick = () => openTool('style', { weights: entry.url, trigger: entry.trigger })
-          row.append(reuse)
         }
       } else
         for (const action of ['status', 'cancel']) {
@@ -328,24 +300,15 @@ export function media({
         if (file.size > 11000000) throw Error('Use an image under 11 MB.')
         request.source = await dataURL(file)
       }
-      if (train)
-        Object.assign(request, {
-          source: await dataURL(await archive()),
-          trigger: field('trigger').value,
-          steps: +field('steps').value,
-          rights: field('rights').checked,
-        })
       if (
         signal.aborted ||
         !confirm(
           'Send ' +
             (face
               ? 'your video and selected files'
-              : train
-                ? 'your training images and settings'
-                : image
-                  ? 'this image and settings'
-                  : 'your text and settings') +
+              : image
+                ? 'this image and settings'
+                : 'your text and settings') +
             ' to fal for ' +
             heading +
             ' using ' +
@@ -356,7 +319,7 @@ export function media({
         return
       const job = await runner.media({ ...request, confirmed: true })
       toast('Submitted · ' + job.requestId)
-      await store({ ...job, status: 'Submitted', ...(train ? { trigger: request.trigger } : {}) })
+      await store({ ...job, status: 'Submitted' })
       await refresh()
     } catch (e) {
       toast(e.message)
