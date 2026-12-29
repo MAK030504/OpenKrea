@@ -1,3 +1,4 @@
+import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -34,6 +35,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     const providers = deps.configured();
     if (comfy) providers.unshift('comfyui');
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state };
+    if (deps.desktop) {
+      const mode = await deps.desktop.state(comfy)
+      if (mode) result.desktop = mode
+    }
     return { directory, result };
   }
   return createServer(async (req, res) => {
@@ -57,6 +62,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (req.method === 'OPTIONS') return reply(204);
     if (!token || req.headers.authorization !== 'Bearer ' + token) return reply(401, { error: 'Enter the pairing token printed by the local runner.' });
     try {
+      if (req.url === '/start-comfy' && req.method === 'POST')
+        return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
       if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
       const input = await body(req)

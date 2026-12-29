@@ -1,3 +1,4 @@
+import { desktopService } from './desktop.mjs'
 import { open as openFile } from 'node:fs/promises'
 import { constants as flags } from 'node:fs'
 import { createServer } from 'node:http'
@@ -53,7 +54,7 @@ async function manualDirectory(origin) {
   }
 }
 
-async function discover() {
+async function discover(preferred) {
   const env = process.env
   if (!env.COMFYUI_DIR) {
     const folder =
@@ -92,7 +93,7 @@ async function discover() {
         }
       }),
     )
-    env.COMFYUI_URL = origins[available.indexOf(true)] || origins[0]
+    env.COMFYUI_URL = origins[available.indexOf(true)] || preferred || origins[0]
     if (!env.COMFYUI_DIR && available.includes(true)) {
       const local = await manualDirectory(env.COMFYUI_URL)
       if (local) env.COMFYUI_DIR = local
@@ -103,6 +104,11 @@ async function discover() {
 // Exact local assets only. A worker verifies pinned SHA-256 bytes before
 // creating its ONNX session. Never mount the entire ComfyUI models folder.
 const localAssets = new Map([
+  ['smollm2/config.json', ['smollm2/config.json', 846]],
+  ['smollm2/generation_config.json', ['smollm2/generation_config.json', 132]],
+  ['smollm2/onnx/model_quantized.onnx', ['smollm2/onnx/model_quantized.onnx', 364564671]],
+  ['smollm2/tokenizer.json', ['smollm2/tokenizer.json', 2104556]],
+  ['smollm2/tokenizer_config.json', ['smollm2/tokenizer_config.json', 3764]],
   ['kokoro/cmudict.dict', ['kokoro/cmudict.dict', 3618488]],
   ['kokoro/voices/af_heart.bin', ['kokoro/af_heart.bin', 522240]],
   ['kokoro/onnx/model_quantized.onnx', ['kokoro/model_quantized.onnx', 92361116]],
@@ -222,13 +228,14 @@ export async function launch({ localPort = port } = {}) {
   const html = await readFile(join(directory, 'index.html'), 'utf8').catch(() => {
     throw Error('Build the web app first or download the complete studio ZIP.')
   })
-  await discover()
+  const desktop = await desktopService({ hasManual: !!process.env.COMFYUI_DIR })
+  await discover(desktop.preferred)
   const { checkpointDir } = await import('./models.mjs')
   const checkpoints = await checkpointDir()
   const { runner } = await import('./server.mjs')
   const { comfyOrigin } = await import('./transport.mjs')
   const token = randomBytes(32).toString('base64url')
-  const api = runner(token, { env: process.env })
+  const api = runner(token, { desktop, env: process.env })
   api.listen(0, host)
   await once(api, 'listening')
   try {
@@ -243,6 +250,7 @@ export async function launch({ localPort = port } = {}) {
     ui.listen(localPort, host)
     await once(ui, 'listening')
     const url = 'http://' + host + ':' + ui.address().port + '/'
+    desktop.origin = () => new URL(url).origin
     console.log(
       studio +
         ' is ready. Open ' +
