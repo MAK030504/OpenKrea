@@ -70,7 +70,9 @@
   object-fit: contain;
   background: #141518;
 }
-.graphDesk .drawflow-node:is(.graph-motion, .graph-wan, .graph-mux) .mediaSlot {
+.graphDesk
+  .drawflow-node:is(.graph-motion, .graph-wan, .graph-mux, .graph-clip, .graph-trim, .graph-stitch)
+  .mediaSlot {
   min-height: 122px;
 }
 .graphDesk .drawflow-node.graph-videoOut .mediaSlot {

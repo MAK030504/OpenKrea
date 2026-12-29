@@ -3,7 +3,7 @@ import { get, set, update } from 'idb-keyval'
 import { decoratePorts, portIssue, outputType } from './graph-ports.js'
 import { portableForm } from './app-schema.js'
 import { mediaNodes } from './graph-media.js'
-import { resultPlayers, attachAudio } from './graph-files.js'
+import { resultPlayers, attachMedia, mediaReady } from './graph-files.js'
 import './graph-media.css'
 import { graphLayout } from './graph-layout.js'
 import { runProgress } from './run-progress.js'
@@ -79,6 +79,12 @@ export async function graph({
         ? readPrompt(node(n.id))
         : { value: node(n.id).querySelector('select,input,textarea')?.value }),
       ...(n.name === 'print' ? { mix: Number(node(n.id).querySelector('[name=mix]').value) } : {}),
+      ...(n.name === 'trim'
+        ? {
+            from: node(n.id).querySelector('[name=from]').valueAsNumber,
+            to: node(n.id).querySelector('[name=to]').valueAsNumber,
+          }
+        : {}),
       ...(n.name === 'wan' ? { seed: node(n.id).querySelector('[name=seed]').valueAsNumber } : {}),
       parents: Object.values(n.inputs).map((p) => p.connections.map((c) => +c.node)),
     }))
@@ -96,6 +102,7 @@ export async function graph({
         for (const element of controls) element.inert = true
         job = progress.begin(entries)
       } else progress.clear()
+      mediaReady(mount)
       const rendered = await renderGraph({
         entries,
         sources,
@@ -224,12 +231,16 @@ export async function graph({
         slot.addEventListener(event, (e) => e.stopPropagation(), { signal })
       el.querySelector('canvas').replaceWith(slot)
     }
+    if (type === 'trim') {
+      el.querySelector('[name=from]').value = entry.from ?? 0
+      el.querySelector('[name=to]').value = entry.to ?? 50
+    }
     if (type === 'wan') el.querySelector('[name=seed]').value = entry.seed ?? 1
     if (type === 'print') el.querySelector('[name=mix]').value = entry.mix ?? 82
     for (const field of el.querySelectorAll('textarea,input,select'))
       field.onchange = () => execute()
-    if (type === 'recording') {
-      attachAudio(
+    if (type === 'recording' || type === 'clip') {
+      attachMedia(
         el.querySelector('input'),
         signal,
         (blob) => {
@@ -281,10 +292,12 @@ export async function graph({
       )
     loading = false
     for (const entry of entries) {
-      if (entry.type === 'recording' && entry.sound instanceof Blob) {
+      const local =
+        entry.type === 'recording' ? entry.sound : entry.type === 'clip' ? entry.video : undefined
+      if (local instanceof Blob) {
         const id = ids.get(entry.id)
-        sources.set(id, entry.sound)
-        players.show(id, node(id).querySelector('.mediaSlot'), entry.sound, false)
+        sources.set(id, local)
+        players.show(id, node(id).querySelector('.mediaSlot'), local, false)
       }
     }
     layout.restore(savedLayout, ids)
@@ -314,7 +327,7 @@ export async function graph({
   mediaPicker.className = 'graphMediaPicker'
   mediaPicker.setAttribute('aria-label', 'Media nodes')
   mediaPicker.innerHTML =
-    '<div class="row"><b>Media steps</b><button>Close</button></div><p>Connect matching ports. Speech can download 124 MB. Wan needs local video setup. Run graph to start.</p><section></section>'
+    '<div class="row"><b>Media steps</b><button>Close</button></div><p>Connect matching ports. First use may download 124 MB for Speech or 4.6 MB for Find subject. Set up Wan in Video. Choose Run graph to start.</p><section></section>'
   mediaPicker.querySelector('button').onclick = () => mediaPicker.close()
   screen.append(mediaPicker)
   const mediaButton = document.createElement('button')
@@ -422,10 +435,12 @@ export async function graph({
   }
   save.onclick = async () => {
     try {
+      mediaReady(mount)
       const entries = portableGraph(snapshot())
       for (const n of entries)
         if (n.type === 'input') n.image = processNode(n, [], sources.get(n.id)).toDataURL()
         else if (n.type === 'recording' && sources.get(n.id)) n.sound = sources.get(n.id)
+        else if (n.type === 'clip' && sources.get(n.id)) n.video = sources.get(n.id)
       const name = title.value.trim() || 'Untitled workflow'
       const project = {
         name,

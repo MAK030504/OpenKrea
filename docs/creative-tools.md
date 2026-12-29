@@ -198,7 +198,18 @@ In **Node Editor**, start a blank graph. Select a card’s arrow to see steps th
 4. Select WebM or MP4 on **Set soundtrack**. It replaces existing audio, cuts long tracks and pads short ones with silence. Attach **Video output**. Add **Audio output** to the sound branch for a separate WAV.
 5. Choose **Run graph**, then preview, download, save to Files or open the output in the matching editor. Encoding depends on browser codecs. Try desktop Chrome and WebM if MP4 fails.
 
-**Save graph** keeps uploaded inputs in this browser. **Save as app** and **Export app** include prompts and settings but exclude uploaded image and sound bytes. Anyone using the app supplies a fresh recording. [Browser checks](../tests/graph-media.spec.js) decode the exported sound and exercise stopping and resuming a simulated Wan request.
+**Save graph** keeps uploaded inputs in this browser. **Save as app** and **Export app** include prompts and settings but exclude uploaded image, video and sound bytes. Anyone using the app supplies fresh media. [Browser checks](../tests/graph-media.spec.js) decode the exported sound and exercise stopping and resuming a simulated Wan request.
+
+## Edit clips in a workflow
+
+Choose **+ Media** on the workflow canvas. Connect a clip from **Video input**, **Camera clip** or **Wan clip**. Video input accepts a playable MP4 or WebM up to 40 MB, 45 seconds and 1920 px on the long side.
+
+- **Trim clip** uses start and end percentages. To keep the last quarter, use 75 and 100. Keep at least one frame.
+- **Stitch clips** places the upper input first and lower input second. The first clip sets the aspect ratio. The tool centers the next clip and adds black bars if needed. The combined duration can be up to 45 seconds.
+- **Extract frame** takes a still at the start, 25%, 50%, 75% or the end. Connect it to **Image output**, **Cutout** or another image step.
+- **Video output** previews, downloads or saves the result in Files. Both editing cards re-encode at 24 fps up to 1280 px on the long side and preserve mono or stereo sound where the browser can decode it. Silent clips remain silent. Use WebM if your browser cannot write an MP4 with sound.
+
+A saved project keeps the private recordings in this browser. An exported app includes the wiring, trim range and controls. It asks for fresh recordings. The [workflow tests](../tests/graph-video.spec.js) measure sound and silence on either side of a cut, check the decoded frames and compare the downloaded PNG with the app output.
 
 ## Track and resume a workflow
 

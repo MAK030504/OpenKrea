@@ -44,6 +44,36 @@ export const mediaNodes = {
     ...select('Move', Object.keys(cameras)),
     run: true,
   },
+  clip: {
+    label: 'Video input',
+    inputs: 0,
+    output: 'video',
+    fields:
+      '<input type="file" aria-label="Choose video" accept="video/mp4,video/webm"><small>MP4 or WebM · 40 MB · 45 s · 1920 px</small>',
+  },
+  frame: {
+    label: 'Extract frame',
+    inputs: 1,
+    ports: ['video'],
+    run: true,
+    ...select('Position', ['0%', '25%', '50%', '75%', '100%']),
+  },
+  trim: {
+    label: 'Trim clip',
+    inputs: 1,
+    ports: ['video'],
+    output: 'video',
+    run: true,
+    ...select('Format', ['WebM', 'MP4']),
+  },
+  stitch: {
+    label: 'Stitch clips',
+    inputs: 2,
+    ports: ['video', 'video'],
+    output: 'video',
+    run: true,
+    ...select('Format', ['WebM', 'MP4']),
+  },
   recording: {
     label: 'Audio input',
     inputs: 0,
@@ -78,6 +108,9 @@ export const mediaNodes = {
   audioOut: outlet('Audio output', 'audio'),
   videoOut: outlet('Video output', 'video'),
 }
+mediaNodes.trim.fields +=
+  '<label>Start %<input name="from" type="number" min="0" max="99" value="0" required></label><label>End %<input name="to" type="number" min="1" max="100" value="50" required></label>'
+mediaNodes.stitch.fields += '<small>First then second · up to 45 s</small>'
 mediaNodes.subject.fields += '<small>U²-NetP · 4.6 MB on first use</small>'
 mediaNodes.cutout.fields += '<small>Plain backdrop · Transparent PNG</small>'
 mediaNodes.motion.fields += '<small>Browser · 3 s · WebM</small>'
@@ -92,6 +125,18 @@ export function validateMedia(node, n) {
     if (!spec.choices.includes(n.value))
       throw Error('Choose a valid setting for ' + spec.label + '.')
     node.value = n.value
+  }
+  if (n.type === 'trim') {
+    if (
+      !Number.isInteger(n.from) ||
+      !Number.isInteger(n.to) ||
+      n.from < 0 ||
+      n.to > 100 ||
+      n.from >= n.to
+    )
+      throw Error('Set a trim start before the end, from 0 to 100 percent.')
+    node.from = n.from
+    node.to = n.to
   }
   if (n.type === 'wan') {
     if (!Number.isInteger(n.seed) || n.seed < 0 || n.seed > 2147483647)
@@ -240,6 +285,13 @@ export async function mediaStep({ n, inputs, source, runner, signal, note }) {
         draw: (time) => drawSequence(canvas, shots, images, time),
       })
     }
+    case 'frame':
+    case 'trim':
+    case 'stitch': {
+      const { cutClips } = await import('./graph-video.js')
+      return cutClips(n, inputs, signal, progress)
+    }
+    case 'clip':
     case 'recording':
       return source
     case 'narration': {

@@ -26,6 +26,10 @@ export function appFields(entries) {
     const title = modules[type].label + ' #' + id
     if (isOutput(node)) field('output', type === 'output' ? 'Output #' + id : title, 'output')
     if (modules[type].choices) field('value', title, 'select', { choices: modules[type].choices })
+    if (type === 'trim') {
+      field('from', 'Start % #' + id, 'number', { min: 0, max: 99 })
+      field('to', 'End % #' + id, 'number', { min: 1, max: 100 })
+    }
     if (type === 'input') field('source', title, 'image', { choices: ['', ...gallery] })
     if (type === 'text' || isGenerator(node))
       field('value', title, 'text', { max: type === 'text' ? 180 : 1200 })

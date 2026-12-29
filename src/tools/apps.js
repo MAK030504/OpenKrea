@@ -1,7 +1,7 @@
 import { ListFilter, createElement, ArrowLeft, ImageDown, Images } from 'lucide'
 import { get, update } from 'idb-keyval'
 import { portableForm } from './app-schema.js'
-import { attachAudio, resultPlayers } from './graph-files.js'
+import { attachMedia, resultPlayers, mediaReady } from './graph-files.js'
 import './graph-media.css'
 import { appInputs } from './app-fields.js'
 import { appHistory, deleteHistory } from './app-history.js'
@@ -552,16 +552,18 @@ export async function apps(ctx) {
         fields.set(n.id, group)
       }
     }
-    for (const n of row.entries.filter((n) => n.type === 'recording')) {
+    for (const n of row.entries.filter((n) => n.type === 'recording' || n.type === 'clip')) {
       const group = document.createElement('div')
       group.className = 'localPrompt'
       group.innerHTML =
-        '<b>Audio input #' +
+        '<b>' +
+        modules[n.type].label +
+        ' #' +
         n.id +
         '</b>' +
-        modules.recording.fields +
+        modules[n.type].fields +
         '<div class="mediaSlot"></div>'
-      attachAudio(
+      attachMedia(
         group.querySelector('input'),
         signal,
         (blob) => {
@@ -572,13 +574,14 @@ export async function apps(ctx) {
       )
       button.before(group)
     }
-    if (
-      row.entries.some((n) => n.type === 'wan' || n.type === 'narration' || n.type === 'upscale')
-    ) {
+    if (row.entries.some((n) => ['wan', 'narration', 'upscale', 'subject'].includes(n.type))) {
       const warning = document.createElement('small')
       warning.textContent = [
         row.entries.some((n) => n.type === 'wan')
           ? 'Set up Wan in Video → Local video before running.'
+          : '',
+        row.entries.some((n) => n.type === 'subject')
+          ? 'Find subject may download 4.6 MB on first use.'
           : '',
         row.entries.some((n) => n.type === 'narration')
           ? 'Speech may download 124 MB on first use.'
@@ -677,6 +680,7 @@ export async function apps(ctx) {
       for (const element of controls) element.inert = true
       let failed = false
       try {
+        mediaReady($('.appInputs'))
         const entries = custom
           ? await custom.read()
           : row.entries.map((n) =>

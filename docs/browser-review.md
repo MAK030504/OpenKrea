@@ -261,7 +261,7 @@ The first review showed a generic page title, an empty unnamed results area and 
 
 ### Media on the canvas
 
-The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups eleven additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
+The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups fifteen additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
 
 ## Audio and Speech, 29 December
 

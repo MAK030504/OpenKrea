@@ -2,7 +2,14 @@ import { saveRecording } from './audio-files.js'
 import { update } from 'idb-keyval'
 import { soundFile } from './graph-media.js'
 
-export function attachAudio(input, signal, onFile, note) {
+// A previously decoded file can still be visible while its replacement loads.
+export function mediaReady(scope) {
+  if (scope.querySelector('input[type=file]:disabled')) {
+    throw Error('Wait for your media to finish loading, then try again.')
+  }
+}
+
+export function attachMedia(input, signal, onFile, note) {
   let revision = 0
   input.onchange = async () => {
     const file = input.files[0]
@@ -10,8 +17,13 @@ export function attachAudio(input, signal, onFile, note) {
     const version = ++revision
     input.disabled = true
     try {
-      const blob = await soundFile(file)
-      if (!signal.aborted && input.isConnected && revision === version) onFile(blob)
+      const blob = input.accept.startsWith('video/')
+        ? await (await import('./graph-video.js')).clipFile(file, signal)
+        : await soundFile(file)
+      if (!signal.aborted && input.isConnected && revision === version) {
+        input.disabled = false
+        onFile(blob)
+      }
     } catch (error) {
       if (!signal.aborted && input.isConnected && revision === version) {
         input.value = ''

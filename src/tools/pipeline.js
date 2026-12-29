@@ -315,6 +315,8 @@ function cacheKey(n, checkpoint) {
     n.type,
     n.value,
     n.mix,
+    n.from,
+    n.to,
     n.seed,
     n.strength,
     n.provider,
@@ -339,6 +341,8 @@ export async function renderGraph({
   if (sorted.some((n) => n.type === 'input' && !sources.has(n.id)))
     throw Error('Choose an image for each input first.')
   signal.throwIfAborted()
+  if (sorted.some((n) => n.type === 'clip' && !sources.get(n.id)))
+    throw Error('Choose a clip on every Video input card.')
   if (sorted.some((n) => n.type === 'recording' && !sources.get(n.id)))
     throw Error('Choose a sound on every Audio input card.')
   const checkpoint = runner.checkpoint()
