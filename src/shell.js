@@ -1,4 +1,4 @@
-import { createStore, get, set } from 'idb-keyval'
+import { createStore, get, set, setMany } from 'idb-keyval'
 import {
   createElement,
   Home,
@@ -49,10 +49,21 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     routeParams,
     target,
     uploading
+  const activeImages = () => files.filter((item) => item.src && !item.deletedAt)
+  async function storeFiles(next, changes = []) {
+    const prior = files
+    files = next
+    try {
+      await setMany([['data', next], ...changes], db)
+    } catch (error) {
+      if (files === next) files = prior
+      throw error
+    }
+  }
   const write = () =>
     set('data', files, db).catch(() => toast('Storage full. Download your work before leaving.'))
   function keep(src, title, kind = 'image', recipe) {
-    const item = { src, title, kind, id: crypto.randomUUID(), recipe }
+    const item = { src, title, kind, id: crypto.randomUUID(), recipe, created: Date.now() }
     files.unshift(item)
     write()
     return item
@@ -131,14 +142,17 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         .map(nav)
         .join('') +
       files
-        .filter((f) => matches(f.title))
+        .filter((f) => !f.deletedAt && matches(f.title))
         .slice(0, 7)
         .map((f) => '<button data-file="' + f.id + '">' + escape(f.title) + '</button>')
         .join('')
   }
   $('matches').onclick = (e) => {
     const file = e.target.closest('[data-file]')
-    if (file) openAsset('edit', files.find((f) => f.id === file.dataset.file).src)
+    if (file) {
+      const match = files.find((f) => f.id === file.dataset.file && !f.deletedAt)
+      if (match) openTool('files', { preview: match.id })
+    }
     $('finder').close()
   }
   $('findMore').onclick = search
@@ -324,7 +338,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   function assets(fn) {
     const sources = [
       flatten().toDataURL(),
-      ...files.map((f) => f.src),
+      ...activeImages().map((f) => f.src),
       ...demo.map((i) => photos[i]),
     ]
     $('assetGrid').replaceChildren()
@@ -379,8 +393,8 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       write()
       if ($('favorites')?.checked && !f.star) btn.closest('article').remove()
     } else if (action === 'delete') {
-      if (confirm('Delete this file from this browser?')) {
-        files = files.filter((x) => x !== f)
+      if (confirm('Move this file to Trash? You can restore it from Files.')) {
+        f.deletedAt = Date.now()
         write()
         btn.closest('article').remove()
       }
@@ -406,7 +420,9 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       label,
       state: states.get(route),
       write,
-      listFiles: () => files,
+      listFiles: activeImages,
+      allFiles: () => files,
+      storeFiles,
       filesReady,
       sendPrompt: (text, reference) => {
         states.get('image').draft = text
@@ -476,15 +492,17 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       if (routeParams.get('setup') === 'manual') $('manualChoice').click()
     }
   }
-  screen.ondrop = (e) =>
+  screen.ondrop = (e) => {
+    if (route === 'files') return
     read(e.dataTransfer.files[0], (src) =>
       openAsset(registry.resolve(route).acceptsAsset ? route : 'edit', src),
     )
+  }
   window.addEventListener('hashchange', show)
   const filesReady = get('data', db)
     .then((data) => {
       files = data || []
-      if (registry.resolve(route).tracksFiles) mount()
+      if (route !== 'files' && registry.resolve(route).tracksFiles) mount()
     })
     .catch(() => toast('Browser storage unavailable.'))
   show()

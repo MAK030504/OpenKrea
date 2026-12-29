@@ -123,11 +123,11 @@ export function imageView({
     const grid = $('imageHistory')
     grid.innerHTML = cards(generations)
     for (const [i, article] of [...grid.children].entries()) {
-      const { title, recipe } = generations[i]
+      const { title, recipe, prompt } = generations[i]
       const reuse = document.createElement('button')
       reuse.textContent = 'Reuse prompt'
       reuse.onclick = () => {
-        state.draft = description.value = title
+        state.draft = description.value = prompt || title
         state.style = $('imageStyle').value = recipe?.style || 'No style'
         if (recipe) {
           state.seed = $('imageSeed').value = String(recipe.seed)

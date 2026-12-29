@@ -1,98 +1,425 @@
-import { get, update } from 'idb-keyval'
-import { Plus } from 'lucide'
-import { zipSync, strToU8 } from 'fflate'
+import { delMany, get, set, update } from 'idb-keyval'
+import {
+  Plus,
+  Folder,
+  LayoutGrid,
+  List,
+  Heart,
+  Trash2,
+  Layers,
+  Image,
+  UploadCloud,
+  ListFilter,
+} from 'lucide'
+import { archive, folderName, importFiles } from './file-import.js'
+import { previewFiles, shareFiles } from './file-preview.js'
+import './library.css'
 
-export function library({
-  screen,
-  $,
-  ico,
-  listFiles,
-  cards,
-  upload,
-  keep,
-  flatten,
-  save,
-  toast,
-  write,
-  db,
-  signal,
-  openVideo,
-}) {
-  screen.innerHTML =
-    '<div class="library"><h2>Files</h2><div class="row"><input type="search" placeholder="Search files" id="fileSearch"><label><input id="favorites" type="checkbox">Favorites</label><select aria-label="Collection" id="collection"></select><button id="uploadFile">' +
-    ico(Plus) +
-    'Upload</button><button id="saveCanvas">Save canvas</button><button id="exportFiles">Export selection ZIP</button></div><div class="mediaGrid" id="filesList"></div></div>'
-  videoLibrary({ screen, db, signal, openVideo, save, toast }).catch((e) => toast(e.message))
-  let chosen = []
-  function draw() {
-    const selected = $('collection').value
-    const names = new Set(
-      listFiles()
-        .map((f) => f.collection)
-        .filter(Boolean),
-    )
-    $('collection').replaceChildren(
-      new Option('All collections', ''),
-      ...[...names].map((name) => new Option(name, name)),
-    )
-    if (names.has(selected)) $('collection').value = selected
-    chosen = listFiles().filter(
-      (f) =>
-        (!$('favorites').checked || f.star) &&
-        (!$('collection').value || f.collection === $('collection').value) &&
-        f.title.toLowerCase().includes($('fileSearch').value.toLowerCase()),
-    )
-    $('filesList').innerHTML = cards(chosen) || '<p>No files to show.</p>'
-    for (const [i, row] of [...$('filesList').querySelectorAll('article')].entries()) {
-      const item = chosen[i]
-      const move = document.createElement('button')
-      move.textContent = item.collection || 'Add to collection'
-      move.onclick = () => {
-        const name = prompt('Collection name. Leave blank to remove.', item.collection || '')
-        if (name === null) return
-        item.collection = name.trim().slice(0, 60)
-        write()
-        draw()
+const foldersKey = 'file-folders-v1'
+const layoutKey = 'files-layout-v1'
+function dateLabel(item) {
+  if (!item.created) return 'Earlier'
+  const date = new Date(item.created)
+  return date.toDateString() === new Date().toDateString()
+    ? 'Today'
+    : date.toLocaleDateString(undefined, { dateStyle: 'medium' })
+}
+function foldersFor(items, saved) {
+  const folders = new Set(saved)
+  for (const path of [...saved, ...items.map((row) => row.collection).filter(Boolean)]) {
+    const parts = path.split('/')
+    for (let i = 1; i <= parts.length; i++) folders.add(parts.slice(0, i).join('/'))
+  }
+  return [...folders].sort((a, b) => a.localeCompare(b))
+}
+
+export async function library(ctx) {
+  const {
+    screen,
+    $,
+    ico,
+    cards,
+    keep,
+    flatten,
+    save,
+    toast,
+    db,
+    signal,
+    openVideo,
+    allFiles,
+    storeFiles,
+    filesReady,
+    routeData,
+  } = ctx
+  await filesReady
+  const [saved, preferences] = await Promise.all([get(foldersKey, db), get(layoutKey, db)])
+  if (signal.aborted) return
+  let folders = saved || [],
+    mode = 'all',
+    chosen = [],
+    folder = ''
+  const selected = new Set()
+  screen.innerHTML = `<div class="library fileLibrary">
+    <div class="fileHeader"><h2>Files</h2><nav id="breadcrumbs" aria-label="Current folder"></nav><span class="space"></span>
+      <input type="search" placeholder="Search files" aria-label="Search files" id="fileSearch">
+      <button id="uploadFile" disabled>${ico(Plus)}Upload</button>
+      <input id="filePicker" type="file" multiple hidden><input id="folderPicker" type="file" webkitdirectory multiple hidden>
+    </div>
+    <div class="fileHeader fileViews">
+      <button data-mode="all" aria-label="All files" title="All files">${ico(Layers)}<span>All</span></button>
+      <button data-mode="images" aria-label="Images" title="Images">${ico(Image)}<span>Images</span></button>
+      <button data-mode="uploads" aria-label="Uploads" title="Uploads">${ico(UploadCloud)}<span>Uploads</span></button>
+      <label title="Favorites"><input type="checkbox" id="favorites" aria-label="Favorites">${ico(Heart)}<span>Favorites</span></label>
+      <button data-mode="trash" aria-label="Trash" title="Trash">${ico(Trash2)}<span>Trash</span></button>
+      <span class="space"></span><input type="range" min="120" max="320" value="186" id="tileSize" aria-label="Thumbnail size">
+      <button id="moreFilters" aria-expanded="false" aria-label="Filter by date and type" title="Filter by date and type">${ico(ListFilter)}</button>
+      <select id="fileSort" aria-label="Sort files"><option value="new">Newest</option><option value="old">Oldest</option><option value="title">Name</option></select>
+      <button data-view="list" aria-label="List view" title="List view">${ico(List)}</button>
+      <button data-view="grid" aria-label="Grid view" title="Grid view">${ico(LayoutGrid)}</button>
+    </div>
+    <div class="fileHeader" id="advancedFilters" hidden>
+      <label>Created <input id="dateFilter" type="date"></label>
+      <label>Type<select id="typeFilter"><option value="">Any</option><option>image</option><option>video</option><option>audio</option><option>application</option><option>text</option></select></label>
+      <button id="clearFilters">Clear filters</button>
+    </div>
+    <div class="fileHeader" id="fileTools"><select aria-label="Collection" id="collection"></select>
+      <button id="newFolder">New folder</button><button id="uploadFolder" disabled>Upload folder</button>
+      <button id="saveCanvas">Save canvas</button><button id="exportFiles">Export selection ZIP</button>
+    </div>
+    <div class="fileHeader" id="importProgress" hidden><span role="status" id="importStatus"></span>
+      <button id="resumeImport">Resume</button><button id="cancelImport">Discard remaining</button>
+    </div>
+    <div id="folders"></div>
+    <div class="fileHeader" id="selectedFiles" hidden>
+      <b id="selectedCount"></b><button id="selectPage">Select visible</button><button id="clearSelection">Clear selection</button>
+      <button id="moveFiles">Move</button><button id="shareFiles">Share</button>
+      <button id="trashFiles">Move to Trash</button><button id="restoreFiles">Restore</button>
+      <button id="purgeFiles">Delete permanently</button>
+    </div>
+    <div class="mediaGrid" id="filesList"></div>
+  </div>`
+  const grid = $('filesList')
+  const preview = previewFiles(ctx, draw)
+  let refreshClips
+  const atPath = (file, path) =>
+    !path || file.collection === path || file.collection?.startsWith(path + '/')
+  const choose = () => chosen.filter((item) => selected.has(item.id))
+  const safe =
+    (fn) =>
+    async (...args) => {
+      try {
+        await fn(...args)
+      } catch (e) {
+        toast(
+          e.name === 'QuotaExceededError' ? 'Free some browser storage and try again.' : e.message,
+        )
       }
-      row.querySelector('.cardActions').append(move)
     }
+  function selection() {
+    const rows = choose()
+    $('selectedFiles').hidden = !rows.length
+    $('selectedCount').textContent = rows.length + ' selected'
+    for (const id of ['moveFiles', 'shareFiles', 'trashFiles']) $(id).hidden = mode === 'trash'
+    for (const id of ['restoreFiles', 'purgeFiles']) $(id).hidden = mode !== 'trash'
     $('exportFiles').disabled = !chosen.length
   }
-  $('fileSearch').oninput = $('favorites').onchange = $('collection').onchange = draw
-  $('uploadFile').onclick = () => upload(draw)
-  $('saveCanvas').onclick = () => {
-    keep(flatten().toDataURL(), 'Canvas')
+  function navigate(path) {
+    folder = path
+    selected.clear()
     draw()
   }
-  $('filesList').onclick = (e) => {
-    if (e.target.closest('[data-act]'))
-      setTimeout(() => {
-        if ($('filesList')) draw()
-      }, 0)
+  async function move(rows, path) {
+    if (path == null) return
+    const collection = folderName(path)
+    await storeFiles(allFiles().map((f) => (rows.includes(f) ? { ...f, collection } : f)))
+    selected.clear()
+    draw()
   }
-  $('exportFiles').onclick = async () => {
-    try {
-      const archive = {},
-        index = []
-      if (chosen.reduce((n, f) => n + f.src.length, 0) > 100000000)
-        throw Error('Filter this selection to under 75 MB before exporting.')
-      for (const file of chosen) {
-        const { src, ...metadata } = file
-        const blob = await (await fetch(src)).blob()
-        const filename = file.id + '.' + blob.type.split('/')[1]
-        index.push({ ...metadata, filename })
-        archive[filename] = new Uint8Array(await blob.arrayBuffer())
-      }
-      archive['index.json'] = strToU8(JSON.stringify(index, null, 2))
-      save(
-        new Blob([zipSync(archive, { level: 0 })], { type: 'application/zip' }),
-        'collection.zip',
+  function folderButton(name, path, items) {
+    const b = document.createElement('button')
+    b.textContent = name
+    if (items !== undefined) {
+      const text = document.createElement('small')
+      text.textContent = items + ' ' + (items === 1 ? 'item' : 'items')
+      b.append(text)
+      b.insertAdjacentHTML('afterbegin', ico(Folder))
+    }
+    b.onclick = () => navigate(path)
+    b.ondragover = (e) => e.preventDefault()
+    b.ondrop = safe(async (e) => {
+      const id = e.dataTransfer.getData('application/x-openkrea-file')
+      if (!id) return
+      e.preventDefault()
+      e.stopPropagation()
+      await move(selected.has(id) ? choose() : chosen.filter((item) => item.id === id), path)
+    })
+    return b
+  }
+  function navigation(items) {
+    const names = foldersFor(items, folders)
+    $('collection').replaceChildren(
+      new Option('All collections', ''),
+      ...names.map((name) => new Option(name, name)),
+    )
+    if (!names.includes(folder)) folder = ''
+    $('collection').value = folder
+    $('breadcrumbs').replaceChildren()
+    if (folder) {
+      $('breadcrumbs').append(folderButton('All', ''))
+      const parts = folder.split('/')
+      parts.forEach((name, i) =>
+        $('breadcrumbs').append(' / ', folderButton(name, parts.slice(0, i + 1).join('/'))),
       )
-    } catch (e) {
-      toast(e.message)
+    }
+    $('folders').replaceChildren()
+    const filter = $('fileSearch').value.trim().toLowerCase()
+    for (const path of names) {
+      if (
+        filter
+          ? !path.toLowerCase().includes(filter)
+          : path.split('/').slice(0, -1).join('/') !== folder
+      )
+        continue
+      const count = items.filter((f) => atPath(f, path)).length
+      $('folders').append(folderButton(filter ? path : path.split('/').at(-1), path, count))
     }
   }
+  function draw() {
+    if (signal.aborted) return
+    const items = allFiles().filter((f) => Boolean(f.deletedAt) === (mode === 'trash'))
+    navigation(items)
+    const query = $('fileSearch').value.toLowerCase().trim()
+    const sort = $('fileSort').value
+    for (const button of screen.querySelectorAll('[data-mode]'))
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.mode === mode && !$('favorites').checked),
+      )
+    const mime = $('typeFilter').value
+    const date = $('dateFilter').value
+    refreshClips?.(mode, query)
+    chosen = items.filter(
+      (f) =>
+        (!$('favorites').checked || f.star) &&
+        (mode !== 'images' || f.src) &&
+        (mode !== 'uploads' || ['attachment', 'upload'].includes(f.kind)) &&
+        (!mime || (f.mime || (f.src ? 'image/png' : '')).startsWith(mime + '/')) &&
+        (!date ||
+          new Date(f.created).toDateString() === new Date(date + 'T00:00:00').toDateString()) &&
+        atPath(f, folder) &&
+        [
+          f.title,
+          f.collection,
+          f.prompt,
+          f.recipe?.style,
+          f.recipe?.aspect,
+          ...(f.tags || []),
+        ].some((s) => s?.toLowerCase().includes(query)),
+    )
+    chosen.sort((a, b) =>
+      sort === 'title'
+        ? a.title.localeCompare(b.title)
+        : ((a.created || 0) - (b.created || 0)) * (sort === 'new' ? -1 : 1),
+    )
+    for (const id of selected) if (!chosen.some((item) => item.id === id)) selected.delete(id)
+    selection()
+    grid.replaceChildren()
+    if (!chosen.length) {
+      const empty = document.createElement('p')
+      empty.className = 'filesEmpty'
+      empty.textContent =
+        items.length || mode === 'trash'
+          ? 'No files to show.'
+          : 'Drop files here, upload a folder or save your current canvas.'
+      grid.append(empty)
+    }
+    let dateGroup
+    for (const item of chosen) {
+      const stamp = dateLabel(item)
+      if (sort !== 'title' && stamp !== dateGroup) {
+        dateGroup = stamp
+        const title = document.createElement('h3')
+        title.textContent = stamp
+        grid.append(title)
+      }
+      const template = document.createElement('template')
+      template.innerHTML = item.src
+        ? cards([item])
+        : '<article><div class="fileKind"></div><strong></strong><div class="cardActions"><button data-act="fav">Favorite</button><button data-act="delete">Delete</button></div></article>'
+      const row = template.content.firstElementChild
+      if (!item.src) {
+        row.dataset.id = item.id
+        row.querySelector('.fileKind').textContent = item.mime || 'File'
+        row.querySelector('strong').textContent = item.title
+        row.querySelector('[data-act=fav]').classList.toggle('marked', Boolean(item.star))
+      }
+      row.draggable = !item.deletedAt
+      row.ondragstart = (e) => e.dataTransfer.setData('application/x-openkrea-file', item.id)
+      const box = document.createElement('input')
+      box.type = 'checkbox'
+      box.setAttribute('aria-label', 'Select ' + item.title)
+      box.checked = selected.has(item.id)
+      box.onchange = () => {
+        if (box.checked && selected.size >= 200) {
+          box.checked = false
+          return toast('Choose up to 200 files.')
+        }
+        if (box.checked) selected.add(item.id)
+        else selected.delete(item.id)
+        selection()
+      }
+      const thumb = row.querySelector('img,.fileKind')
+      thumb.tabIndex = 0
+      thumb.setAttribute('role', 'button')
+      thumb.setAttribute('aria-label', 'Preview ' + item.title)
+      thumb.onclick = () => preview(item)
+      thumb.onkeydown = (e) => {
+        if (['Enter', ' '].includes(e.key)) {
+          e.preventDefault()
+          preview(item)
+        }
+      }
+      row.oncontextmenu = (e) => {
+        e.preventDefault()
+        preview(item)
+      }
+      row.prepend(box)
+      const commands = row.querySelector('.cardActions')
+      const button = document.createElement('button')
+      if (item.deletedAt) {
+        commands.replaceChildren()
+        button.textContent = 'Restore'
+        button.onclick = safe(() => setTrash([item], false))
+      } else {
+        button.textContent = item.collection || 'Add to collection'
+        button.onclick = safe(() =>
+          move(
+            [item],
+            prompt(
+              'Collection name. Separate nested folders with a slash. Leave blank to remove.',
+              item.collection || '',
+            ),
+          ),
+        )
+      }
+      commands.append(button)
+      grid.append(row)
+    }
+  }
+  async function setTrash(rows, deleted) {
+    if (deleted && !confirm('Move the selected files to Trash?')) return
+    const deletedAt = deleted ? Date.now() : undefined
+    await storeFiles(allFiles().map((f) => (rows.includes(f) ? { ...f, deletedAt } : f)))
+    selected.clear()
+    draw()
+  }
+  function layout(view) {
+    grid.dataset.layout = view
+    grid.style.setProperty('--thumb-size', $('tileSize').value + 'px')
+    for (const b of screen.querySelectorAll('[data-view]'))
+      b.setAttribute('aria-pressed', String(view === b.dataset.view))
+  }
+  function remember(view) {
+    layout(view)
+    set(layoutKey, { view, size: $('tileSize').value }, db).catch(() =>
+      toast('Unable to save layout.'),
+    )
+  }
+  $('tileSize').value = preferences?.size || '186'
+  layout(preferences?.view || 'grid')
+  $('tileSize').oninput = () => layout('grid')
+  $('tileSize').onchange = () => remember('grid')
+  for (const b of screen.querySelectorAll('[data-view]')) b.onclick = () => remember(b.dataset.view)
+  for (const b of screen.querySelectorAll('[data-mode]'))
+    b.onclick = () => {
+      mode = b.dataset.mode
+      $('favorites').checked = false
+      navigate('')
+    }
+  $('moreFilters').onclick = () => {
+    $('advancedFilters').hidden = !$('advancedFilters').hidden
+    $('moreFilters').setAttribute('aria-expanded', String(!$('advancedFilters').hidden))
+  }
+  $('clearFilters').onclick = () => {
+    for (const id of ['fileSearch', 'dateFilter', 'typeFilter']) $(id).value = ''
+    $('favorites').checked = false
+    draw()
+  }
+  $('fileSearch').oninput =
+    $('favorites').onchange =
+    $('fileSort').onchange =
+    $('dateFilter').onchange =
+    $('typeFilter').onchange =
+      draw
+  $('collection').onchange = () => navigate($('collection').value)
+  $('newFolder').onclick = safe(async () => {
+    const name = folderName(prompt('Folder name. Use a slash for nested folders.') || '')
+    if (!name) return
+    const path = folderName([folder, name].filter(Boolean).join('/'))
+    folders = [...new Set([...folders, path])]
+    await set(foldersKey, folders, db)
+    navigate(path)
+  })
+  $('saveCanvas').onclick = () => {
+    const row = keep(flatten().toDataURL(), 'Canvas')
+    if (folder) {
+      row.collection = folder
+      ctx.write()
+    }
+    draw()
+  }
+  grid.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act]')) setTimeout(draw, 0)
+  })
+  $('exportFiles').onclick = safe(async () => {
+    const rows = selected.size ? choose() : chosen
+    save(await archive(rows, db, true), 'collection.zip')
+  })
+  $('selectPage').onclick = () => {
+    for (const item of chosen.slice(0, 200)) selected.add(item.id)
+    draw()
+  }
+  $('clearSelection').onclick = () => {
+    selected.clear()
+    draw()
+  }
+  $('moveFiles').onclick = safe(() =>
+    move(choose(), prompt('Move to folder. Leave blank for the top level.', folder)),
+  )
+  $('shareFiles').onclick = () => shareFiles(choose(), db, save, toast)
+  $('trashFiles').onclick = safe(() => setTrash(choose(), true))
+  $('restoreFiles').onclick = safe(() => setTrash(choose(), false))
+  $('purgeFiles').onclick = safe(async () => {
+    const rows = choose().filter((item) => item.deletedAt)
+    if (!rows.length || !confirm('Delete these files permanently? This cannot be undone.')) return
+    await storeFiles(allFiles().filter((item) => !rows.includes(item)))
+    await delMany(rows.map((item) => item.blobKey).filter(Boolean), db)
+    selected.clear()
+    draw()
+  })
+  screen.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key === 'a' &&
+        !e.target.matches('input,textarea,select') &&
+        !screen.querySelector('dialog[open]')
+      ) {
+        e.preventDefault()
+        $('selectPage').click()
+      }
+    },
+    { signal },
+  )
   draw()
+  if (routeData?.preview) {
+    const item = allFiles().find((f) => f.id === routeData.preview && !f.deletedAt)
+    if (item) preview(item)
+  }
+  await importFiles(ctx, () => folder, draw)
+  refreshClips = await videoLibrary({ screen, db, signal, openVideo, save, toast })
+  refreshClips?.(mode, $('fileSearch').value.trim().toLowerCase())
 }
 
 async function videoLibrary({ screen, db, save, signal, openVideo, toast }) {
@@ -101,7 +428,9 @@ async function videoLibrary({ screen, db, save, signal, openVideo, toast }) {
   const section = document.createElement('div')
   section.innerHTML = '<h2>Videos</h2><div class="clipShelf"></div>'
   screen.querySelector('.library').append(section)
-  for (const clip of list) {
+  let mode = 'all',
+    query = ''
+  const clips = list.map((clip) => {
     const el = document.createElement('section')
     const url = URL.createObjectURL(clip.blob)
     signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
@@ -110,18 +439,50 @@ async function videoLibrary({ screen, db, save, signal, openVideo, toast }) {
     el.querySelector('video').src = url
     el.querySelector('b').textContent = clip.name
     const [edit, download, remove] = el.querySelectorAll('button')
-    edit.onclick = () => openVideo(clip.blob)
-    download.onclick = () => save(clip.blob, clip.name)
-    remove.onclick = async () => {
-      if (!confirm('Delete this video from this browser?')) return
+    async function change(deletedAt, purge = false) {
       try {
-        await update('video-library-v1', (rows) => rows.filter((x) => x.id !== clip.id), db)
-        URL.revokeObjectURL(url)
-        el.remove()
+        await update(
+          'video-library-v1',
+          (rows) =>
+            purge
+              ? rows.filter((item) => item.id !== clip.id)
+              : rows.map((item) => (item.id === clip.id ? { ...item, deletedAt } : item)),
+          db,
+        )
+        if (purge) {
+          URL.revokeObjectURL(url)
+          el.remove()
+        } else clip.deletedAt = deletedAt
+        refresh(mode, query)
       } catch (e) {
         toast(e.message)
       }
     }
+    edit.onclick = () => (clip.deletedAt ? change(undefined) : openVideo(clip.blob))
+    download.onclick = () => save(clip.blob, clip.name)
+    remove.onclick = () => {
+      if (clip.deletedAt) {
+        if (confirm('Delete this video permanently? This cannot be undone.'))
+          change(undefined, true)
+      } else if (confirm('Move this video to Trash?')) change(Date.now())
+    }
     section.lastElementChild.append(el)
+    return (mode, query) => {
+      if (!el.isConnected) return false
+      el.hidden =
+        !['all', 'trash'].includes(mode) ||
+        Boolean(clip.deletedAt) !== (mode === 'trash') ||
+        !clip.name.toLowerCase().includes(query)
+      edit.textContent = clip.deletedAt ? 'Restore' : 'Edit'
+      remove.textContent = clip.deletedAt ? 'Delete permanently' : 'Delete'
+      if (el.hidden) el.querySelector('video').pause()
+      return !el.hidden
+    }
+  })
+  function refresh(nextMode, nextQuery) {
+    mode = nextMode
+    query = nextQuery
+    section.hidden = !clips.map((update) => update(mode, query)).some(Boolean)
   }
+  return refresh
 }

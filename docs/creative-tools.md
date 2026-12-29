@@ -88,6 +88,18 @@ The [desktop](runs/local-video/inspect-1440.png) and [phone](runs/local-video/in
 
 In **Enhancer**, choose the **Creative details** model or open the details section after selecting a picture. Write a prompt and set **AI strength** before choosing **Generate details**. This sends a padded, checkpoint-sized image and prompt to local ComfyUI. Apply a checkpoint and click again if prompted. **Resemblance** blends with the original or upscaled source, while **Match color** combines source hue and saturation with generated luminosity. **Clear details** removes this layer. The generated layer may change content and is resized to the editor output. The 4096 px maximum output edge still applies. The separate browser RDN model works without ComfyUI.
 
+## Files
+
+Open **Files** and choose **Upload**, **Upload folder** or drag files into the library. Select up to 200 at a time. Uploads go into IndexedDB in the current browser profile. Available space depends on your browser and disk. **Pause** interrupts processing after staging. Reopen Files and press **Resume** to finish the remaining entries after a reload. Discarding the queue keeps completed imports. Closing before the initial staging transaction finishes may require selecting the original files again.
+
+- PNG, JPEG and WebP images up to 25 MB are available to the image tools. Larger images and other file types stay as attachments. Audio and video previews depend on browser codecs. Unrecognized documents are download-only. If an attachment has lost its bytes, open its preview and choose **Reconnect file**.
+- Choose **New folder** and type a folder name. Use a slash for nested folders. Open folders from their cards, navigate back with breadcrumbs and drag files onto a folder. Search includes titles, folders, image settings and tags. The filter menu combines file type and creation date. List or grid selection persists on reload.
+- Use Cmd/Ctrl + K to find a file. Select a search result, open its thumbnail or press Space on a focused thumbnail to preview it. The preview includes rename, tags and download. Renaming generated images keeps their original prompt for reuse.
+- Check individual items or press Cmd/Ctrl + A inside Files for up to 200 visible items. **Move**, **Share** and **Move to Trash** act on the selection. Open Trash to restore an item. Permanent deletion needs a second confirmation. Rendered clips have a separate video shelf with its own restore controls.
+- **Share** opens the operating system share sheet when available. Other browsers download a ZIP containing the selected original file bytes. Any metadata embedded in the original files remains intact. **Export selection ZIP** includes an additional `index.json` with names, tags, folders and saved generation settings. It uses checked items or the current filtered set when none are checked. The ZIP limit is 75 MB.
+
+[Files checks](../tests/files.spec.js) cover both widths, restoring interrupted imports, missing attachments, metadata handling, folder moves and reversible deletion. There is no cloud synchronization. Export a copy before clearing site data.
+
 ## Node Editor
 
 **New Workflow** opens the freeform graph editor at `#graph`. The three cards in the banner come from your current canvas, the Cyanotype filter and its output. They use the same starter graph and local rendering code as the editor. Change the input or print effect and choose **Save image** on the output to keep the result in Files.

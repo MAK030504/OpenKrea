@@ -55,6 +55,10 @@ Try **Video → Try example** to edit three shots without an account or model do
 
 [Browse 38 screen states on desktop and mobile](docs/local-screen-check.md)
 
+## Organize files
+
+Open **Files** to [import pictures or a folder](docs/creative-tools.md#files), move selected items, add tags, preview, share or restore items from Trash. Cmd/Ctrl + K finds a file by name. Work stays in this browser. Export your files before clearing site data or switching devices.
+
 ## Start drawing
 
 [Start in Realtime](https://imagine-art.github.io/OpenKrea/#realtime) for free drawing and live effects. Choose **Examples → Poppies** or **Project → Start blank canvas**. Try the controls below on the left canvas and watch the right preview.

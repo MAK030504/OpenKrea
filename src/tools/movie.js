@@ -118,7 +118,7 @@ export function movie({ screen, id, db, signal, save, keep, toast, go, sourceVid
     if (!signal.aborted) $('[role=status]').textContent = text
   }
   const refresh = async () => {
-    const clips = (await get(shelf, db)) || []
+    const clips = ((await get(shelf, db)) || []).filter((clip) => !clip.deletedAt)
     if (signal.aborted) return
     saved.length = 1
     for (const item of clips) saved.add(new Option(item.name, item.id))
