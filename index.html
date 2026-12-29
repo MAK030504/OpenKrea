@@ -172,15 +172,16 @@
       <div class="modelWizard">
         <div role="group" aria-label="Model selection" class="choiceModes">
           <button id="automaticChoice" aria-pressed="true">
-            <i data-lucide="sparkles"></i>Pick the best available model
+            <i data-lucide="sparkles"></i>Use the best model for my computer
           </button>
           <button id="manualChoice" aria-pressed="false">Choose a model</button>
         </div>
         <label id="modelList" hidden
           >Model<select id="friendlyModel">
             <option value="browser">Browser filters · Free</option>
-            <option value="sdxl">SDXL Base · Local</option>
-            <option value="sd15">Stable Diffusion 1.5 · Local</option>
+            <option value="z-image">Z-Image Turbo · Free · Local</option>
+            <option value="sdxl">SDXL Base · Restricted · OpenRAIL</option>
+            <option value="sd15">Stable Diffusion 1.5 · Restricted · OpenRAIL</option>
             <option value="fal">FLUX.1 Schnell · fal · Paid</option>
             <option value="replicate">FLUX.1 Schnell · Replicate · Paid</option>
             <option value="imagineart">ImagineArt 1.5 · Paid</option>
@@ -194,7 +195,7 @@
           <button id="checkModel" hidden>Check again</button>
         </div>
         <p id="modelFeedback" role="alert" hidden></p>
-        <div id="modelNext">
+        <div id="modelNext" aria-live="polite">
           <b id="nextTitle"></b>
           <p id="modelGuidance"></p>
           <a
@@ -205,6 +206,9 @@
             >Get the local app ↗</a
           >
           <button id="reviewInstall" hidden>Review download</button>
+          <button id="downloadLocal" class="primary" hidden>Download model</button>
+          <a id="getService" href="https://www.comfy.org/download" target="_blank"
+            rel="noopener noreferrer" hidden>Get ComfyUI ↗</a>
           <button id="useNotebook" hidden>Open Colab options</button>
         </div>
         <div id="downloadReview" class="stack" hidden>
@@ -220,7 +224,7 @@
             >
             <button id="install" disabled>Install model</button>
           </div>
-          <progress id="progress" max="100" hidden></progress>
+          <progress id="progress" aria-label="Model download" max="100" hidden></progress>
         </div>
         <details id="modelAdvanced">
           <summary>Advanced</summary>

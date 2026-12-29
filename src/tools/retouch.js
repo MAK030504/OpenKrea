@@ -200,10 +200,8 @@ export async function retouch({
         busy = true
         screen.querySelector('.regionDesk').inert = true
         info.textContent = 'Redrawing with ComfyUI…'
-        const edge = runner.localSize()
-        const fit = (value) =>
-          Math.max(256, Math.round((value * edge) / Math.max(width, height) / 8) * 8)
-        const input = surface(fit(width), fit(height))
+        const size = runner.localDimensions(width + ':' + height)
+        const input = surface(size.width, size.height)
         input.getContext('2d').drawImage(current, 0, 0, input.width, input.height)
         generated = await runner.local({
           prompt,

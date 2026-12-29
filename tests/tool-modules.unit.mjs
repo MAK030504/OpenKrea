@@ -277,6 +277,7 @@ test('silent Motion projects stay portable and invalid audio is rejected before 
 
 import {
   automaticModel,
+  fits,
   launcherSession,
   localModels,
   suggestedDownload,
@@ -304,36 +305,66 @@ test('only HTTP loopback launcher sessions with an exact runner origin are eligi
   assert.equal(launcherSession(location, { ...session, token: ' ' }), null)
 })
 test('automatic choice checks hardware, availability and download headroom with no hosted fallback', () => {
+  const [zImage, sdxl, sd15] = localModels
+  const recommendation = {
+    id: 'z-image',
+    name: 'Z-Image Turbo',
+    gb: 12.2,
+    url: 'https://huggingface.co/Comfy-Org/z_image_turbo',
+    license: 'Apache-2.0',
+    installed: true,
+  }
   const status = {
     comfy: true,
     models: localModels.map((m) => m.file),
     memoryGB: 16,
     vramGB: 4,
     providers: ['fal'],
+    recommendation,
   }
-  assert.equal(automaticModel(status)?.id, 'sd15')
-  assert.equal(automaticModel({ ...status, unified: true, memoryGB: 24 })?.id, 'sdxl')
+  assert.equal(fits(status, sd15), true)
+  assert.equal(fits(status, sdxl), false)
+  assert.equal(fits({ ...status, unified: true, memoryGB: 24 }, sdxl), true)
+  assert.equal(automaticModel(status), null)
+  assert.equal(automaticModel({ ...status, unified: true, memoryGB: 24 })?.id, 'z-image')
+  const compatible = { ...status, vramGB: 8 }
+  assert.equal(automaticModel(compatible), zImage)
   for (const patch of [
     { comfy: false },
     { installing: true },
     { vramGB: 2 },
     { memoryGB: 4 },
+    { memoryGB: 15 },
+    { unified: true, memoryGB: 23 },
+    { recommendation: { ...recommendation, license: 'OpenRAIL' } },
+    { recommendation: { ...recommendation, id: 'sdxl', name: sdxl.file } },
+    { recommendation: null },
     { models: ['other.safetensors'] },
   ])
-    assert.equal(automaticModel({ ...status, ...patch }), null)
+    assert.equal(automaticModel({ ...compatible, ...patch }), null)
+  const downloadable = {
+    ...compatible,
+    diskGB: 14,
+    models: [],
+    recommendation: { ...recommendation, installed: false },
+  }
+  assert.equal(suggestedDownload(downloadable), zImage)
+  for (const patch of [{ diskGB: 13 }, { installing: true }, { models: [zImage.file] }])
+    assert.equal(suggestedDownload({ ...downloadable, ...patch }), null)
   const empty = {
     ...status,
     models: [],
     diskGB: 6,
     recommendation: {
       id: 'sd15',
-      name: localModels[1].file,
+      name: sd15.file,
       gb: 4.3,
       url: 'https://huggingface.co/fixture',
       license: 'example',
     },
   }
-  assert.equal(suggestedDownload(empty)?.id, 'sd15')
+  assert.equal(suggestedDownload(empty), null)
+  assert.equal(suggestedDownload(empty, 'sd15')?.id, 'sd15')
   for (const patch of [{ diskGB: 5 }, { diskGB: null }, { comfy: false }, { vramGB: 2 }])
-    assert.equal(suggestedDownload({ ...empty, ...patch }), null)
+    assert.equal(suggestedDownload({ ...empty, ...patch }, 'sd15'), null)
 })

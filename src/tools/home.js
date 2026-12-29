@@ -211,5 +211,15 @@ export function home({
       slide()
     }
   }
-  slide()
+  // The launch URL leads straight to setup. Home and saved tool links stay browsable.
+  if (!location.hash) {
+    const hero = $('hero')
+    hero.classList.add('firstVisit')
+    hero.style.backgroundImage =
+      'linear-gradient(0deg,#000c,transparent 95%), url("' + photos[5] + '")'
+    hero.innerHTML =
+      '<h1>Choose an image model</h1>' +
+      '<div class="startChoices"><a href="#image?setup=auto">Use the best model for my computer</a>' +
+      '<a href="#image?setup=manual">Choose a model</a></div>'
+  } else slide()
 }

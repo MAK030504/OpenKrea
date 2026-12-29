@@ -20,9 +20,9 @@ export function cover(ctx, image, x, y, width, height) {
   ctx.drawImage(image, (image.width - w) / 2, (image.height - h) / 2, w, h, x, y, width, height)
 }
 
-export function dimensions(aspect, edge) {
+export function dimensions(aspect, edge, multiple = 8) {
   const [w, h] = aspect.split(':').map(Number)
-  const fit = (n) => Math.max(256, Math.round((edge * n) / Math.max(w, h) / 8) * 8)
+  const fit = (n) => Math.max(256, Math.round((edge * n) / Math.max(w, h) / multiple) * multiple)
   return { width: fit(w), height: fit(h) }
 }
 

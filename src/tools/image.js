@@ -89,7 +89,8 @@ export function imageView({
   const description = $('description')
   const local = () => runner.mode() === 'comfyui'
   const cloud = () => !local() && runner.mode() !== 'browser'
-  const size = () => dimensions(state.aspect, local() ? runner.localSize() : 1024)
+  const size = () =>
+    local() ? runner.localDimensions(state.aspect) : dimensions(state.aspect, 1024)
   const mixed = () => blendReferences(images, size(), state.mix)
   function readSeed() {
     if (!$('imageSeed').checkValidity()) throw Error('Choose an integer from 0 to 2147483647.')

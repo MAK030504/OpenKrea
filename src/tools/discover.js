@@ -4,11 +4,12 @@ import { photos } from '../photos.js'
 
 // Every entry opens a configured studio route. Choosing a model never submits a job.
 export const catalog = [
+  ['Z-Image Turbo', 'image', 'ComfyUI', 'Free · Local · 512 px', 9, 'comfyui', 'Z-Image Turbo'],
   [
     'SDXL Base 1.0',
     'image',
     'ComfyUI',
-    'Local · 1024 px',
+    'Local · Restricted · 1024 px',
     12,
     'comfyui',
     'sd_xl_base_1.0.safetensors',
@@ -17,7 +18,7 @@ export const catalog = [
     'Stable Diffusion 1.5',
     'image',
     'ComfyUI',
-    'Local · 512 px',
+    'Local · Restricted · 512 px',
     7,
     'comfyui',
     'v1-5-pruned-emaonly.safetensors',

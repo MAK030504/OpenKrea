@@ -1,8 +1,8 @@
-import { dimensions, surface } from './references.js'
+import { surface } from './references.js'
 
 // Preserve uncropped edges even for panoramas below a checkpoint's minimum side.
 export async function detailLayer(runner, img, prompt, strength, signal) {
-  const { width, height } = dimensions(img.width + ':' + img.height, runner.localSize())
+  const { width, height } = runner.localDimensions(img.width + ':' + img.height)
   const frame = surface(width, height)
   const ctx = frame.getContext('2d')
   ctx.fillStyle = '#777'

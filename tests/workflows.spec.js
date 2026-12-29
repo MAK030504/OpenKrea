@@ -85,9 +85,10 @@ test('model search opens settings for the installed checkpoint without submittin
 }) => {
   const jobs = await mock(page)
   await page.goto('./#home')
-  await expect(page.locator('.modelTile')).toHaveCount(14)
+  await expect(page.locator('.modelTile')).toHaveCount(15)
   await page.getByLabel('Model provider').selectOption('ComfyUI')
-  await expect(page.locator('.modelTile')).toHaveCount(2)
+  await expect(page.locator('.modelTile')).toHaveCount(3)
+  await expect(page.locator('.modelTile').first()).toContainText('Z-Image Turbo')
   await page.getByLabel('Search models').fill('sdxl')
   await page.locator('.modelTile').click()
   await expect(page.locator('#provider')).toHaveValue('comfyui')

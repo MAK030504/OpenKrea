@@ -4,11 +4,12 @@ import {
   launcherHint,
   localModels,
   localName,
+  recommendationFor,
   suggestedDownload,
 } from './model-choice.js'
 import { hostedLabel, hostedImages } from './hosted-images.js'
 
-export function modelGuide({ $, getStatus, sync, apply, display, select }) {
+export function modelGuide({ $, getStatus, getInstall, sync, apply, display, select }) {
   let choice,
     review = false
   const localById = (id) => localModels.find((item) => item.id === id)
@@ -33,10 +34,36 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
     select(provider, local?.file)
     display()
   }
+  function offerDetails() {
+    const status = getStatus()
+    const rec = recommendationFor(status, choice)
+    const available = suggestedDownload(status, choice)
+    const advanced = $('modelAdvanced').open && $('provider').value === 'comfyui'
+    // Older runners can describe an additional checkpoint in manual settings.
+    const custom =
+      advanced &&
+      !localById(rec?.id) &&
+      !status?.installing &&
+      rec &&
+      !rec.installed &&
+      /^https:\/\//.test(rec.url) &&
+      status.diskGB != null
+    const free = available?.license === 'Apache-2.0'
+    return {
+      rec,
+      free,
+      reviewable: !!available && !free,
+      restricted: !!custom || (!!available && !free && (review || advanced)),
+    }
+  }
   function render() {
     const status = getStatus(),
       automatic = !choice
-    const local = automatic ? automaticModel(status) : localById(choice)
+    const { rec, free, reviewable, restricted } = offerDetails()
+    const download = status?.installing ? getInstall() || status.recommendation : null
+    const local = automatic
+      ? automaticModel(status) || (free || download?.id === 'z-image' ? localById('z-image') : null)
+      : localById(choice)
     const paid = Object.hasOwn(hostedImages, choice)
     const browser = !local && !paid
     const installed = local && status?.models?.includes(local.file)
@@ -46,17 +73,6 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
       !!(local
         ? status?.comfy && !status.installing && installed && compatible
         : status?.providers?.includes(choice))
-    const available = suggestedDownload(status)
-    const rec = status?.recommendation
-    const canReview = !!available && (automatic || choice === available.id)
-    const advanced = $('modelAdvanced').open && $('provider').value === 'comfyui'
-    const advancedOffer =
-      advanced &&
-      !status?.installing &&
-      rec &&
-      !rec.installed &&
-      /^https:\/\//.test(rec.url) &&
-      status.diskGB != null
     const name = browser ? 'Browser filters' : local?.name || hostedLabel(choice)
     $('automaticChoice').setAttribute('aria-pressed', automatic)
     $('manualChoice').setAttribute('aria-pressed', !automatic)
@@ -64,13 +80,15 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
     if (choice) $('friendlyModel').value = choice
     $('modelConnection').textContent = status ? 'Local app connected' : 'Browser ready'
     $('guidedName').textContent = name
-    $('modelSummary').textContent = browser
+    const summary = browser
       ? 'Draw, edit and try live effects for free on this device. Creating an image from text needs an image model.'
       : paid
         ? 'Text only. The provider may charge your account. You review each request before it is sent.'
         : ready
           ? 'Create images from text or a reference on this computer. No provider charges.'
           : 'Run this image model on your computer without provider charges.'
+    $('modelSummary').textContent =
+      summary + (local?.license === 'OpenRAIL' ? ' Its OpenRAIL license restricts some uses.' : '')
     $('useModel').hidden = !ready
     $('useModel').textContent = browser ? 'Use browser filters' : 'Use ' + name
     $('useModel').onclick = () => {
@@ -78,19 +96,30 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
       apply(browser ? 'browser' : local ? 'comfyui' : choice, local?.file)
       close()
       if (browser && document.body.dataset.tool !== 'realtime') location.hash = 'realtime'
+      else if (location.hash.startsWith('#image?setup=')) {
+        history.replaceState(null, '', '#image')
+        $('description')?.focus()
+      }
     }
     $('checkModel').hidden = !status || status.installing || !!(ready && !browser)
     const next = $('modelNext')
     const localApp = $('getLocal')
     next.hidden = !!(ready && !browser && !status?.installing)
     localApp.hidden = !!status
-    $('reviewInstall').hidden = !canReview || review || advancedOffer
+    $('reviewInstall').hidden = !reviewable || restricted
+    $('downloadLocal').hidden = !free
+    $('getService').hidden = !status || status.comfy || paid || !!status.installing
+    if (free) $('downloadLocal').textContent = 'Download ' + rec.gb + ' GB'
     $('useNotebook').hidden = !$('openColab') || paid || !!(local && ready)
     let title = '',
       hint = ''
     if (status?.installing) {
-      title = 'Downloading ' + localName(rec?.name)
-      hint = Math.round(status.progress || 0) + '% complete. Leave the local app running.'
+      title = 'Downloading ' + localName(download?.name)
+      hint =
+        Math.round(status.progress || 0) +
+        '% complete' +
+        (download?.gb ? ' of ' + download.gb + ' GB' : '') +
+        '. Leave the local app running.'
     } else if (paid) {
       title = 'Connect your provider account'
       hint = status
@@ -102,8 +131,11 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
     } else if (!status.comfy) {
       title = 'Your local image service is offline'
       hint = 'Start ComfyUI on this computer, then check again. Browser tools are available now.'
-    } else if (canReview) {
-      title = available.name + ' fits this computer'
+    } else if (free) {
+      title = 'This model fits your computer'
+      hint = 'Free under Apache 2.0. Keep the app open while it downloads and checks the files.'
+    } else if (reviewable) {
+      title = local.name + ' fits this computer'
       hint = 'A ' + rec.gb + ' GB download is needed. Review the terms before installing.'
     } else if (browser && !automatic) {
       next.hidden = true
@@ -111,6 +143,18 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
       title = 'This model may need more memory'
       hint =
         'Pick the best available model for a safer choice. Check Advanced for device details and manual controls.'
+    } else if ((automatic || choice === 'z-image') && !installed && status.diskGB == null) {
+      title = 'We could not find the model folder'
+      hint = 'Open ComfyUI, restart the local app and check again.'
+    } else if (
+      (automatic || choice === 'z-image') &&
+      !installed &&
+      fits(status, localById('z-image')) &&
+      status.diskGB != null &&
+      status.diskGB < 14
+    ) {
+      title = 'Free up space for Z-Image Turbo'
+      hint = 'Make at least 14 GB available, then check again.'
     } else if (local && !ready) {
       title = 'This model is not installed'
       hint = 'Pick the best available model to see compatible options, or select another model.'
@@ -123,16 +167,17 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
     }
     $('nextTitle').textContent = title
     $('modelGuidance').textContent = hint
-    $('offer').hidden = !(advancedOffer || (review && canReview))
+    $('offer').hidden = !restricted
     $('progress').hidden = !status?.installing
     $('progress').value = status?.progress || 0
     $('downloadReview').hidden = $('offer').hidden && $('progress').hidden
-    if (rec) {
-      $('downloadName').textContent = localName(rec.name) + ' · ' + rec.gb + ' GB'
-      if (/^https:\/\//.test(rec.url)) {
-        $('terms').href = rec.url
-        $('terms').textContent = rec.license + ' terms'
-      }
+    const offer = download || rec
+    $('downloadName').textContent = offer
+      ? localName(offer.name) + ' · ' + offer.gb + ' GB'
+      : 'Model download'
+    if (rec && /^https:\/\//.test(rec.url)) {
+      $('terms').href = rec.url
+      $('terms').textContent = rec.license + ' terms'
     }
   }
   $('automaticChoice').onclick = () => choose()
@@ -165,5 +210,5 @@ export function modelGuide({ $, getStatus, sync, apply, display, select }) {
     $('modelFeedback').hidden = !message
     $('modelFeedback').textContent = message
   }
-  return { open, manual, render, reset, feedback }
+  return { open, manual, render, reset, feedback, offerDetails }
 }

@@ -1,4 +1,4 @@
-import { automaticModel, launcherSession, localName } from './tools/model-choice.js'
+import { automaticModel, launcherSession, localEdge, localName } from './tools/model-choice.js'
 import { modelGuide } from './tools/model-guide.js'
 import { hostedImages, reviewHosted } from './tools/hosted-images.js'
 import { dimensions } from './tools/references.js'
@@ -23,6 +23,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     active = 'browser',
     model = '',
     pending = false,
+    startingInstall = false,
+    installation,
     installedId,
     requestedCheckpoint
   let applied = false
@@ -32,6 +34,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     apply,
     display,
     getStatus: () => status,
+    getInstall: () => installation,
     select: (provider, checkpoint) => {
       requestedCheckpoint = checkpoint
       $('provider').value = provider
@@ -155,13 +158,17 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     try {
       const next = await request('status')
       if (session !== token) return
-      if (next.recommendation?.id !== status?.recommendation?.id) {
+      const priorOffer = guide.offerDetails().rec
+      status = next
+      if (!status.installing) installation = undefined
+      if (JSON.stringify(priorOffer) !== JSON.stringify(guide.offerDetails().rec)) {
         $('consent').checked = false
         $('install').disabled = true
       }
-      status = next
       guide.feedback(
-        status.error ? 'The local app reported a problem. Open Advanced for details.' : '',
+        status.error
+          ? 'The download could not finish. Check your connection and free space, then try again.'
+          : '',
       )
       display()
       if (status.installing) timer = setTimeout(sync, 1400)
@@ -193,18 +200,38 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     sync()
   }
   $('consent').onchange = () => ($('install').disabled = !$('consent').checked)
-  $('install').onclick = async () => {
-    if ($('offer').hidden || !$('consent').checked || !status?.recommendation || status.installing)
-      return
-    $('install').disabled = true
+  $('install').onclick = () => install(false)
+  $('downloadLocal').onclick = () => install(true)
+  async function install(permissive) {
+    const { rec, free, restricted } = guide.offerDetails()
+    if (!rec || status.installing || startingInstall) return
+    if (permissive ? !free : !restricted || !$('consent').checked) return
+    startingInstall = true
+    const session = token
+    $('install').disabled = $('downloadLocal').disabled = true
     $('consent').checked = false
-    installedId = status.recommendation.id
+    installedId = rec.id
+    installation = rec
+    guide.feedback('Starting download…')
     try {
-      await request('install', { id: installedId, acceptLicense: true })
-      await sync()
+      const data = permissive
+        ? { id: rec.id }
+        : {
+            id: rec.id,
+            acceptLicense: true,
+            ...(status.manualOptions?.includes(rec) ? { manual: true } : {}),
+          }
+      await request('install', data)
+      if (session === token) await sync()
     } catch (err) {
-      guide.feedback('The download could not start. Check Advanced for details and try again.')
+      if (session !== token) return
+      installation = undefined
+      installedId = undefined
+      guide.feedback('The download could not start. Check again and retry when the app is ready.')
       setMessage(err.message)
+    } finally {
+      startingInstall = false
+      $('downloadLocal').disabled = false
     }
   }
   function apply(provider, file) {
@@ -228,6 +255,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     clearTimeout(timer)
     token = ''
     status = null
+    installation = undefined
+    installedId = undefined
     apply('browser')
     display()
     guide.feedback()
@@ -269,8 +298,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     const data = { provider: active, prompt: $('prompt').value.trim() }
     if (active === 'comfyui') {
       if (!$('seed').checkValidity()) return toast('Choose a seed between 0 and 2147483647.')
-      const edge = model === 'sd_xl_base_1.0.safetensors' ? 1024 : 512
-      const size = dimensions($('liveAspect').value, edge)
+      const edge = localEdge(model)
+      const size = redraw.localDimensions($('liveAspect').value)
       Object.assign(data, { ...size, model, seed: +$('seed').value })
       if ($('live').dataset.source !== 'text') {
         const source = capture ? $('cameraFeed') : flatten(edge)
@@ -355,7 +384,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   })
   redraw.pair = openSettings
   // Local tools never fall through to a paid provider, even after a settings change.
-  redraw.localSize = () => (model === 'sd_xl_base_1.0.safetensors' ? 1024 : 512)
+  redraw.localSize = () => localEdge(model)
+  redraw.localDimensions = (aspect) =>
+    dimensions(aspect, localEdge(model), model === 'Z-Image Turbo' ? 16 : 8)
   redraw.local = async ({ prompt, image, strength, seed, width, height }) => {
     if (active !== 'comfyui' || !status || !model)
       throw Error('Choose a local ComfyUI checkpoint first.')
