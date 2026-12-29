@@ -14,7 +14,12 @@ The [registry](../runtime/modules.mjs) selects nine adapters at startup. Each ad
 | [agent](../runtime/adapters/agent.mjs) | `local-chat/1` | `run(input)` lists installed Ollama models or sends a prompt to the loopback service. |
 | [score](../runtime/adapters/score.mjs) | `local-score/1` | `run(input, env)` submits an original track description to a local ACE-Step instance or polls for an MP3. |
 
-All four runners share `/status`, `/generate`, `/install`, `/media`, `/agent` and `/score`. OpenFal includes the additional catalog, pricing and deployment routes and handles hardware detection in the model helper. Run only one listener on port 8789. Each checkout keeps its own lockfile and may upgrade independently.
+The [server](../runtime/server.mjs) authenticates `GET /status` and the POST routes `/generate`, `/install`, `/media`, `/agent` and `/score`. Two further routes use separate modules outside the registry.
+
+- `POST /local-video` calls [the Wan workflow](../runtime/workflows/wan.mjs) for `inspect`, `install`, `submit`, `status` and `cancel`. Read installation progress from `GET /status`.
+- `POST /start-comfy` accepts an empty JSON object only from the paired launcher's own browser origin. Offer this action when status reports `desktop: "start"`. The [desktop helper](../runtime/desktop.mjs) checks availability again before opening ComfyUI Desktop.
+
+The [source launcher](../README.md#start-drawing) opens the studio on `http://127.0.0.1:4932` by default and pairs it automatically with a runner on a dynamically assigned loopback port. For manual pairing, `npm run runner` starts a standalone listener on port 8789 and prints a temporary token. Only one process can use that port at a time.
 
 The image adapters use milliseconds for `pause`. Hosted adapters get an authenticated `api(path, body?)` function that accepts paths on one provider origin. Omitting the body performs a GET. The runner fetches the resulting image without API credentials and checks its host, MIME type and size. The installer verifies bytes and SHA-256 before publishing a file. The browser keeps the same paired routes and provider IDs.
 
@@ -23,7 +28,7 @@ The image adapters use milliseconds for `pause`. Hosted adapters get an authenti
 1. Use a clean working tree. Replace only the selected adapter with its reviewed version, or change its static import in `runtime/modules.mjs` to a second local implementation. Keep the existing ID and contract. The ComfyUI deployment stays separate from its HTTP adapter.
 2. For an SDK change, pin just that package. For example, `npm install --prefix runtime --save-exact --ignore-scripts @huggingface/hub@2.19.0` selects the original download SDK. Review the changes to both package files.
 3. Run the checks below from the repository root in a separate checkout. For a rollback, restore the individual adapter from a known good revision and pin the previous SDK version if it changed. Run the checks again.
-4. Start the verified runner when outstanding jobs are done and pair with the new token. A running process retains its selected modules.
+4. When outstanding jobs are done, restart the launcher or restart the standalone runner and pair with its new token. A running process retains its selected modules.
 
 ```sh
 npm ci --prefix runtime --ignore-scripts
