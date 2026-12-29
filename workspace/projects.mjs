@@ -146,8 +146,10 @@ export function installProjects(app, db, auth) {
     const row = project(me,c.req.param('id'))
     const versions = db.prepare(`SELECT revision, saved, u.name AS author FROM project_versions v
       JOIN users u ON u.id=v.author WHERE project=? ORDER BY revision DESC`).all(row.id)
-    const nodes = JSON.parse(get('SELECT nodes FROM project_versions WHERE project=? AND revision=?',row.id,row.revision).nodes)
-    return c.json({ ...describe(me,row), versions, nodes })
+    const version = c.req.query('revision') ?? row.revision
+    const record = get('SELECT nodes FROM project_versions WHERE project=? AND revision=?',row.id,version)
+    if (!record) fail(404,'Choose an existing version.')
+    return c.json({ ...describe(me,row), versions, nodes: JSON.parse(record.nodes) })
   })
   // Each change names its source version and node. Keep the thread open while
   // collaborators save new graph revisions and search old conversations.
@@ -192,6 +194,8 @@ export function installProjects(app, db, auth) {
     const row = project(auth.session(c),c.req.param('id'))
     const thread = room(row.id)
     const q = (c.req.query('q') || '').trim().toLowerCase()
+    if (!q && c.req.query('since') === String(thread.version))
+      return c.json({ revision: row.revision, version: thread.version })
     const messages = thread.messages.toArray().filter(m =>
       [m.name,m.text,m.label,m.node && '#' + m.node].some(s => s && s.toLowerCase().includes(q)))
     return c.json({ messages, revision: row.revision, version: thread.version })

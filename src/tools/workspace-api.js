@@ -11,10 +11,18 @@ async function request(path, data, signal, me, onAccessChange) {
     headers, method: data === undefined ? 'GET' : 'POST',
     body: data === undefined ? undefined : JSON.stringify(data),
     signal, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+  }).catch(error => {
+    if (signal.aborted) throw error
+    throw Error(data === undefined
+      ? 'Could not reach your workspace. Check your connection and try again.'
+      : 'Lost contact with your workspace. Refresh to check your changes before retrying.')
   })
   if (!response.headers.get('content-type')?.includes('application/json'))
     throw Error('Open your team’s studio link to connect to a workspace.')
-  const value = await response.json()
+  const value = await response.json().catch(error => {
+    if (signal.aborted) throw error
+    throw Error('The workspace did not return a valid reply. Refresh to check your changes before retrying.')
+  })
   signal.throwIfAborted()
   if (!response.ok) {
     const error = Object.assign(Error(value.error || 'Refresh and try again.'), { status: response.status })
