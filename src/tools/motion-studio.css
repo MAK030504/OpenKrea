@@ -397,3 +397,24 @@
     min-height: 280px;
   }
 }
+.motionRig {
+  min-width: 0;
+  grid-column: 1 / -1;
+  border-top: 1px solid #323236;
+  & summary {
+    padding-top: 12px;
+    cursor: pointer;
+  }
+  & label, & small, & button, & strong {
+    margin-top: 10px;
+  }
+  & small, & strong {
+    display: block;
+  }
+  & input, & select {
+    width: 56%;
+  }
+  & button {
+    width: 100%;
+  }
+}

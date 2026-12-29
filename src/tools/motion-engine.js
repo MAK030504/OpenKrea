@@ -1,5 +1,6 @@
 // A stateless clock allows seeking, reverse scrubbing and exact frame rendering.
 import { Tween, Easing } from '@tweenjs/tween.js'
+import { canAttach, rigPose } from './motion-rig.js'
 import { parseSoundtrack } from './motion-audio-model.js'
 import { photos } from '../photos.js'
 import { cover } from './references.js'
@@ -171,6 +172,12 @@ export function parseMotion(data) {
       return out
     })
     const item = { type: l.type, text: text(l.text), color: color(l.color), keys }
+    if (l.parent !== undefined) {
+      require(Number.isInteger(l.parent))
+      item.parent = number(l.parent, 0, data.layers.length - 1)
+    }
+    for (const field of ['pivotX', 'pivotY'])
+      if (l[field] !== undefined) item[field] = number(l[field], -50, 50)
     if (l.type === 'Photo') {
       require(
         typeof l.src === 'string' &&
@@ -182,6 +189,7 @@ export function parseMotion(data) {
     }
     return item
   })
+  layers.forEach((l, i) => require(canAttach(layers, i, l.parent)))
   return {
     format: motionFormat,
     name: text(data.name),
@@ -200,13 +208,12 @@ export function drawMotion(canvas, data, images, t) {
   context.fillStyle = data.background
   context.fillRect(0, 0, w, h)
   const boxes = []
-  for (const l of data.layers) {
-    const at = sample(l.keys, t)
+  const poses = rigPose(data.layers, data.layers.map((l) => sample(l.keys, t)), w, h)
+  for (const [i, l] of data.layers.entries()) {
+    const pose = poses[i]
     context.save()
-    context.translate((w * at.x) / 100, (h * at.y) / 100)
-    context.rotate((at.angle * Math.PI) / 180)
-    context.scale(at.scale / 100, at.scale / 100)
-    context.globalAlpha = at.alpha / 100
+    context.transform(...pose.matrix)
+    context.globalAlpha = pose.alpha
     context.fillStyle = l.color
     let width = w,
       height = h
@@ -236,7 +243,7 @@ export function drawMotion(canvas, data, images, t) {
         context.fillText(l.text, 0, 0, w * 0.92)
         break
     }
-    boxes.push({ matrix: context.getTransform().inverse(), width, height, visible: at.alpha > 0 })
+    boxes.push({ matrix: context.getTransform().inverse(), width, height, visible: pose.alpha > 0, drag: pose.drag })
     context.restore()
   }
   return boxes

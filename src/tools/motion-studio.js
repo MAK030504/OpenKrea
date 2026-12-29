@@ -1,3 +1,5 @@
+import { moveLayer } from './motion-rig.js'
+import { rigPanel } from './motion-rig-panel.js'
 import { motionSoundtrack } from './motion-soundtrack.js'
 import { soundtrack, assignTracks } from './motion-audio-model.js'
 import { get, set, update } from 'idb-keyval'
@@ -60,6 +62,7 @@ export async function motionStudio({
       <button data-library>Templates</button><button data-import>Import</button><input type="file" hidden accept=".json" data-file>
       <button data-export class="primary">Export ↗</button>
     </div>
+    <small>Animate photos, shapes and titles on a timeline, then export a video with your own sound.</small>
     <div class="motionWork">
       <div class="motionMain">
         <div class="motionPresets"><small>Templates</small>${recipes.map((name) => '<button>' + name + '</button>').join('')}</div>
@@ -99,6 +102,7 @@ export async function motionStudio({
           .join('')}
         <small>Drag a layer or change a slider to set a key here. Easing applies until the next key.</small>
         <div class="motionActions"><button data-lower>Lower</button><button data-raise>Raise</button><button data-delete>Delete</button></div>
+        <details class="motionRig"></details>
         <h3>Canvas</h3>
         <label>Aspect<select aria-label="Motion aspect">${options(ranges)}</select></label>
         <label>Seconds<select aria-label="Seconds">${options(Array.from({ length: 12 }, (_, i) => i + 1))}</select></label>
@@ -164,6 +168,10 @@ export async function motionStudio({
     remember,
     refresh,
   })
+  const updateRig = rigPanel({
+    host: $('.motionRig'), project: () => data, selected: () => index,
+    remember, refresh, task, note,
+  })
   const history = [],
     redo = []
   const active = () => data.layers[index]
@@ -226,6 +234,7 @@ export async function motionStudio({
     repaint()
   }
   function controls() {
+    updateRig()
     const item = active(),
       at = sample(item.keys, time)
     field('Layer text').value = item.text
@@ -402,11 +411,7 @@ export async function motionStudio({
   ])
     btn(action).onclick = () => {
       remember()
-      const [l] = data.layers.splice(index, 1)
-      if (step) {
-        index += step
-        data.layers.splice(index, 0, l)
-      } else index = Math.max(0, index - 1)
+      index = moveLayer(data.layers, index, step)
       refresh()
     }
   function append(item) {
@@ -523,7 +528,7 @@ export async function motionStudio({
     if (i === -1) return
     index = i
     const at = sample(active().keys, time)
-    drag = { u, v, at, id: e.pointerId }
+    drag = { u, v, at, id: e.pointerId, delta: boxes[i].drag }
     canvas.setPointerCapture(e.pointerId)
     timeline()
     controls()
@@ -531,8 +536,9 @@ export async function motionStudio({
   canvas.onpointermove = (e) => {
     if (!drag || drag.id !== e.pointerId) return
     const [u, v] = coords(e)
-    const x = clamp(percent(drag.at.x + (u - drag.u) * 100), -50, 150)
-    const y = clamp(percent(drag.at.y + (v - drag.v) * 100), -50, 150)
+    const [dx, dy] = drag.delta(u - drag.u, v - drag.v)
+    const x = clamp(percent(drag.at.x + dx * 100), -50, 150)
+    const y = clamp(percent(drag.at.y + dy * 100), -50, 150)
     changeKey({ x, y }, drag)
   }
   canvas.onlostpointercapture = () => {
