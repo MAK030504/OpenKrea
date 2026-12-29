@@ -57,6 +57,14 @@ export function previewFiles(ctx, draw) {
     }
     const metadata = [
       row.mime || row.kind,
+      row.provenance &&
+        'Imported via ' +
+          row.provenance.origin +
+          ' · ' +
+          row.provenance.width +
+          ' × ' +
+          row.provenance.height +
+          ' · Model unverified',
       row.collection,
       row.tags?.join(', '),
       row.recipe?.style,

@@ -150,6 +150,13 @@ test('image to private notebook and back to Files contains no pairing token', as
     .locator('#upload')
     .setInputFiles({ name: 'Result.png', mimeType: 'image/png', buffer: result })
   await expect(page.locator('#filesList strong')).toHaveText('Result.png')
+  await page.reload()
+  await page.locator('#fileSearch').fill('Colab')
+  await expect(page.locator('#filesList strong')).toHaveText('Result.png')
+  await page.locator('#filesList article img').click()
+  const metadata = page.locator('.filePreview small')
+  await expect(metadata).toContainText('Imported via Colab · 576 × 1024 · Model unverified')
+  await expect(metadata).not.toContainText('Morning sun')
 })
 test('local brush and rectangle edits preserve outside pixels and retain original revisions', async ({
   page,

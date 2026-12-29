@@ -218,6 +218,7 @@ export async function library(ctx) {
           f.title,
           f.collection,
           f.prompt,
+          f.provenance?.origin,
           f.recipe?.style,
           f.recipe?.aspect,
           ...(f.tags || []),

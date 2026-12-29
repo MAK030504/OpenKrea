@@ -62,9 +62,10 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   }
   const write = () =>
     set('data', files, db).catch(() => toast('Storage full. Download your work before leaving.'))
-  function keep(src, title, kind = 'image', recipe, generationContext) {
+  function keep(src, title, kind = 'image', recipe, generationContext, provenance) {
     const item = { src, title, kind, id: crypto.randomUUID(), recipe, created: Date.now() }
     if (generationContext) item.generationContext = generationContext
+    if (provenance) item.provenance = provenance
     files.unshift(item)
     write()
     return item
@@ -312,11 +313,11 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     else go(id)
   }
   const demo = [12, 14, 4, 5, 7, 10, 6, 1]
-  function upload(fn) {
-    uploading = fn
+  function upload(fn, origin) {
+    uploading = (file) => read(file, fn, origin)
     $('upload').click()
   }
-  function read(file, fn) {
+  function read(file, fn, origin) {
     if (
       !file ||
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
@@ -329,7 +330,13 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         const img = new Image()
         img.src = reader.result
         await img.decode()
-        keep(img.src, file.name, 'upload')
+        // Record only the import path and observed dimensions. A supplied file
+        // cannot prove which job, prompt or model produced its pixels.
+        const provenance =
+          origin === 'Colab'
+            ? { origin, width: img.naturalWidth, height: img.naturalHeight }
+            : undefined
+        keep(img.src, file.name, 'upload', undefined, undefined, provenance)
         fn(img.src)
       } catch {
         toast('Unable to open file.')
@@ -338,7 +345,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     reader.readAsDataURL(file)
   }
   $('upload').onchange = (e) => {
-    if (e.target.files[0]) read(e.target.files[0], uploading)
+    if (e.target.files[0]) uploading?.(e.target.files[0])
     e.target.value = ''
   }
   function assets(fn) {
