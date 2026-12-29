@@ -6,11 +6,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { localModels } from '../src/tools/model-choice.js'
 
-const folder = new URL('../docs/runs/image/', import.meta.url)
+const redraw = ['--redraw', '--verify-redraw'].includes(process.argv[2])
+const original = new URL('../docs/runs/image/output.png', import.meta.url)
+const folder = new URL(redraw ? '../docs/runs/redraw/' : '../docs/runs/image/', import.meta.url)
 const output = (name) => new URL(name, folder)
 const digest = (buffer) => createHash('sha256').update(buffer).digest('hex')
-const prompt =
-  'A porcelain cobalt teapot on a wooden windowsill, sunlit lemon tree outside, warm natural photography'
+const prompt = redraw
+  ? 'An emerald glazed teapot on the same windowsill, early afternoon light, a watercolor study'
+  : 'A porcelain cobalt teapot on a wooden windowsill, sunlit lemon tree outside, warm natural photography'
 const seed = 735104
 const edge = 768
 const licence = (model) => ['Apache-2.0', 'MIT'].includes(model.license)
@@ -47,7 +50,9 @@ async function capture(setupOnly) {
           job.height !== edge ||
           job.quality !== 'full' ||
           job.prompt !== prompt ||
-          job.image ||
+          (redraw
+            ? !job.image?.startsWith('data:image/png;base64,') || job.strength !== 0.55
+            : !!job.image) ||
           job.seed !== seed
         ) {
           failures.push('Unexpected model or image parameters')
@@ -85,6 +90,17 @@ async function capture(setupOnly) {
     assert(device.models.includes(model.file), 'Install the selected model before testing.')
     await page.locator('#useModel').click()
     assert.equal(await page.locator('#currentModel').innerText(), model.name)
+    if (redraw) {
+      const picker = page.waitForEvent('filechooser')
+      await page.locator('#uploadRef').click()
+      await (await picker).setFiles(original.pathname)
+      await page.locator('#dropMix canvas').waitFor({ state: 'attached' })
+      await page.locator('#referenceStrength').evaluate((el) => {
+        el.value = '55'
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+    }
     await page.locator('#description').fill(prompt)
     await page.locator('#moreSettings').click()
     await page.locator('#imageQuality').selectOption(String(edge))
@@ -106,12 +122,16 @@ async function capture(setupOnly) {
     assert.equal(submissions, 1)
     assert.equal(request.prompt, prompt)
     assert.equal(request.seed, seed)
-    assert.equal(request.image, undefined)
+    if (redraw) {
+      assert.equal(request.strength, 0.55)
+      const reference = await page.locator('#dropMix canvas').evaluate((el) => el.toDataURL())
+      assert.equal(request.image, reference)
+    } else assert.equal(request.image, undefined)
     const image = page.locator('#imageHistory article img').first()
     await image.waitFor()
     await image.evaluate((el) => el.decode())
     const seconds = Math.round(performance.now() - start) / 1000
-    const imageStats = await image.evaluate((el) => {
+    const imageStats = await image.evaluate(async (el, source) => {
       const canvas = document.createElement('canvas')
       canvas.width = el.naturalWidth
       canvas.height = el.naturalHeight
@@ -126,8 +146,22 @@ async function capture(setupOnly) {
           colors.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])
         }
       }
-      return { width: canvas.width, height: canvas.height, colors: colors.size, visible }
-    })
+      let changed
+      if (source) {
+        const before = new Image()
+        before.src = source
+        await before.decode()
+        if (before.naturalWidth !== canvas.width || before.naturalHeight !== canvas.height)
+          throw Error('The redraw must preserve the reference dimensions.')
+        ctx.drawImage(before, 0, 0)
+        const input = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+        changed = 0
+        for (let i = 0; i < pixels.length; i += 4)
+          if (Math.abs(pixels[i] - input[i]) + Math.abs(pixels[i+1] - input[i+1]) +
+              Math.abs(pixels[i+2] - input[i+2]) > 12) changed++
+      }
+      return { width: canvas.width, height: canvas.height, colors: colors.size, visible, changed }
+    }, request.image)
     const data = await image.getAttribute('src')
     assert(data.startsWith('data:image/png;base64,'))
     assert.equal(digest(Buffer.from(data)), digest(Buffer.from((await result.json()).image)))
@@ -154,6 +188,7 @@ async function capture(setupOnly) {
       memoryGB: device.memoryGB,
       unified: device.unified,
       sha256: digest(bytes),
+      ...(redraw && { reference: digest(await readFile(original)), strength: request.strength }),
     }
     validate(receipt, bytes)
     await mkdir(folder, { recursive: true })
@@ -175,6 +210,11 @@ function validate(receipt, bytes) {
   assert(receipt.seconds > 0 && Number.isFinite(Date.parse(receipt.timestamp)))
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
   assert.equal(model.id, 'z-image')
+  if (redraw) {
+    assert.equal(receipt.strength, 0.55)
+    assert.notEqual(receipt.reference, receipt.sha256)
+    assert(receipt.imageStats.changed > edge * edge / 100, 'The reference was returned unchanged.')
+  }
   assert.equal(receipt.quality, 'full')
   assert.equal(receipt.width, edge)
   assert.equal(receipt.height, edge)
@@ -194,9 +234,10 @@ if (process.argv[2] === '--setup') {
   await capture(true)
   process.exitCode = 0
 } else {
-  if (process.argv[2] === '--capture') await capture(false)
+  if (['--capture', '--redraw'].includes(process.argv[2])) await capture(false)
   const receipt = JSON.parse(await readFile(output('receipt.json'), 'utf8'))
   validate(receipt, await readFile(output('output.png')))
+  if (redraw) assert.equal(receipt.reference, digest(await readFile(original)))
   console.log(
     'Verified saved local image from ' + receipt.model + ' in ' + receipt.seconds + ' seconds.',
   )
