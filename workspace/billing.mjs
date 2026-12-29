@@ -7,7 +7,6 @@ import { HTTPException } from 'hono/http-exception'
 export const workspaceModels = new Map([
   ['workspace-planner', 'Workflow planner'],
   ['workspace-app', 'Shared forms'],
-  ['local:app', 'App runs through the API'],
   ['local:grayscale', 'Black and white conversion'],
   ['local:comfyui', 'Local image generation'],
   ['local:ollama', 'Local chat'],
@@ -26,7 +25,7 @@ const micro = amount => {
 }
 
 async function estimate(model, key) {
-  if (!key) fail(409, 'Ask the host to enable fal for this workspace under Spending → Advanced.')
+  if (!key) fail(409, 'Ask the host to enable fal for this workspace under Usage and costs → Advanced.')
   const unavailable = () => fail(503, 'Could not check the price. Check the fal account and try again.')
   const input = { prompt: 'Cost estimate', image_size: { width: 1024, height: 1024 }, num_images: 1 }
   // https://fal.ai/docs/documentation/model-apis/pricing
@@ -75,9 +74,18 @@ export function installBilling(app, db, auth) {
     const row = db.prepare(`SELECT role FROM members m JOIN workspaces w ON m.workspace=w.id
       WHERE userId=? AND workspace=? AND w.archived=0`).get(me.userId, me.workspace)
     if (!row) fail(403, 'Switch to an active workspace.')
-    if (inference.has(model) && !localEnabled(me.workspace)) fail(403, 'Enable local models in Spending → Advanced first.')
+    if (inference.has(model) && !localEnabled(me.workspace)) fail(403, 'Enable local models in Usage and costs → Advanced first.')
     if (db.prepare('SELECT 1 FROM blocked_models WHERE workspace=? AND model=?').get(me.workspace, model))
       fail(403, 'An administrator has disabled this model for the workspace.')
+  }
+  const canUse = (me, model) => {
+    try {
+      allowed(me, model)
+      return !paid(model) || !!falKey(me.workspace)
+    } catch (error) {
+      if (error instanceof HTTPException) return false
+      throw error
+    }
   }
   const owner = c => {
     const me = auth.session(c)
@@ -218,5 +226,5 @@ export function installBilling(app, db, auth) {
       'Cache-Control': 'no-store', 'Content-Security-Policy': "sandbox; default-src 'none'",
     })
   })
-  return { quote, reserve, settle, summary, price }
+  return { quote, reserve, settle, summary, price, canUse }
 }

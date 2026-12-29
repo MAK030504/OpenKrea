@@ -52,9 +52,12 @@ test('workspace cap includes pending charges, persists uncertainty and releases 
   assert.equal(summary.remainingUSD, 0.004)
   assert.equal(summary.totals[0].totalUSD, 0.005)
   assert.equal(summary.estimated, 0)
+  assert.equal(billing.canUse(me, model), true)
   auth.falWorkspace = 'other'
+  assert.equal(billing.canUse(me, model), false)
   assert.throws(() => billing.reserve(me, model), /Enable fal/)
   db.exec("INSERT INTO blocked_models VALUES('studio','local:ollama')")
+  assert.equal(billing.canUse(me, 'local:ollama'), false)
   assert.throws(() => billing.quote(me, 'local:ollama'), /disabled/)
   auth.localWorkspace = 'other'
   assert.throws(() => billing.quote(me, 'local:comfyui'), /Enable local/)
