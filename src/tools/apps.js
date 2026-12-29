@@ -512,8 +512,27 @@ export async function apps(ctx) {
     } else if (fields.size)
       result.textContent =
         'Run app sends the displayed prompts and connected images to local ComfyUI. Edits apply to this run only.'
+    function showOutput(id, canvas) {
+      const heading = document.createElement('h2')
+      heading.textContent = 'Output #' + id
+      canvas.setAttribute('aria-label', heading.textContent)
+      const actions = document.createElement('div')
+      actions.className = 'row'
+      actions.innerHTML =
+        '<button>Save to Files</button><button>Enhance</button><button>Use in Image</button>'
+      const [store, enhance, image] = actions.children
+      store.onclick = () => {
+        keep(canvas.toDataURL(), row.name + ' · v' + row.version)
+        toast('Saved in Files.')
+      }
+      enhance.onclick = () => openAsset('enhancer', canvas.toDataURL())
+      image.onclick = () => openAsset('image', canvas.toDataURL())
+      result.append(heading, canvas, actions)
+    }
     button.onclick = async () => {
-      const note = (message) => (result.textContent = message)
+      const message = document.createElement('p')
+      result.replaceChildren(message)
+      const note = (text) => (message.textContent = text)
       const controls = [$('.appLibrary > .row'), $('.appInputs'), result]
       const job = progress.begin(row.entries)
       for (const element of controls) element.inert = true
@@ -522,7 +541,7 @@ export async function apps(ctx) {
         const entries = row.entries.map((n) =>
           fields.has(n.id) ? { ...n, ...readPrompt(fields.get(n.id)) } : n,
         )
-        const canvases = await renderGraph({
+        await renderGraph({
           entries,
           sources: inputs,
           cache,
@@ -532,26 +551,22 @@ export async function apps(ctx) {
           },
           runner,
           signal: job,
-          onStep: progress.step,
+          onStep: (entry, state, index, total) => {
+            progress.step(entry, state, index, total)
+            // Only outputs reached during this run are eligible. A failed branch
+            // may still have an older canvas in the retry cache.
+            if (
+              !signal.aborted &&
+              entry.type === 'output' &&
+              (state === 'Done' || state === 'Reused')
+            )
+              showOutput(entry.id, cache.get(entry.id).canvas)
+          },
           allowGeneration: true,
           note,
         })
         if (signal.aborted) return
-        result.replaceChildren()
-        for (const canvas of canvases) {
-          const actions = document.createElement('div')
-          actions.className = 'row'
-          actions.innerHTML =
-            '<button>Save to Files</button><button>Enhance</button><button>Use in Image</button>'
-          const [store, enhance, image] = actions.children
-          store.onclick = () => {
-            keep(canvas.toDataURL(), row.name + ' · v' + row.version)
-            toast('Saved in Files.')
-          }
-          enhance.onclick = () => openAsset('enhancer', canvas.toDataURL())
-          image.onclick = () => openAsset('image', canvas.toDataURL())
-          result.append(canvas, actions)
-        }
+        message.remove()
       } catch (e) {
         failed = true
         note(job.aborted ? 'Stopped. A submitted request may finish on the service.' : e.message)

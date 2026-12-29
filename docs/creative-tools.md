@@ -124,6 +124,8 @@ Starter links such as `#apps?starter=cool-blue-print` open a fresh form. Sharing
 
 Choose **Run graph** or **Run app**. Expand the step count to see which steps ran, reused previous work or failed. The panel keeps the last six run summaries while this project or app stays open. Independent branches can finish even if another step fails. Editing a prompt, image or filter recomputes that step and the steps that depend on it.
 
+If one branch fails in a local run, separate branches can still finish. Their numbered outputs stay available in Apps. Save a completed output to Files before retrying or editing the inputs. Retry reuses unchanged steps. A failed branch never displays the image from an earlier run as a new result. A cancelled or failed paid request halts further charges.
+
 **Stop** interrupts the browser request and prevents the next step from starting. An external service may finish a job it already received. Choose **Resume** after stopping or **Retry failed step** after an error. Both reuse unchanged results. Each new paid request needs its own approval.
 
 ## Hosted images in workflows

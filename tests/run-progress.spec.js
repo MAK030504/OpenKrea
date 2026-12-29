@@ -108,7 +108,9 @@ test('a failed local branch leaves independent work complete and cached in the a
   page,
 }) => {
   const calls = await localStudio(page, (i, route, success) =>
-    i === 1 ? route.fulfill({ status: 409, json: { error: 'The model failed.' } }) : success(route),
+    i === 1 || i === 5
+      ? route.fulfill({ status: 409, json: { error: 'The model failed.' } })
+      : success(route),
   )
   await page.goto('./#apps')
   const entries = [0, 1].flatMap((i) => [
@@ -133,6 +135,11 @@ test('a failed local branch leaves independent work complete and cached in the a
   await expect(progress.locator('summary')).toHaveText('Failed · 2 of 4')
   await progress.locator('summary').click()
   await expect(progress.locator('li span')).toHaveText(['Failed', 'Skipped', 'Done', 'Done'])
+  await expect(page.locator('.appOutput canvas')).toHaveCount(1)
+  await expect(page.locator('.appOutput canvas')).toHaveAttribute('aria-label', 'Output #4')
+  await expect(page.locator('.appOutput')).toContainText('The model failed.')
+  await button(page, 'Save to Files').click()
+  await expect(page.locator('#toast')).toContainText('Saved in Files')
   await button(page, 'Retry failed step').click()
   await expect(progress.locator('li span')).toHaveText(['Done', 'Done', 'Reused', 'Reused'])
   expect(calls.map((job) => job.seed)).toEqual([1, 2, 1])
@@ -145,4 +152,9 @@ test('a failed local branch leaves independent work complete and cached in the a
   for (let run = 0; run < 5; run++) await button(page, 'Run app').click()
   await expect(progress.locator('.runHistory li')).toHaveCount(6)
   expect(calls.map((job) => job.seed)).toEqual([1, 2, 1, 2])
+  await page.locator('.appInputs textarea').last().fill('A second change')
+  await button(page, 'Run app').click()
+  await expect(progress.locator('li span')).toHaveText(['Reused', 'Reused', 'Failed', 'Skipped'])
+  await expect(page.locator('.appOutput canvas')).toHaveCount(1)
+  await expect(page.locator('.appOutput canvas')).toHaveAttribute('aria-label', 'Output #2')
 })
