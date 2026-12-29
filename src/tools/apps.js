@@ -328,6 +328,7 @@ export async function projectTabs(ctx, host) {
       el.querySelector('small').textContent =
         row.entries.length +
         ' nodes' +
+        (row.draft ? ' · Draft' : '') +
         (row.version && !row.starter ? ' · v' + row.version : '') +
         (scope(row) === 'Browser effects' ? ' · On device' : '') +
         (row.entries.some(needsComfy) ? ' · ComfyUI' : '') +
