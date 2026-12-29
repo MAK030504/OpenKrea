@@ -1,3 +1,4 @@
+import { saveRecording } from './audio-files.js'
 import { update } from 'idb-keyval'
 import { soundFile } from './graph-media.js'
 
@@ -71,22 +72,11 @@ export function resultPlayers({
     }
     const keep = action('Save to Files', async () => {
       keep.disabled = true
-      const key = crypto.randomUUID()
       try {
         if (video) {
+          const key = crypto.randomUUID()
           await update('video-library-v1', (items = []) => [{ id: key, blob, name }, ...items], db)
-        } else {
-          const item = {
-            id: key,
-            created: Date.now(),
-            title: name,
-            size: blob.size,
-            mime: blob.type,
-            kind: 'attachment',
-            blobKey: 'attachment-' + key,
-          }
-          await storeFiles([item, ...allFiles()], [[item.blobKey, blob]])
-        }
+        } else await saveRecording({ allFiles, storeFiles }, blob, name)
         keep.textContent = 'Saved'
         toast('Saved in Files.')
       } catch {

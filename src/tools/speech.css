@@ -1,43 +1,382 @@
-.speechView .studioPanel {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  max-width: 700px;
+.soundSpace {
+  width: 100%;
+  min-height: calc(100dvh - 16px);
+  background: #101012;
+  color: #f9f9fb;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 5.4dvh, 53px);
+  padding-top: clamp(36px, 12.8dvh, 134px);
+  padding-bottom: 14px;
+  & .soundHeading {
+    text-align: center;
+    padding-inline: 16px;
+  }
+  & h1 {
+    font-size: clamp(30px, 4.2vw, 56px);
+    font-weight: 540;
+    letter-spacing: -0.05em;
+    line-height: 1.08;
+    margin: 0 0 24px;
+  }
+  & .soundHeading p {
+    font-size: 15px;
+    color: #adadb5;
+    line-height: 1.45;
+    margin: 17px auto 0;
+  }
+  & button,
+  & input,
+  & select {
+    font-size: 14px;
+    color: #eee;
+    background: #262628;
+    border: 1px solid #ffffff12;
+    border-radius: 12px;
+    min-width: 0;
+    padding: 9px 13px;
+  }
+  & button:hover {
+    filter: brightness(1.2);
+  }
+  & button.primary {
+    background: #f8f8f9;
+    color: #121214;
+  }
+  & button:disabled {
+    opacity: 0.5;
+  }
+  & input[type='range'] {
+    padding: 0;
+    accent-color: #b29aff;
+  }
+  & .row {
+    flex-wrap: wrap;
+    gap: 9px;
+  }
 }
-.speechView h1 {
-  font-size: clamp(24px, 4vw, 38px);
-  letter-spacing: -0.045em;
-  font-weight: 550;
-  margin-block: 5px;
+.soundModes,
+.voiceModes {
+  display: flex;
+  width: fit-content;
+  gap: 4px;
+  & button {
+    border: 0;
+    color: #acacb1;
+  }
 }
-.voiceBadge {
-  color: #80e6bc;
-  font-size: 13px;
+.soundModes {
+  margin: auto;
+  background: #222224;
+  padding: 4px;
+  border-radius: 28px;
+  & button {
+    background: transparent;
+    font-size: 15px;
+    padding: 0 22px;
+    border-radius: 22px;
+    height: 40px;
+    min-width: 108px;
+  }
+  & button[aria-pressed='true'] {
+    color: #111;
+    background: #fff;
+  }
 }
-.voiceScript {
-  display: grid;
-  gap: 9px;
-  color: #ccc;
-}
-.speechView textarea {
-  line-height: 1.45;
-  font-size: 16px;
-}
-.speechView small,
-#voiceProgress {
-  line-height: 1.55;
-  color: #bdc1cc;
-}
-.speechView label:not(.voiceScript) {
-  flex: 1 1 auto;
-}
-.speechView :is(select, input) {
+.speechView {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+.voiceCards {
+  display: flex;
+  overflow: auto;
+  gap: 16px;
+  padding-inline: 12px;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  & article {
+    background:
+      radial-gradient(110% 70% at 94% 12%, #667cff, transparent),
+      linear-gradient(150deg, #b493ec, #335789 62%, #1b223f);
+    border-radius: 22px;
+    padding: 16px;
+    aspect-ratio: 1.04;
+    flex: 1 0 clamp(230px, 23.2%, 300px);
+    display: flex;
+    flex-direction: column;
+    scroll-snap-align: center;
+    text-shadow: 0 1px 4px #0005;
+    min-width: 0;
+    & div {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+    }
+    & span {
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 16px;
+      background: #10101440;
+    }
+    & button {
+      background: #1113;
+      border: 1px solid #fff5;
+      border-radius: 20px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    & button:hover {
+      background: #1117;
+    }
+    & button[data-listen] {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      background: #1114;
+      border-radius: 50%;
+      font-size: 14px;
+      padding: 0;
+    }
+    & button[data-choose] {
+      align-self: end;
+    }
+    & b {
+      margin-top: auto;
+      font-size: 18px;
+      font-weight: 560;
+    }
+    & b::before {
+      content: '';
+      display: inline-block;
+      background: linear-gradient(30deg, #3b89e7, #cb93ed, #aff4d2);
+      width: 22px;
+      height: 22px;
+      vertical-align: middle;
+      margin-right: 7px;
+      border-radius: 50%;
+    }
+    & p {
+      margin: 9px 0 12px;
+      color: #f8f8fa;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+  }
+  & article:nth-child(2) {
+    background:
+      radial-gradient(90% 60% at 30% 24%, #6084dc, transparent),
+      linear-gradient(145deg, #657ece, #5233a9 63%, #221536);
+  }
+  & article:nth-child(3) {
+    background:
+      radial-gradient(110% 80% at 75% 0, #68c9f8, transparent),
+      linear-gradient(160deg, #5e8ee5, #0b7985 63%, #0d2233);
+  }
+  & article:nth-child(4) {
+    background:
+      radial-gradient(95% 70% at 25% 8%, #f7ba57, transparent),
+      linear-gradient(138deg, #ec9c46, #b64e4b 65%, #481935);
+  }
+}
+#voiceForm {
+  margin: auto auto 0;
+  width: min(900px, calc(100% - 32px));
+  background: #222224;
+  border-radius: 24px;
+  border: 1px solid #303033;
+  padding: 14px 16px 12px;
+  & textarea {
+    display: block;
+    border: 0;
+    background: transparent;
+    resize: vertical;
+    width: 100%;
+    height: 60px;
+    min-height: 60px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: #fff;
+    padding: 7px 1px;
+    margin: 4px 0 12px;
+  }
+  & button#makeSpeech {
+    font: 24px/1 sans-serif;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  & .voiceControls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  & .voiceControls :is(select, label) {
+    display: flex;
+    align-items: center;
+    background: #17171955;
+    gap: 7px;
+    border: 1px solid #ffffff1f;
+    height: 36px;
+    border-radius: 18px;
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  & .voiceControls :is(a, span) {
+    color: #dedee4;
+    font-size: 13px;
+  }
+  & .voiceControls input {
+    width: 70px;
+  }
+}
+.voiceModes button {
+  font-size: 13px;
+  background: none;
+  padding: 0;
+  margin-right: 14px;
+  border-radius: 0;
+  line-height: 1.74;
+}
+.voiceModes button[aria-pressed='true'] {
+  color: white;
+  border-bottom: 1px solid white;
 }
 .voiceResult {
-  padding-top: 18px;
-  border-top: 1px solid #444;
+  padding-top: 16px;
 }
 .voiceResult audio {
   width: 100%;
   margin-bottom: 12px;
+}
+#voiceProgress:not(:empty),
+.mixView [role='status'] {
+  display: block;
+  margin-top: 14px;
+  color: #d3d5e4;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.editView,
+.mixView {
+  width: min(820px, calc(100% - 24px));
+  margin: 0 auto;
+}
+.editView .studioPanel {
+  margin: 0 auto;
+}
+.editView label {
+  gap: 6px;
+  display: flex;
+  align-items: center;
+}
+.editView input[type='file'] {
+  width: 100%;
+}
+.editView #waves:empty {
+  display: none;
+}
+.mixTop,
+.mixTop label,
+.mixView .seqTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mixTop [type='number'] {
+  width: 86px;
+}
+.mixTop [type='range'] {
+  flex: 1;
+  min-width: 110px;
+}
+.mixTop output {
+  min-width: 67px;
+}
+.mixLanes summary {
+  display: none;
+}
+.mixLanes :is(.motionAudio, .seqTools) {
+  margin-top: 14px;
+}
+.soundSpace:not([data-mode='voice']) {
+  padding-top: clamp(26px, 7dvh, 56px);
+  gap: 28px;
+}
+@media (max-width: 800px) {
+  .soundSpace {
+    padding-top: clamp(29px, 13.8dvh, 120px);
+    min-height: calc(100dvh - 136px);
+    gap: 28px;
+  }
+  .soundSpace h1 {
+    font-size: 32px;
+    margin-bottom: 18px;
+  }
+  .soundSpace .soundHeading p {
+    font-size: 13px;
+  }
+  .soundModes {
+    width: 100%;
+    max-width: 390px;
+    gap: 0;
+  }
+  .soundModes button {
+    font-size: 13px;
+    flex: 1 0 auto;
+    min-width: 0;
+    padding: 0 7px;
+  }
+  .voiceCards {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+  .voiceCards article {
+    flex-basis: min(256px, 80vw);
+    aspect-ratio: 1/1;
+  }
+  .speechView {
+    gap: 30px;
+  }
+  #voiceForm {
+    padding: 12px;
+  }
+  #voiceForm .voiceControls {
+    gap: 8px;
+  }
+  #voiceForm .voiceControls input {
+    width: 50px;
+  }
+  #voiceForm .voiceControls .space {
+    display: none;
+  }
+  #voiceForm .voiceControls .voiceBadge {
+    margin-right: auto;
+  }
+  #voiceForm .voiceControls :is(label, select) {
+    padding: 0 8px;
+  }
+  .voiceModes button {
+    font-size: 12px;
+    margin-right: 7px;
+  }
+  .editView .studioPanel {
+    padding: 14px;
+  }
+  .editView label {
+    max-width: 100%;
+  }
+  .editView .row {
+    min-width: 0;
+  }
+  .mixView .laneToolbar small {
+    flex-basis: 100%;
+  }
+  .mixView .laneTitle {
+    flex-basis: 70px;
+  }
 }

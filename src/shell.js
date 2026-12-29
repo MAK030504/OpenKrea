@@ -431,7 +431,9 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       link,
       badge,
       label,
-      state: states.get(route),
+      // The free Audio and Speech links share one local workspace. The paid
+      // provider form receives its own draft, without the private script.
+      state: states.get(route === 'speech' && !routeParams.has('provider') ? 'audio' : route),
       write,
       listFiles: activeImages,
       allFiles: () => files,

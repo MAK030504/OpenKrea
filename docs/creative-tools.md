@@ -286,12 +286,22 @@ Run `npm test`, `node --test tests/tool-modules.unit.mjs` and `npm test --prefix
 
 ## Free English speech
 
-In [Text to speech](screens/preview/speech-1440.jpg), enter up to 1,200 characters, choose one of four voices and set the pace. Press **Generate speech** to start. **Stop** cancels the worker. Leaving a running speech job cancels it too. Preview the result, download the 24 kHz mono WAV or open it in Audio. Trim clips over 45 seconds before sending them to Motion Studio.
+Open [Audio](screens/preview/audio-390.jpg) or [Text to speech](screens/preview/speech-1440.jpg). Both links share the local script in this tab. **Use script** copies one example and its voice into the composer. The play icon generates that example locally and keeps your current draft and output. A preview may start a download. Press the square on the card to stop.
+
+Enter up to 1,200 English characters, choose one of four voices and set the pace. Press **↑ Generate speech** in the composer. **Stop** or leaving Voiceover during generation cancels the worker. Preview, download a 24 kHz mono WAV, save it in Files or choose **Edit audio**. Trim clips over 45 seconds before sending them to Motion Studio.
+
+### Trim, apply effects and mix
+
+- **Trim audio** opens a recording or a video soundtrack up to 40 MB. Set start, end, volume and optional fades. The waveform player plays the source. **Preview selection** plays the marked section with edits.
+- **Effects** keeps the same recording and selection. Try echo, a small radio sound, a low-pass filter or rumble reduction. The browser processes up to three minutes at once. Returning to **Trim audio** bypasses the effect. Preview, export, save to Files or add this selection to a mix.
+- **Mix** combines two recordings on a timeline of 1–90 seconds. Upload each track, request a microphone take or use **Add to mix** from the voice result or editor. Adjust trim, offset and gain on each track and play them together. The mix is temporary. Save the WAV to Files or download before closing the tab.
+
+[Browser tests](../tests/audio-room.spec.js) compare WAV exports before and after effects, check two display sizes, test stopping a sample and save a take to Files. They substitute a recording for the speech worker. The previous real Kokoro run is documented below.
 
 The [Kokoro ONNX model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) and English pronunciation dictionary use pinned files. A complete first load is about 124 MB including the bundled ONNX runtime. A local app with the model, dictionary and Heart voice installed reuses them. Otherwise the worker downloads needed files when you generate. It verifies SHA-256 before use. Your text stays in the browser. Pronunciations of uncommon names and abbreviations can vary. The separate **Use fal · Paid** form begins with its own script and requests confirmation before uploading.
 
 ### Verified local speech run
 
-The local launcher generated [this recording](runs/speech/output.wav) from Audio → Text to speech using Heart. Chrome played the entire 6.335-second clip, downloaded the 24 kHz mono WAV and reopened it in Audio with the same duration. [View the player](runs/speech/screen.png) or [inspect the timing and checksum](runs/speech/receipt.json).
+Before the combined Audio view, the local launcher generated [this recording](runs/speech/output.wav) from Audio → Text to speech using Heart. Chrome played the entire 6.335-second clip, downloaded the 24 kHz mono WAV and reopened it in Audio with the same duration. [View the player](runs/speech/screen.png) or [inspect the timing and checksum](runs/speech/receipt.json).
 
 The pinned Q8 ONNX model uses 32-bit floating-point arithmetic. The earlier mixed-precision model produced invalid samples during testing. The worker rejects invalid or silent samples before writing a WAV. Run `node tests/local-speech.mjs` to check the saved output. A fresh check with `--capture` requires a production build and the shared dictionary, Heart style and Q8 model. It blocks external downloads.

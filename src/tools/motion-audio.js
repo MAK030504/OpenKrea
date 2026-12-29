@@ -35,7 +35,17 @@ export async function makeTrack(file, name) {
 }
 
 // One rendered buffer drives the timeline, live audio clock, WAV and both movie exports.
-export function audioLane({ host, signal, stop, seek, commit, task, note, save }) {
+export function audioLane({
+  host,
+  signal,
+  stop,
+  seek,
+  commit,
+  task,
+  note,
+  save,
+  medium = 'video',
+}) {
   host.innerHTML = `<div class="laneToolbar">
     <b>Audio</b><span class="laneTitle">One track · Up to 45 s</span>
     <input type="file" hidden accept="audio/*" aria-label="Audio recording">
@@ -122,7 +132,8 @@ export function audioLane({ host, signal, stop, seek, commit, task, note, save }
     const used = Math.min(seconds - track.offset, track.end - track.start)
     $('small').textContent =
       used.toFixed(2) +
-      ' s in video' +
+      ' s in ' +
+      medium +
       (used + 0.0001 < track.end - track.start ? ' · Clipped at end' : '')
     waveFrame = requestAnimationFrame(draw)
   }
@@ -143,7 +154,9 @@ export function audioLane({ host, signal, stop, seek, commit, task, note, save }
       end.value = track.end
       offset.value = track.offset
       return note(
-        'Check the audio range and offset. The selected sound must start inside the video.',
+        'Check the audio range and offset. The selected sound must start inside the ' +
+          medium +
+          '.',
       )
     }
     commit({ ...track, start: a, end: b, offset: o, volume: v }, target)

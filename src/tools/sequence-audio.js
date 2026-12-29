@@ -19,7 +19,18 @@ function combine(a, b) {
   return mixed
 }
 
-export function sequenceAudio({ host, data, signal, stop, seek, change, task, note, save }) {
+export function sequenceAudio({
+  host,
+  data,
+  signal,
+  stop,
+  seek,
+  change,
+  task,
+  note,
+  save,
+  standalone = false,
+}) {
   host.innerHTML = `<summary>Sound <span></span></summary>
     <section class="motionAudio" aria-label="Track 1"></section>
     <section class="motionAudio" aria-label="Track 2"></section>
@@ -28,6 +39,7 @@ export function sequenceAudio({ host, data, signal, stop, seek, change, task, no
   const summary = host.querySelector('summary span')
   const actions = host.querySelector('.seqTools')
   const enabled = actions.querySelector('input')
+  if (standalone) enabled.parentElement.hidden = true
   const tracks = (data.tracks ??= [])
   let cache
   enabled.checked = data.includeAudio !== false
@@ -38,6 +50,7 @@ export function sequenceAudio({ host, data, signal, stop, seek, change, task, no
   const lanes = [...host.querySelectorAll('.motionAudio')].map((node, i) => {
     const lane = audioLane({
       host: node,
+      medium: standalone ? 'mix' : 'video',
       signal,
       stop,
       seek,
@@ -76,6 +89,11 @@ export function sequenceAudio({ host, data, signal, stop, seek, change, task, no
     }
   }
   return {
+    attach(file, name) {
+      const available = lanes.findIndex((l, i) => !tracks[i])
+      if (available < 0) return note('Both tracks are in use. Remove a track to add a recording.')
+      return lanes[available].attach(file, name)
+    },
     sync,
     included,
     render: () => (included() ? mixed() : undefined),
