@@ -39,7 +39,7 @@ export function director(ctx, stopCapture) {
     </form>
     <div class="row"><output data-time></output><button data-stop hidden>Cancel</button>
       <button data-download hidden>Download clip</button></div>
-    <p role="status"></p>`
+    <p role="status"></p><p role="alert" data-warning hidden></p>`
   document.body.append(dialog)
   const el = (selector) => dialog.querySelector(selector)
   const config = el('[data-config]')
@@ -52,6 +52,13 @@ export function director(ctx, stopCapture) {
   const stop = el('[data-stop]')
   const download = el('[data-download]')
   const status = (message) => { el('[role=status]').textContent = message }
+  const warning = el('[data-warning]')
+  function warn(message) {
+    if (signal.aborted) return
+    if (!dialog.open) return toast(message)
+    warning.hidden = false
+    warning.textContent = message
+  }
   let take, clip, frameURL, clipURL, check
   function clearFrame() {
     consent.checked = false
@@ -91,6 +98,7 @@ export function director(ctx, stopCapture) {
     clipURL = null
   }
   async function inspect() {
+    if (take?.ending) return
     check?.abort()
     const request = (check = new AbortController())
     config.hidden = el('[data-setup]').hidden = true
@@ -125,20 +133,23 @@ export function director(ctx, stopCapture) {
     run.controller.abort()
     clearVideo()
     consent.checked = false
-    if (!bytes) {
+    async function ready() {
+      await run.session?.closed
       take = null
       config.hidden = false
+      download.hidden = !clip
+    }
+    if (!bytes) {
       status(reason)
-      return
+      return ready()
     }
     status('Saving your clip…')
     bytes.then(async (blob) => {
-      take = null
-      config.hidden = false
       if (!blob.size) return status(reason + ' No frames were recorded. Try a longer session.')
       const name = 'live-' + new Date().toISOString().replace(/[:.]/g, '-') +
         (blob.type === 'video/mp4' ? '.mp4' : '.webm')
       clip = { blob, name }
+      download.textContent = 'Download clip'
       download.hidden = false
       if (dialog.open) {
         video.hidden = false
@@ -149,13 +160,17 @@ export function director(ctx, stopCapture) {
       try {
         await ctx.filesReady
         await saveRecording(ctx, blob, name)
-        if (!take) status(reason + ' Clip saved to Files.')
+        status(reason + ' Clip saved to Files.')
       } catch {
-        const message = 'Storage is full. Download this clip before leaving.'
+        const message = 'Files could not save the video. Download the clip before leaving Live video.'
         if (dialog.open) status(message)
-        else if (!signal.aborted) toast(message)
+        else if (!signal.aborted) toast('Files could not save the video. Reopen Live video to download the clip.')
       }
-    })
+    }).catch(() => {
+      const message = 'The recording could not be completed. Check your Odyssey account for a copy.'
+      status(message)
+      if (!dialog.open && !signal.aborted) toast(message)
+    }).finally(ready)
   }
   config.onsubmit = async (event) => {
     event.preventDefault()
@@ -170,6 +185,8 @@ export function director(ctx, stopCapture) {
     const run = (take = { controller })
     const active = () => !controller.signal.aborted && take === run
     config.hidden = download.hidden = true
+    warning.hidden = true
+    download.textContent = 'Download previous clip'
     clearVideo()
     el('[data-time]').textContent = ''
     stop.hidden = false
@@ -182,7 +199,7 @@ export function director(ctx, stopCapture) {
       controller.signal.throwIfAborted()
       run.session = await startSession({
         signal: controller.signal, request: runner.liveVideo, prompt, portrait, image,
-        status, end: finish,
+        status, end: finish, warn,
       })
       if (!active()) return
       const { stream } = run.session
