@@ -24,6 +24,7 @@ import {
 import { templateLibrary } from './motion-templates.js'
 import { studioShortcuts } from './studio-shortcuts.js'
 import { saveMotionSession, restoreMotionSession } from './motion-session.js'
+import { savePicture } from './file-import.js'
 import './motion-studio.css'
 
 const saved = 'motion-studio-v1'
@@ -59,6 +60,7 @@ export async function motionStudio({
   db,
   assets,
   upload,
+  filesReady,
   storeFiles,
   allFiles,
   save,
@@ -171,6 +173,7 @@ export async function motionStudio({
     boxes,
     version = 0,
     result,
+    exportOptions,
     drag,
     editing
   const audio = motionSoundtrack({
@@ -216,6 +219,13 @@ export async function motionStudio({
     $('.motionReady').hidden = true
     note(canvas.width + ' × ' + canvas.height + ' · ' + data.seconds + ' seconds · ' + fps + ' fps')
   }
+  function readExportOptions() {
+    return {
+      format: field('Video format').value,
+      includeAudio: btn('include-audio').checked,
+      interpolation: field('Frame interpolation').value,
+    }
+  }
   function workspace() {
     return {
       index,
@@ -225,9 +235,7 @@ export async function motionStudio({
       rig: $('.motionRig').open,
       physics: rig.settings(),
       scroll: $('.motionTracks').scrollTop,
-      format: field('Video format').value,
-      includeAudio: btn('include-audio').checked,
-      interpolation: field('Frame interpolation').value,
+      ...exportOptions,
     }
   }
   function project() {
@@ -249,6 +257,7 @@ export async function motionStudio({
     field('Frame interpolation').value = ['1', '2', '3'].includes(view?.interpolation)
       ? view.interpolation
       : '0'
+    exportOptions = readExportOptions()
     editing = null
     refresh()
     $('.motionTracks').scrollTop = Number.isFinite(view?.scroll) ? view.scroll : 0
@@ -639,16 +648,7 @@ export async function motionStudio({
   btn('still').onclick = () => {
     stop()
     task(async () => {
-      const frame = {
-        src: canvas.toDataURL(),
-        title: stem() + ' · ' + clock(time),
-        kind: 'image',
-        id: crypto.randomUUID(),
-        created: Date.now(),
-      }
-      await storeFiles([frame, ...allFiles()]).catch(() => {
-        throw Error('Could not save the frame. Free storage or download a PNG.')
-      })
+      await savePicture({ filesReady, storeFiles, allFiles }, canvas, stem() + ' · ' + clock(time))
       note('Frame saved in Files.')
     })
   }
@@ -665,7 +665,13 @@ export async function motionStudio({
       (data.audio && btn('include-audio').checked ? codec + ' audio' : 'Silent video') +
       ' · Codec support varies by browser.'
   }
-  interpolation.onchange = field('Video format').onchange = btn('include-audio').onchange = codecs
+  interpolation.onchange = field('Video format').onchange = btn('include-audio').onchange = () => {
+    // The DOM already holds the new option. Record the previous choices
+    // and retire the old quick download, keeping its file in the queue.
+    remember()
+    exportOptions = readExportOptions()
+    codecs()
+  }
   btn('export').onclick = () => {
     stop()
     btn('audio-option').hidden = !data.audio
