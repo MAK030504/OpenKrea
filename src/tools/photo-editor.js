@@ -1,8 +1,8 @@
-import { get, set } from 'idb-keyval'
 import { palette } from './color-samples.js'
 import { surface, loadImage } from './references.js'
 import { colorPreview, editLayer, frameKey, framePicture, fillFrame } from './edit-render.js'
 import { photos } from '../photos.js'
+import { chooseProject, listProjects, readProject, saveProject } from './saved-projects.js'
 import './photo-editor.css'
 
 const slider = (id, label, initial, min = 0, max = 100) =>
@@ -41,13 +41,14 @@ export async function photoEditor({
   const project = routeData?.project
   const original = project?.source || src || photos[5]
   const img = await loadImage(original)
-  let stored = await get(storage, db).catch(() => null)
+  const projectId = routeData?.projectId || crypto.randomUUID()
+  const stored = await listProjects(db, storage).catch(() => [])
   if (signal.aborted) return
   screen.innerHTML = `<div class="editDesk photoLab">
     <section class="photoStage">
       <div class="row">
         <button id="uploadPhoto">Upload</button><button id="savedAsset">Select asset</button>
-        <button id="resumePhoto" ${stored ? '' : 'hidden'}>Resume edits</button>
+        <button id="resumePhoto" ${stored.length ? '' : 'hidden'}>Resume edits</button>
         <small id="resolutionInfo"></small>
       </div>
       <div id="picture"><canvas id="result" aria-label="Editable preview"></canvas><canvas id="before" aria-hidden="true"></canvas></div>
@@ -313,9 +314,8 @@ export async function photoEditor({
         prompt: $('editPrompt').value,
         layer: layer?.src,
       }
-      await set(storage, latest, db)
+      await saveProject(db, storage, { id: projectId, name: 'Photo edit', canvas }, latest)
       if (!signal.aborted) {
-        stored = latest
         $('resumePhoto').hidden = false
         status.textContent = 'Edits saved in this browser.'
         toast('Edits saved.')
@@ -324,7 +324,19 @@ export async function photoEditor({
       toast('Storage is full. Download a PNG instead.')
     }
   }
-  $('resumePhoto').onclick = () => openTool('edit', { project: stored })
+  $('resumePhoto').onclick = () =>
+    chooseProject({
+      screen,
+      signal,
+      db,
+      tool: storage,
+      title: 'Saved photo edits',
+      open: async (id) => {
+        const project = await readProject(db, storage, id)
+        if (!signal.aborted) openTool('edit', { project, projectId: id })
+      },
+      note: toast,
+    }).catch((error) => toast(error.message))
   $('savedAsset').onclick = () => assets((url) => openAsset('edit', url))
   $('uploadPhoto').onclick = () => upload((url) => openAsset('edit', url))
   $('exportArt').onclick = () => canvas.toBlob((blob) => save(blob, 'edit.png'))
