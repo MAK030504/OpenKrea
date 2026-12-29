@@ -119,3 +119,25 @@
     padding: 6px 4px;
   }
 }
+
+.graphDesk .graphActions button.graphRun {
+  background: #136df0;
+  color: white;
+}
+.graphDesk .graphActions button:last-child:not(.graphRun) {
+  background: #f3f4f8;
+  color: #333;
+}
+.graphDesk .graphActions button:disabled {
+  color: #83858b;
+}
+.graphDesk :is(.graph-input, .graph-output) .drawflow_content_node > button {
+  margin: 2px 2px 0 0;
+  padding-inline: 6px;
+}
+.graphArchive {
+  width: min(410px, 94vw);
+}
+.graphArchive .row {
+  flex-wrap: wrap;
+}

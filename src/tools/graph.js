@@ -7,6 +7,8 @@ import { mediaNodes } from './graph-media.js'
 import { resultPlayers, attachMedia, mediaReady } from './graph-files.js'
 import './graph-media.css'
 import { graphLayout } from './graph-layout.js'
+import { graphHistory } from './graph-history.js'
+import { archiveProject, draftEntries, draftForm, projectView, readProject } from './graph-history-file.js'
 import { runProgress } from './run-progress.js'
 import {
   starterGraph,
@@ -28,6 +30,7 @@ export async function graph({
   flatten,
   keep,
   assets,
+  upload,
   db,
   toast,
   signal,
@@ -71,6 +74,23 @@ export async function graph({
   flow.zoom_min = 0.28
   const [minus, fit, plus, save, load, prompts, run, release] =
     screen.querySelectorAll('.graphActions button')
+  const title = $('[aria-label="Project name"]')
+  const actions = $('.graphActions')
+  const undo = document.createElement('button')
+  const redo = document.createElement('button')
+  const projectFiles = document.createElement('button')
+  undo.textContent = 'Undo'
+  redo.textContent = 'Redo'
+  projectFiles.textContent = 'Project file'
+  run.className = 'graphRun'
+  title.before(undo, redo)
+  load.after(projectFiles)
+  function settings(el) {
+    const values = readPrompt(el)
+    if (Number.isNaN(values.seed)) values.seed = ''
+    return values
+  }
+  const number = (el) => el.value === '' ? '' : el.valueAsNumber
   const snapshot = () =>
     nodes().map((n) => ({
       id: +n.id,
@@ -78,24 +98,52 @@ export async function graph({
       y: n.pos_y,
       type: n.name,
       ...(modules[n.name].local || modules[n.name].hosted
-        ? readPrompt(node(n.id))
-        : { value: node(n.id).querySelector('select,input,textarea')?.value }),
+        ? settings(node(n.id))
+        : { value: node(n.id).querySelector('select,input:not([type=file]),textarea')?.value }),
       ...(n.name === 'print' ? { mix: Number(node(n.id).querySelector('[name=mix]').value) } : {}),
       ...(n.name === 'trim'
         ? {
-            from: node(n.id).querySelector('[name=from]').valueAsNumber,
-            to: node(n.id).querySelector('[name=to]').valueAsNumber,
+            from: number(node(n.id).querySelector('[name=from]')),
+            to: number(node(n.id).querySelector('[name=to]')),
           }
         : {}),
-      ...(n.name === 'wan' ? { seed: node(n.id).querySelector('[name=seed]').valueAsNumber } : {}),
+      ...(n.name === 'wan' ? { seed: number(node(n.id).querySelector('[name=seed]')) } : {}),
       parents: Object.values(n.inputs).map((p) => p.connections.map((c) => +c.node)),
     }))
   const progress = runProgress($('.graphDesk'), signal, () => execute(true), node)
-  let running = false
+  let running = false,
+    importing = false,
+    preview
+  let pendingImages = 0
+  function ready() {
+    mediaReady(mount)
+    if (pendingImages) throw Error('Wait for the selected picture to load.')
+  }
+  function showResult(id, canvas) {
+    const el = node(id)
+    if (typeof canvas === 'string') {
+      const output = el.classList.contains('graph-textOut')
+      showText(el.querySelector('.textSlot'), canvas, output ? download : undefined, sendPrompt)
+      flow.updateConnectionNodes('node-' + id)
+    } else if (canvas instanceof Blob) {
+      const actions = el.matches('.graph-videoOut,.graph-audioOut,.graph-relief')
+      players.show(id, el.querySelector('.mediaSlot'), canvas, actions)
+      flow.updateConnectionNodes('node-' + id)
+    } else {
+      canvas.style.aspectRatio = canvas.width + '/' + canvas.height
+      el.querySelector('canvas').replaceWith(canvas)
+      flow.updateConnectionNodes('node-' + id)
+    }
+    const fresh = el.querySelector('[data-fresh]')
+    if (fresh) fresh.disabled = false
+  }
   async function execute(allowGeneration = false) {
     if (running || signal.aborted) return false
     const controls = [mount, $('.graphTools'), $('.graphActions')]
-    let job = signal
+    preview?.abort()
+    const current = new AbortController()
+    preview = current
+    let job = AbortSignal.any([signal, current.signal])
     let failed = false
     try {
       const entries = snapshot()
@@ -104,43 +152,25 @@ export async function graph({
         for (const element of controls) element.inert = true
         job = progress.begin(entries)
       } else progress.clear()
-      mediaReady(mount)
+      ready()
       const rendered = await renderGraph({
         entries,
         sources,
         cache,
         runner,
         signal: job,
-        onStep: allowGeneration ? progress.step : undefined,
+        onStep: (entry, state, index, total) => {
+          if (allowGeneration) progress.step(entry, state, index, total)
+          // Undo rebuilds the cards, but reusable results must not be billed again.
+          if (state === 'Reused' && entry.type !== 'text' && !node(entry.id).querySelector(
+            'canvas[style], .textSlot pre, .mediaSlot :is(audio,video,button)',
+          )) showResult(entry.id, cache.get(entry.id).value)
+        },
         allowGeneration,
         note,
-        onUpdate: (id, canvas) => {
-          const el = node(id)
-          if (typeof canvas === 'string') {
-            const output = el.classList.contains('graph-textOut')
-            showText(
-              el.querySelector('.textSlot'),
-              canvas,
-              output ? download : undefined,
-              sendPrompt,
-            )
-            flow.updateConnectionNodes('node-' + id)
-          } else if (canvas instanceof Blob) {
-            const actions =
-              el.classList.contains('graph-videoOut') ||
-              el.classList.contains('graph-audioOut') ||
-              el.classList.contains('graph-relief')
-            players.show(id, el.querySelector('.mediaSlot'), canvas, actions)
-            flow.updateConnectionNodes('node-' + id)
-          } else {
-            canvas.style.aspectRatio = canvas.width + '/' + canvas.height
-            el.querySelector('canvas').replaceWith(canvas)
-            flow.updateConnectionNodes('node-' + id)
-          }
-          const fresh = el.querySelector('[data-fresh]')
-          if (fresh) fresh.disabled = false
-        },
+        onUpdate: showResult,
       })
+      if (current.signal.aborted) return false
       const format =
         typeof rendered[0] === 'string'
           ? rendered[0].length + ' characters'
@@ -151,6 +181,7 @@ export async function graph({
       layout.draw()
       return true
     } catch (e) {
+      if (current.signal.aborted) return false
       failed = true
       note(job.aborted ? 'Stopped. A submitted request may finish on the service.' : e.message)
       return false
@@ -201,6 +232,7 @@ export async function graph({
     cancel.onclick = () => panel.close()
     apply.onclick = () => {
       changes.forEach((change) => change())
+      history.commit()
       panel.close()
       execute()
     }
@@ -208,7 +240,7 @@ export async function graph({
     screen.append(panel)
     panel.showModal()
   }
-  function add(entry) {
+  function add(entry, source) {
     const { type, x, y, value } = entry
     const spec = modules[type]
     const id = flow.addNode(
@@ -271,6 +303,7 @@ export async function graph({
         signal,
         (blob) => {
           sources.set(id, blob)
+          history.commit()
           players.show(id, el.querySelector('.mediaSlot'), blob, false)
           execute()
         },
@@ -278,57 +311,93 @@ export async function graph({
       )
     }
     if (type === 'input') {
-      sources.set(id, flatten())
-      el.querySelector('.graph-input .drawflow_content_node > button').onclick = () =>
-        assets(async (src) => {
+      sources.set(id, source || flatten())
+      const select = async (src) => {
+        pendingImages++
+        try {
           const image = new Image()
           image.src = src
           await image.decode()
           if (signal.aborted || !el.isConnected) return
           sources.set(id, image)
-          execute()
-        })
+          history.commit()
+        } catch {
+          return note('Could not open that image. Choose another picture.')
+        } finally {
+          pendingImages--
+        }
+        execute()
+      }
+      const choose = el.querySelector('.drawflow_content_node > button')
+      choose.onclick = () => assets(select)
+      const imageFile = document.createElement('button')
+      imageFile.textContent = 'Upload'
+      imageFile.onclick = () => upload(select)
+      choose.after(imageFile)
     }
-    if (type === 'output')
-      el.querySelector('.drawflow_content_node > button').onclick = async () => {
+    if (type === 'output') {
+      const keepImage = el.querySelector('.drawflow_content_node > button')
+      keepImage.onclick = async () => {
         if (!(await execute()) || signal.aborted) return
         keep(cache.get(id).canvas.toDataURL(), 'Graph output')
         go('files')
       }
+      const png = document.createElement('button')
+      png.textContent = 'Download PNG'
+      png.onclick = async () => {
+        if (!(await execute()) || signal.aborted) return
+        cache.get(id).canvas.toBlob(blob => download(blob, 'workflow-' + id + '.png'))
+      }
+      keepImage.after(png)
+    }
     return id
   }
   let loading = false,
     appForm
-  function open(entries, savedLayout, savedForm) {
+  const view = () => ({ x: flow.canvas_x, y: flow.canvas_y, zoom: flow.zoom })
+  function position({ x, y, zoom }) {
+    flow.zoom = flow.zoom_last_value = zoom
+    flow.canvas_x = x
+    flow.canvas_y = y
+    flow.precanvas.style.transform =
+      'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
+    for (const n of nodes()) flow.updateConnectionNodes('node-' + n.id)
+  }
+  function open(entries, savedLayout, savedForm, savedView, media = new Map(), replay = false) {
     progress.clear(true)
     loading = true
-    players.clear()
-    flow.clear()
-    // Drawflow's clear removes cards but keeps both selection and the ID
-    // counter. Start from the same field IDs on every restore of this graph.
-    flow.node_selected = flow.connection_selected = null
-    flow.nodeId = 1
-    prompts.hidden = true
-    sources.clear()
-    cache.clear()
-    const ids = new Map(entries.map((n) => [n.id, add(n)]))
-    for (const n of entries)
-      n.parents.forEach(([pid], i) =>
-        flow.addConnection(ids.get(pid), ids.get(n.id), 'output_1', 'input_' + (i + 1)),
-      )
-    loading = false
-    for (const entry of entries) {
-      const local =
-        entry.type === 'recording' ? entry.sound : entry.type === 'clip' ? entry.video : undefined
-      if (local instanceof Blob) {
-        const id = ids.get(entry.id)
-        sources.set(id, local)
-        players.show(id, node(id).querySelector('.mediaSlot'), local, false)
+    try {
+      players.clear()
+      flow.clear()
+      flow.node_selected = flow.connection_selected = null
+      prompts.hidden = true
+      sources.clear()
+      if (!replay) cache.clear()
+      // Keep sparse card IDs stable across removals and history playback.
+      const ids = new Map()
+      for (const entry of entries) {
+        flow.nodeId = entry.id
+        const id = add(entry, media.get(entry.id))
+        ids.set(entry.id, id)
+        const local = media.get(entry.id)
+        if (local instanceof Blob) {
+          sources.set(id, local)
+          players.show(id, node(id).querySelector('.mediaSlot'), local, false)
+        }
       }
+      flow.nodeId = Math.max(0, ...ids.values()) + 1
+      for (const n of entries)
+        n.parents.forEach(([pid], i) => {
+          if (pid) flow.addConnection(ids.get(pid), ids.get(n.id), 'output_1', 'input_' + (i + 1))
+        })
+      layout.restore(savedLayout, ids)
+      appForm = savedForm
+      if (savedView) position(savedView)
+      else fit.click()
+    } finally {
+      loading = false
     }
-    layout.restore(savedLayout, ids)
-    appForm = portableForm(snapshot(), savedForm, { ids })
-    fit.click()
+    if (!replay) history.reset()
     execute()
   }
   function wire(source, target, index) {
@@ -400,8 +469,30 @@ export async function graph({
     execute()
   })
   flow.on('connectionRemoved', () => note('Graph changed · Run to validate'))
-  const title = $('[aria-label="Project name"]')
-  let projectId = routeData?.id ?? crypto.randomUUID()
+  let projectId = routeData?.id ?? crypto.randomUUID(),
+    shared = {}
+  function editing() {
+    return {
+      document: { name: title.value, entries: snapshot(), layout: layout.save(), form: appForm },
+      sources: new Map(sources),
+      view: view(),
+    }
+  }
+  const history = graphHistory({
+    undo, redo, signal, read: editing,
+    busy: () => running || importing || loading || pendingImages || !!mount.querySelector('input[type=file]:disabled'),
+    restore: ({ document: doc, view, sources }) => {
+      title.value = doc.name
+      open(doc.entries, doc.layout, doc.form, view, sources, true)
+    },
+  })
+  for (const event of ['nodeCreated', 'nodeMoved', 'nodeRemoved', 'connectionCreated', 'connectionRemoved'])
+    flow.on(event, () => { if (!loading) history.commit() })
+  for (const scope of [title, mount]) {
+    scope.addEventListener('input', history.input, { signal })
+    scope.addEventListener('change', history.commit, { signal })
+  }
+  $('.graphOrganize').addEventListener('click', history.commit, { signal })
   const configure = document.createElement('button')
   configure.textContent = 'App form'
   release.before(configure)
@@ -417,6 +508,7 @@ export async function graph({
         form: appForm,
         apply: (form) => {
           appForm = form
+          history.commit()
           note('Form applied. Save the project or create an app version.')
         },
       })
@@ -459,57 +551,103 @@ export async function graph({
       release.disabled = false
     }
   }
+  function projectRecord() {
+    ready()
+    const entries = draftEntries(snapshot())
+    for (const n of entries) {
+      if (n.type === 'input') n.image = processNode(n, [], sources.get(n.id)).toDataURL()
+      if (n.type === 'recording' && sources.has(n.id)) n.sound = sources.get(n.id)
+      if (n.type === 'clip' && sources.has(n.id)) n.video = sources.get(n.id)
+    }
+    return {
+      ...shared, id: projectId, name: title.value.trim() || 'Untitled workflow', entries,
+      form: draftForm(entries, appForm),
+      layout: layout.save(), view: view(), at: Date.now(),
+    }
+  }
   save.onclick = async () => {
+    save.disabled = true
     try {
-      mediaReady(mount)
-      const entries = portableGraph(snapshot())
-      for (const n of entries)
-        if (n.type === 'input') n.image = processNode(n, [], sources.get(n.id)).toDataURL()
-        else if (n.type === 'recording' && sources.get(n.id)) n.sound = sources.get(n.id)
-        else if (n.type === 'clip' && sources.get(n.id)) n.video = sources.get(n.id)
-      const name = title.value.trim() || 'Untitled workflow'
-      const project = {
-        name,
-        id: projectId,
-        entries,
-        form: portableForm(entries, appForm),
-        layout: layout.save(),
-        at: Date.now(),
-      }
-      await update(
-        projectsKey,
-        (rows = []) => [project, ...rows.filter((p) => p.id !== projectId)],
-        db,
-      )
+      const project = projectRecord()
+      await update(projectsKey, (rows = []) => [project, ...rows.filter((p) => p.id !== project.id)], db)
       await set('graph-v1', project, db)
       toast('Graph saved in this browser.')
     } catch (e) {
-      note(e.message)
+      note(e.name === 'QuotaExceededError' ? 'Storage full. Download a project file instead.' : e.message)
+    } finally {
+      save.disabled = false
     }
   }
-  async function restore(saved) {
+  async function restore(saved, file) {
+    if (importing || running) return
+    if (pendingImages || mount.querySelector('input[type=file]:disabled')) return note('Wait for your media to finish loading.')
+    importing = true
+    $('.graphDesk').inert = true
     try {
-      const record = saved || (await get('graph-v1', db))
-      const entries = Array.isArray(record) ? record : record?.entries
+      const record = file ? await readProject(file, signal) : saved || (await get('graph-v1', db))
+      const rows = Array.isArray(record) ? record : record?.entries
       if (signal.aborted) return
-      if (!entries) return note('Save a graph first.')
-      projectId = record.id || crypto.randomUUID()
-      title.value = record.name || 'Untitled workflow'
-      open(entries, record.layout, record.form)
-      const inputs = entries.filter((n) => n.type === 'input')
-      for (const [i, id] of [...sources.keys()]
-        .filter((id) => node(id).classList.contains('graph-input'))
-        .entries()) {
-        if (!inputs[i].image) continue
-        const image = new Image()
-        image.src = inputs[i].image
-        await image.decode()
-        if (signal.aborted) return
-        sources.set(id, image)
+      if (!rows) return note('Save a graph first.')
+      const entries = draftEntries(rows)
+      const form = draftForm(entries, record.form)
+      const media = new Map()
+      for (const entry of rows) {
+        if (entry.type === 'input' && entry.image) {
+          if (!/^data:image\/(png|webp|jpeg);base64,/.test(entry.image))
+            throw Error('Choose a project with local pictures.')
+          const image = new Image()
+          image.src = entry.image
+          await image.decode()
+          if (signal.aborted) return
+          media.set(entry.id, image)
+        }
+        if (entry.type === 'clip' && entry.video instanceof Blob) media.set(entry.id, entry.video)
+        if (entry.type === 'recording' && entry.sound instanceof Blob) media.set(entry.id, entry.sound)
       }
-      execute()
+      projectId = record.id || crypto.randomUUID()
+      const { sharedId, sharedRevision, sharedWorkspace } = record
+      shared = sharedId ? { sharedId, sharedRevision, sharedWorkspace } : {}
+      title.value = record.name || 'Untitled workflow'
+      open(entries, record.layout, form, projectView(record.view), media)
+      if (file) toast('Project opened as a new copy. Save it to keep it here.')
     } catch (e) {
       note(e.message)
+    } finally {
+      importing = false
+      if (!signal.aborted) $('.graphDesk').inert = false
+    }
+  }
+  const files = document.createElement('dialog')
+  files.className = 'graphPrompts graphArchive'
+  files.setAttribute('aria-label', 'Project file')
+  files.innerHTML = `<h2>Private project file</h2>
+    <p>Keep the steps, media, settings and notes together in a ZIP. Anyone with this file can see them. To share only the steps, use Save as app.</p>
+    <p>Opening a ZIP replaces the current edits. Save your work first.</p>
+    <input type="file" accept=".zip" aria-label="Project ZIP" hidden>
+    <div class="row"><button>Close</button><button>Open ZIP</button><button class="primary">Download ZIP</button></div>`
+  screen.append(files)
+  const [cancel, choose, pack] = files.querySelectorAll('button')
+  const picker = files.querySelector('input')
+  projectFiles.onclick = () => files.showModal()
+  cancel.onclick = () => files.close()
+  choose.onclick = () => picker.click()
+  picker.onchange = () => {
+    const file = picker.files[0]
+    if (!file) return
+    picker.value = ''
+    files.close()
+    restore(null, file)
+  }
+  pack.onclick = async () => {
+    pack.disabled = true
+    try {
+      const archive = await archiveProject(projectRecord())
+      if (!signal.aborted) download(archive, 'workflow.zip')
+    } catch (e) {
+      note(e.message)
+    } finally {
+      pack.disabled = false
+      files.close()
     }
   }
   minus.onclick = () => flow.zoom_out()
@@ -547,25 +685,29 @@ export async function graph({
         ? modes.getBoundingClientRect().right - mount.getBoundingClientRect().left + 8
         : 0
     const bottom = $('.graphActions').offsetHeight + 70 + ($('.runProgress').hidden ? 0 : 55)
-    flow.zoom = flow.zoom_last_value = Math.max(
+    const zoom = Math.max(
       0.28,
       Math.min(1, (mount.clientWidth - side) / w, (mount.clientHeight - top - bottom) / h),
     )
-    flow.canvas_x = (mount.clientWidth + side - w * flow.zoom) / 2 - x * flow.zoom
-    flow.canvas_y = top - y * flow.zoom
-    flow.precanvas.style.transform =
-      'translate(' + flow.canvas_x + 'px,' + flow.canvas_y + 'px) scale(' + flow.zoom + ')'
-    for (const n of items) flow.updateConnectionNodes('node-' + n.id)
+    position({
+      x: (mount.clientWidth + side - w * zoom) / 2 - x * zoom,
+      y: top - y * zoom,
+      zoom,
+    })
   }
   load.onclick = () => restore()
+  history.reset()
   if (routeData) await restore(routeData)
   else if (params.get('blank') === '1')
     note('Start with an image input or a generator. Connect steps by dragging between ports.')
   else open(starterGraph)
   if (signal.aborted) return
+  const size = () => [mount.clientWidth, mount.clientHeight].join('x')
+  let previousSize = size()
   const observer = new ResizeObserver(() => {
-    $('.runProgress').style.bottom = $('.graphActions').offsetHeight + 70 + 'px'
-    fit.click()
+    $('.runProgress').style.bottom = actions.offsetHeight + 70 + 'px'
+    if (previousSize !== size()) fit.click()
+    previousSize = size()
   })
   observer.observe(mount)
   observer.observe($('.graphActions'))
