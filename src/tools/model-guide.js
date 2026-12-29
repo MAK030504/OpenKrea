@@ -33,6 +33,19 @@ export function modelGuide({
         : navigator.userAgentData?.platform || navigator.platform,
     )
   const close = () => $('settings').close()
+  const catalog = document.createElement('div')
+  catalog.className = 'imagineShortcut'
+  catalog.innerHTML = `<a href="#imagineart?kind=image">ImagineArt models · Paid key</a>
+    <a href="#rates?kind=image" target="_blank" rel="noopener noreferrer">Compare rates ↗</a>`
+  catalog.firstElementChild.onclick = event => {
+    close()
+    const image = $('imagineImage')
+    if (image) {
+      event.preventDefault()
+      image.click()
+    }
+  }
+  $('modelList').after(catalog)
   function reset() {
     waitingForLauncher = false
     review = false
@@ -100,6 +113,7 @@ export function modelGuide({
     $('automaticChoice').setAttribute('aria-pressed', automatic)
     $('manualChoice').setAttribute('aria-pressed', !automatic)
     $('modelList').hidden = automatic
+    catalog.hidden = automatic || document.body.dataset.tool === 'imagineart'
     if (choice) $('friendlyModel').value = choice
     $('modelConnection').textContent = status ? 'Local app connected' : 'Browser ready'
     $('guidedName').textContent = name

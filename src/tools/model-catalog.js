@@ -71,6 +71,22 @@ export function estimate(rate, count) {
   }).format(+rate * count)
 }
 
+// The original text-only route and hosted nodes both use ImagineArt 1.5.
+// Load the rates file only when someone chooses that paid model.
+let published, loading
+export function imagineImageRate() {
+  return loading ??= import('../../rates/rates.json', { with: { type: 'json' } })
+    .then(({ default: snapshot }) => {
+      const model = snapshot.models.find(item => item.id === 'imagineart-1.5')
+      const offer = model?.providers.find(item => item.provider === 'ImagineArt' &&
+        item.unit === 'image' && !item.mode && !item.resolution)
+      if (offer?.date && estimate(String(offer.usd), 1))
+        published = { rate: String(offer.usd), date: offer.date }
+      return published
+    })
+    .catch(() => undefined)
+}
+
 // A provider's subscription or a negotiated rate cannot be inferred from a key.
 export function planReview(box, provider) {
   const rate = box.querySelector('[data-rate]')
@@ -83,8 +99,11 @@ export function planReview(box, provider) {
     try { rate.value = sessionStorage.getItem('rate/' + provider) || '' } catch {}
   }
   function update() {
-    const total = estimate(rate.value, count.valueAsNumber)
-    output.textContent = total ? 'Your estimate for ' + count.value + ' · ' + total :
+    const listed = provider === 'imagineart' && !rate.value && published
+    rate.placeholder = listed ? listed.rate : ''
+    const total = estimate(listed ? listed.rate : rate.value, count.valueAsNumber)
+    const basis = listed ? 'ImagineArt price on ' + listed.date : 'Your estimate'
+    output.textContent = total ? basis + ' for ' + count.value + ' · ' + total :
       'Enter your provider’s price per image and a whole number of images.'
     try {
       if (estimate(rate.value, 1)) sessionStorage.setItem('rate/' + provider, rate.value)
@@ -93,10 +112,16 @@ export function planReview(box, provider) {
   }
   rate.oninput = count.oninput = update
   update()
+  if (provider === 'imagineart' && !published) imagineImageRate().then(() => {
+    if (box.dataset.provider === provider) update()
+  })
 }
 export function imageCharge(provider) {
   let rate
   try { rate = estimate(sessionStorage.getItem('rate/' + provider), 1) } catch {}
+  if (provider === 'imagineart' && !rate && published)
+    return 'ImagineArt 1.5 · ' + estimate(published.rate, 1) + ' per image on ' + published.date +
+      '. Your provider sets the final price.'
   return rate ? 'Your estimate for one image is ' + rate + '. Your provider sets the final price.' :
     'One image request. Check your plan for the price.'
 }

@@ -322,7 +322,7 @@ export const releaseKey = 'workflow-apps-v1'
 export function promptControls(el, n, cache, discard) {
   el.querySelector('textarea').value = n.value || ''
   if (n.type === 'hosted') {
-    el.querySelector('[name=hostedModel]').value = n.provider || 'fal'
+    el.querySelector('[name=hostedModel]').value = n.provider || 'imagineart'
     const fresh = el.querySelector('[data-fresh]')
     if (!cache) return fresh.remove()
     fresh.onclick = () => {

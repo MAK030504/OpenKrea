@@ -24,6 +24,14 @@ export const catalog = [
     'comfyui',
     'v1-5-pruned-emaonly.safetensors',
   ],
+  [
+    hostedImages.imagineart.model,
+    'image',
+    hostedImages.imagineart.name,
+    'Text to image',
+    2,
+    'imagineart',
+  ],
   [hostedImages.fal.model, 'image', hostedImages.fal.name, 'Text to image', 10, 'fal'],
   [
     hostedImages.replicate.model,
@@ -32,14 +40,6 @@ export const catalog = [
     'Text to image',
     15,
     'replicate',
-  ],
-  [
-    hostedImages.imagineart.model,
-    'image',
-    hostedImages.imagineart.name,
-    'Text to image',
-    2,
-    'imagineart',
   ],
   ['Wan 2.2 · 14B', 'film', 'fal', 'Text to video', 4],
   ['Wan 2.2 · 5B', 'animate', 'fal', 'Animate a photo', 6],
@@ -180,10 +180,12 @@ export function discover({ screen, $, ico, openTool, state, assets, signal }) {
   const toolbar = document.createElement('div')
   toolbar.className = 'modelSearch'
   toolbar.innerHTML = `<label>${ico(Search)}<input type="search" aria-label="Model or provider" placeholder="Model or provider"></label>
-    <select aria-label="Model provider"><option value="">All providers</option><option>Browser</option><option>ComfyUI</option><option>fal</option><option>Replicate</option><option>ImagineArt</option></select>
+    <select aria-label="Model provider"><option value="">All providers</option><option>Browser</option><option>ComfyUI</option><option>ImagineArt</option><option>fal</option><option>Replicate</option></select>
     <select aria-label="Output type"><option value="">All outputs</option><option value="image">Images</option><option value="video">Video</option><option value="speech">Speech</option><option value="mesh">3D</option></select>
     <select aria-label="Model cost"><option value="">All costs</option><option value="local">No provider fee</option><option value="paid">Paid with key</option></select>
-    <a href="#home?catalog=all">All models ↗</a>`
+    <a href="#home?catalog=all">All models ↗</a>
+    <a href="#imagineart?kind=image" data-imagine>ImagineArt models · Paid key</a>
+    <a href="#rates?kind=image" data-rates>Compare rates ↗</a>`
   shelves.append(toolbar)
   const videos = shelf('Generate and edit clips', 'clip tools')
   const images = shelf('Turn words into pictures', 'picture tools')
@@ -211,6 +213,13 @@ export function discover({ screen, $, ico, openTool, state, assets, signal }) {
   }
   function filter() {
     const term = input.value.trim().toLowerCase()
+    const task = output.value || 'image'
+    const imagine = toolbar.querySelector('[data-imagine]')
+    const rates = toolbar.querySelector('[data-rates]')
+    rates.hidden = !['image', 'video'].includes(task) || cost.value === 'local'
+    imagine.hidden = rates.hidden || (provider.value && provider.value !== 'ImagineArt')
+    imagine.href = '#imagineart?kind=' + task
+    rates.href = '#rates?kind=' + task
     for (const group of [videos, images, rest]) group.replaceChildren()
     const all = complete || term || output.value || cost.value
     for (const { entry, info, local } of search({

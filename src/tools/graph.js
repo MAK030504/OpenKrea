@@ -511,11 +511,18 @@ export async function graph({
   mediaPicker.setAttribute('aria-label', 'Media nodes')
   mediaPicker.innerHTML = `<div class="row"><b>Media steps</b><button>Close</button></div>
     <p>Connect matching colors, then choose Run graph.</p>
+    <div class="row"><strong>Paid · ImagineArt key</strong>
+      <a href="#rates?kind=image&q=imagineart-1.5" target="_blank" rel="noopener noreferrer">Rates ↗</a></div>
+    <button data-imagine>+ ImagineArt 1.5</button>
     <div class="row"><strong>Paid · Requires a fal key</strong><button data-provider>Model setup</button></div>
     <section data-paid aria-label="Paid steps"></section>
     <p>On this device · First use may download 124 MB for Speech, 367 MB for Local writer or 4.6 MB for Find subject. Set up Wan in Video.</p>
     <section data-local aria-label="On this device"></section>`
   mediaPicker.querySelector('button').onclick = () => mediaPicker.close()
+  mediaPicker.querySelector('[data-imagine]').onclick = () => {
+    mediaPicker.close()
+    create('hosted')
+  }
   mediaPicker.querySelector('[data-provider]').onclick = () => {
     mediaPicker.close()
     runner.pair('fal')

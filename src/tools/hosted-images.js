@@ -1,9 +1,11 @@
+import { imageCharge, imagineImageRate } from './model-catalog.js'
+
 // The runner owns the adapter URLs and credentials. A saved workflow can only
 // choose one of the public identifiers below and supply an ordinary prompt.
 export const hostedImages = Object.freeze({
+  imagineart: { name: 'ImagineArt', model: 'ImagineArt 1.5' },
   fal: { name: 'fal', model: 'FLUX.1 Schnell' },
   replicate: { name: 'Replicate', model: 'FLUX.1 Schnell' },
-  imagineart: { name: 'ImagineArt', model: 'ImagineArt 1.5' },
 })
 
 export function hostedLabel(provider) {
@@ -11,6 +13,53 @@ export function hostedLabel(provider) {
     throw Error('Choose a supported hosted image model.')
   const { name, model } = hostedImages[provider]
   return name + ' · ' + model
+}
+
+// Keep media and prompts in this tab. Only ImagineArt's review screen
+// may submit a request. Price comparisons open without replacing the editor.
+export function imagineShortcut({ openTool, toast, signal }, kind, action, read = () => ({})) {
+  const row = document.createElement('div')
+  row.className = 'imagineShortcut'
+  const button = document.createElement('button')
+  button.type = 'button'
+  const rates = document.createElement('a')
+  rates.target = '_blank'
+  rates.rel = 'noopener noreferrer'
+  rates.textContent = 'Rates ↗'
+  row.append(button, rates)
+  function configure(next, label) {
+    kind = next
+    button.textContent = label + ' · Paid key'
+    button.title = 'Choose a model and review the price. An ImagineArt key is required to send.'
+    const category = kind === 'upscale' ? 'enhance' : kind === 'video-upscale' ? 'upscale' : kind
+    rates.href = '#rates?kind=' + category
+  }
+  configure(kind, action)
+  button.onclick = async () => {
+    const task = kind
+    button.disabled = true
+    try {
+      const input = await read()
+      if (!input || signal.aborted) return
+      let file = input.source
+      if (file instanceof HTMLCanvasElement) {
+        file = await new Promise(resolve => input.source.toBlob(resolve))
+        if (!file) throw Error('Could not prepare the picture. Try a smaller image.')
+      }
+      if (signal.aborted) return
+      const size = typeof file === 'string' && file.startsWith('data:image/')
+        ? (file.length - file.indexOf(',') - 1) * 3 / 4 - (file.endsWith('==') ? 2 : file.endsWith('=') ? 1 : 0)
+        : file?.size
+      if (size > 11 * 1024 ** 2)
+        throw Error('Choose a smaller picture. ImagineArt accepts up to 11 MiB of local files.')
+      openTool('imagineart', { prompt: '', ...input, kind: task, source: file })
+    } catch (error) {
+      if (!signal.aborted) toast(error.message)
+    } finally {
+      button.disabled = false
+    }
+  }
+  return { row, button, configure }
 }
 
 export function rateLabel(price, seconds) {
@@ -24,6 +73,11 @@ export function rateLabel(price, seconds) {
 }
 export async function reviewHosted({ provider, prompt, id, index, count, signal, endpoint, price, attachments }) {
   signal.throwIfAborted()
+  if (provider === 'imagineart' && !price) {
+    await imagineImageRate()
+    signal.throwIfAborted()
+    price = imageCharge(provider) + ' The original result and prompt will be saved in Files in this browser.'
+  }
   const label = endpoint || hostedLabel(provider)
   const dialog = document.createElement('dialog')
   dialog.className = 'hostedReview'
@@ -42,6 +96,14 @@ export async function reviewHosted({ provider, prompt, id, index, count, signal,
   dialog.querySelector('strong').textContent = label
   dialog.querySelector('pre').textContent = prompt
   if (price) dialog.querySelectorAll('p')[1].textContent = price
+  if (provider === 'imagineart') {
+    const rates = document.createElement('a')
+    rates.href = '#rates?kind=image&q=imagineart-1.5'
+    rates.target = '_blank'
+    rates.rel = 'noopener noreferrer'
+    rates.textContent = 'Compare ImagineArt rates ↗'
+    dialog.querySelector('.row').before(rates)
+  }
   if (attachments) {
     dialog.querySelector('p').textContent = 'These connected inputs will be uploaded to fal.'
     for (const [kind, value] of Object.entries(attachments)) {

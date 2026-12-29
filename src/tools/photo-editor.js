@@ -1,4 +1,5 @@
 import { studioShortcuts } from './studio-shortcuts.js'
+import { imagineShortcut } from './hosted-images.js'
 import { saveView } from './save-view.js'
 import { get, set } from 'idb-keyval'
 import { palette } from './color-samples.js'
@@ -103,6 +104,10 @@ export async function photoEditor({
   const canvas = $('result'),
     before = $('before'),
     status = $('editStatus')
+  const imagine = imagineShortcut({ openTool, toast, signal }, 'edit', 'Edit with ImagineArt', () => ({
+    source: canvas, prompt: $('editPrompt').value.trim(),
+  }))
+  screen.querySelector('.photoPanel > .row').after(imagine.row)
   const fields = [...screen.querySelectorAll('[data-edit]')]
   const values = () =>
     Object.fromEntries(fields.map((el) => [el.id, el.type === 'range' ? +el.value : el.value]))

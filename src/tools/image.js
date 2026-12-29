@@ -1,5 +1,6 @@
 import { get, keys, set } from 'idb-keyval'
 import { editHistory } from './edit-history.js'
+import { imagineShortcut } from './hosted-images.js'
 import { studioShortcuts } from './studio-shortcuts.js'
 import { recordTime } from './model-catalog.js'
 import { localModels } from './model-choice.js'
@@ -150,6 +151,16 @@ export function imageView({
         : dimensions(state.aspect, 1024)
   const mixed = () =>
     blendReferences(images, pixel() ? dimensions(state.aspect, 1024) : size(), state.mix)
+  const imagine = imagineShortcut({ openTool, toast, signal }, 'image', 'Create with ImagineArt', () => {
+    const text = description.value.trim()
+    return {
+      prompt: text && !pixel() ? promptWithStyle(text, state.style) : text,
+      source: state.refs.length === 2 ? mixed() : state.refs[0],
+      ratio: $('imageAspect').value,
+    }
+  })
+  imagine.button.id = 'imagineImage'
+  description.before(imagine.row)
   function readSeed() {
     if (!$('imageSeed').checkValidity()) throw Error('Choose an integer from 0 to 2147483647.')
     return state.seed === '' ? randomSeed() : +state.seed
@@ -402,6 +413,9 @@ export function imageView({
   function refresh() {
     updateHistory()
     const hasRefs = !!state.refs.length
+    imagine.configure(hasRefs ? 'edit' : 'image', !hasRefs ? 'Create with ImagineArt'
+      : state.refs.length === 2 ? 'Edit mix with ImagineArt' : 'Edit original with ImagineArt')
+    imagine.button.disabled = busy || runnerBusy || (hasRefs && !ready)
     const provider = runner.mode()
     $('currentModel').textContent = pixel()
       ? 'Mini Pixel Art'
@@ -435,7 +449,7 @@ export function imageView({
         ? 'Remove image prompts or switch models. Mini Pixel Art uses text only.'
         : '16 × 16 · First 12 English words · Free in your browser · Up to 36 MB'
       : hasRefs && !local()
-        ? 'Choose a local model or Colab for image prompts. You can also edit or download this mix.'
+        ? 'Edit with an ImagineArt key, or choose a local model or Colab to redraw this mix.'
         : cloud()
           ? 'Text only · One paid request per confirmation'
           : local()

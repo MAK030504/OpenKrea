@@ -7,6 +7,42 @@
   margin-bottom: 18px;
   color: #bdbdc3;
 }
+.imagineShortcut {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.imagineShortcut > button,
+.intro .imagineShortcut > button {
+  min-height: 34px;
+  height: auto;
+  padding: 7px 11px;
+  border: 1px solid #42485e;
+  border-radius: 12px;
+  color: #edf1ff;
+  background: #272e44;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.imagineShortcut > button:hover:not(:disabled) {
+  background: #333e5d;
+}
+.imagineShortcut > a,
+#settings .imagineShortcut > a,
+.hostedReview a {
+  color: #b7ceff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.imageComposer .imagineShortcut {
+  margin: 0 0 8px;
+}
+.intro .imagineShortcut {
+  margin: 16px 28px;
+}
 #imageSessions :is(button, select),
 .groupHeader button {
   font-size: 12px;

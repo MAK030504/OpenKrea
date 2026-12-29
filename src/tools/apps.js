@@ -647,6 +647,12 @@ export async function apps(ctx) {
         ' hosted image ' +
         (paid === 1 ? 'node' : 'nodes') +
         '. Each new image requires a provider key. Review the prompt before confirming each paid request. Unchanged image requests reuse this session’s results.'
+      const rates = document.createElement('a')
+      rates.href = '#rates?kind=image'
+      rates.target = '_blank'
+      rates.rel = 'noopener noreferrer'
+      rates.textContent = 'Compare image rates ↗'
+      warning.append(' ', rates)
       button.before(warning)
       result.textContent =
         'Review your prompts, then run the app. Edits do not change the saved version.'

@@ -6,11 +6,22 @@ import { storeVersion, showHistory, restoreImage } from './enhance-history.js'
 import { compareSlider } from '../local/vendor/enhancer/compare.js'
 import { enhanceView } from './enhance-view.js'
 import { saveView } from './save-view.js'
+import { imagineShortcut } from './hosted-images.js'
 import './enhance.css'
 
 export async function startEnhancer(ctx, example) {
   const { screen, openAsset, signal } = ctx
   const intro = screen.querySelector('.enhance-photo')
+  const imagine = imagineShortcut(ctx, 'upscale', 'Upscale with ImagineArt')
+  intro.querySelector(':scope > small').after(imagine.row)
+  const menu = screen.querySelector('.videoModels')
+  const paid = document.createElement('button')
+  paid.textContent = 'ImagineArt · Image Enhance · Paid key'
+  paid.onclick = () => {
+    menu.close()
+    imagine.button.click()
+  }
+  menu.querySelector('.row').after(paid)
   intro.insertAdjacentHTML('beforeend',
     '<button id="tryEnhance">Try example</button><button id="resumeEnhance" hidden>Saved edits</button>')
   intro.querySelector('#tryEnhance').onclick = () => openAsset('enhancer', example)
@@ -47,6 +58,11 @@ export async function enhancer(ctx, src) {
   const edit = screen.querySelector('.properties fieldset')
   const shelf = screen.querySelector('.enhanceHistory')
   const scale = $('scale'), model = $('enhanceModel')
+  const imagine = imagineShortcut(ctx, 'upscale', 'Upscale original with ImagineArt', () => ({
+    source: src,
+    scale: ['2×', '4×', '8×'].includes(scale.value) ? scale.value.slice(0, -1) : undefined,
+  }))
+  screen.querySelector('.properties h2').after(imagine.row)
   const detail = $('enhanceDetail'), detailInfo = $('detailInfo')
   const stop = $('stopEnhance')
   const change = (next) => { if (!signal.aborted) openAsset('enhancer', next) }
@@ -113,6 +129,7 @@ export async function enhancer(ctx, src) {
       : canDouble ? 'Free · Runs here in your browser.' : 'Use a source up to 2,048 px per side for AI 2×.'
     scale.disabled = !!layers.ai || !!pending
     model.disabled = !!pending
+    imagine.button.disabled = !!active || !!pending
     for (const id of ['detailPrompt', 'scene', 'likeness', 'denoiseDetail']) $(id).disabled = !!pending
     stop.hidden = active ? !!active.finishing : !pending
     stop.textContent = pending || (active && paid && active.paid) ? 'Request fal cancellation' : 'Stop'
