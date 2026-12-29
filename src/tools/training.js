@@ -38,7 +38,8 @@ export function training(ctx) {
       <button type="button" id="clearTraining">New set</button></div>
     <small>Versions include all media and captions in this browser. Training also saves a version.</small>
     <label><input type="checkbox" name="rights" required> I have permission to upload and train on all these files.</label>
-    <small>Training needs your paid fal account. The files and captions leave this device only after confirmation.</small>
+    <small>Training needs your paid fal account. The files and captions leave this device only after confirmation.
+      <a id="trainingPrice" target="_blank" rel="noreferrer">Check the current price on fal ↗</a></small>
     <button class="primary" type="submit">Review paid training →</button>
     <button type="button" id="pairMedia">Set up fal</button>
     </fieldset><button type="button" id="stopTrainingUpload" hidden>Stop upload</button><output role="status" id="trainingStatus"></output>`
@@ -70,11 +71,14 @@ export function training(ctx) {
   function restore(project) {
     field('model').value = project.model
     $('videoTrainingOptions').hidden = $('videoSteps').hidden = $('videoSteps').disabled = !video()
+    $('trainingPrice').href = 'https://fal.ai/models/fal-ai/' +
+      (video() ? 'ltx23-trainer-v2/t2v' : 'flux-lora-fast-training')
     field('dataset').accept = video() ? 'video/mp4,video/quicktime' : 'image/png,image/jpeg,image/webp'
     field('dataset').setAttribute('aria-label', video() ? 'Choose training clips' : 'Choose training pictures')
     $('trainingLimits').textContent = (video()
       ? '3–30 MP4 or MOV clips · 125 MB total. Aim for at least ten clips. Sound will also be uploaded.'
-      : '3–30 PNG, JPEG or WebP pictures · 10 MB total.') + ' Each new selection replaces the set.'
+      : '3–30 PNG, JPEG or WebP pictures · 10 MB total. Aim for four or more pictures.') +
+      ' Each new selection replaces the set.'
     for (const key of ['title', 'trigger', 'steps', ...videoSettings])
       if (key in project) field(key).value = project[key]
     items = project.items
@@ -246,10 +250,14 @@ export function training(ctx) {
     const format = clips ? ' clips including their audio' : ' pictures'
     const details = clips ? 'LTX 2.3 · ' + project.ratio + ' · ' + project.resolution +
       ' · rank ' + project.rank + ' · learning rate ' + project.learningRate : 'FLUX'
-    if (!confirm('Send ' + project.items.length + format + ', captions and trigger “' + trigger +
+    const count = project.items.filter(item => item.caption.trim()).length
+    const notes = count ? ', ' + count + (count === 1 ? ' caption' : ' captions') : ''
+    if (!confirm('Send ' + project.items.length + format + notes + ' and trigger “' + trigger +
         '” to fal for ' + steps + ' training steps with ' + details +
         '? This is a paid request. Check fal for the current cost.')) return
+    field('rights').checked = false
     const version = await saveVersion(project)
+    signal.throwIfAborted()
     let receipt
     if (clips) {
       const controller = new AbortController()
@@ -284,7 +292,6 @@ export function training(ctx) {
         { version, title, trigger, steps })
     }
     status.textContent = 'Submitted · ' + receipt.requestId
-    field('rights').checked = false
   })
   return Promise.all([jobs.refresh(), showVersions()])
 }

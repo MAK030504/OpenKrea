@@ -6,6 +6,10 @@ import { downloadResult } from './provider-result.js'
 // resumed by provider ID. A status check never repeats a paid submission.
 const keyFor = (kind) => kind === 'train' ? 'jobs-train' : 'jobs-video-styles'
 const modelName = (job) => job.kind === 'train' ? 'FLUX' : 'LTX 2.3'
+const labels = {
+  IN_PROGRESS: 'Running', IN_QUEUE: 'Waiting in line', COMPLETED: 'Ready',
+  FAILED: 'Failed', CANCELED: 'Cancelled', CANCELLED: 'Cancelled', EXPIRED: 'Expired',
+}
 const storeJob = (job, db) => update(keyFor(job.kind), (items = []) => [
   job, ...items.filter((old) => old.requestId !== job.requestId),
 ], db)
@@ -15,6 +19,15 @@ export function trainingJobs(ctx, reopen) {
   const list = $('mediaJobs')
   let generation = 0
   const checking = new Set()
+  const pending = new Map()
+  const timer = setInterval(() => {
+    if (document.hidden || !runner.hostedReady('fal')) return
+    for (const check of pending.values()) void check()
+  }, 10_000)
+  signal.addEventListener('abort', () => {
+    clearInterval(timer)
+    pending.clear()
+  }, { once: true })
   const guard = (fn) => async (event) => {
     const button = event.currentTarget
     button.disabled = true
@@ -68,11 +81,15 @@ export function trainingJobs(ctx, reopen) {
     const title = document.createElement('h3')
     title.textContent = [job.title, modelName(job), job.trigger, job.steps ? job.steps + ' steps' : job.prompt].filter(Boolean).join(' · ')
     const status = document.createElement('output')
-    const position = Number.isInteger(job.position) ? ' · Queue position ' + job.position : ''
-    status.textContent = job.status + position + ' · ' + job.requestId
+    const position = job.status === 'IN_QUEUE' && Number.isInteger(job.position)
+      ? ' · Queue position ' + job.position : ''
+    status.textContent = (labels[job.status] || job.status) + position
+    const details = document.createElement('details')
+    details.innerHTML = '<summary>Job details</summary><output></output>'
+    details.lastChild.textContent = job.status + ' · ' + job.requestId
     const actions = document.createElement('div')
     actions.className = 'row'
-    row.append(title, status, actions)
+    row.append(title, status, details, actions)
     function action(label, fn) {
       const button = document.createElement('button')
       button.type = 'button'
@@ -113,24 +130,43 @@ export function trainingJobs(ctx, reopen) {
       }
       return row
     }
-    async function run(command) {
+    if (['FAILED', 'CANCELED', 'CANCELLED', 'EXPIRED'].includes(job.status)) {
+      status.textContent += ' · Check this job on fal before training again.'
+      return row
+    }
+    const cancelling = job.cancelRequested || job.status === 'Cancellation requested'
+    if (cancelling && job.status !== 'Cancellation requested') status.textContent += ' · Cancellation requested'
+    async function run(command, automatic = false) {
       if (!runner.hostedReady('fal')) return runner.pair('fal')
       if (checking.has(job.requestId)) return
       checking.add(job.requestId)
+      actions.inert = true
       try {
-        status.textContent = (command === 'status' ? 'Checking fal…' : 'Requesting cancellation…') +
+        if (!automatic) status.textContent = (command === 'status' ? 'Checking fal…' : 'Requesting cancellation…') +
           ' · ' + job.requestId
-        const result = await runner.media({ action: command, requestId: job.requestId, kind: job.kind })
-        await storeJob({ ...job, ...result }, db)
-        await refresh()
+        const result = await runner.media({ action: command, requestId: job.requestId, kind: job.kind },
+          command === 'status' ? signal : undefined)
+        if (automatic && job.status === result.status && job.position === result.position && !result.url) return
+        const next = { ...job, ...result, position: result.position, cancelRequested: cancelling || command === 'cancel' }
+        await storeJob(next, db)
+        if (signal.aborted || !row.isConnected) return
+        // Updating only this job keeps another job's clip prompt and preview intact.
+        pending.delete(job.requestId)
+        const updated = jobRow(next, versions)
+        updated.querySelector('details').open = details.open
+        row.replaceWith(updated)
       } catch (error) {
+        if (signal.aborted || !row.isConnected) return
+        pending.delete(job.requestId)
         status.textContent = [job.requestId, error.message, 'Check fal before starting again.'].join(' · ')
       } finally {
+        actions.inert = false
         checking.delete(job.requestId)
       }
     }
     action('Check status', () => run('status'))
-    action('Request cancellation', () => run('cancel'))
+    if (!cancelling) action('Request cancellation', () => run('cancel'))
+    pending.set(job.requestId, () => run('status', true))
     return row
   }
   async function refresh() {
@@ -140,6 +176,7 @@ export function trainingJobs(ctx, reopen) {
     const versions = new Set(saved.map((entry) => entry.id))
     const jobs = [...images, ...video].sort((a, b) => (b.created || 0) - (a.created || 0))
     if (signal.aborted || generation !== revision) return
+    pending.clear()
     list.replaceChildren(...jobs.map((entry) => jobRow(entry, versions)))
     if (!jobs.length) list.textContent = 'Submitted jobs will appear here. Reopen a saved set to train again.'
   }
