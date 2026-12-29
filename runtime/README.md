@@ -47,20 +47,23 @@ The helper accepts JSON up to 16 MiB including base64 encoding. The media route 
 
 ## How it chooses
 
-The runner reads the first ComfyUI device or checks Apple Silicon and NVIDIA hardware locally. It prefers a compatible installed catalogue model. For a new download it checks disk space, including at least 1 GB of headroom.
+**Use the best model for my computer** checks whether [Z-Image Turbo](workflows/README.md) fits. This Apache-2.0 model is the automatic choice for local pictures. An existing installation takes priority. A new installation needs 14 GB of free space for the three files and working room. Review the size before starting. On smaller devices, try a browser tool or choose a model manually.
 
-| Image model | Download | Dedicated GPU | Apple unified memory | Start at |
+| Image model | Download | Dedicated GPU + system memory | Apple unified memory | Start at |
 | --- | ---: | ---: | ---: | ---: |
-| [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | 7 GB | 8 GiB | 24 GiB | 1024 px |
-| [SD 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | 4.3 GB | 4 GiB | 16 GiB | 512 px |
+| [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) | 12.2 GB | 8 GiB + 16 GiB | 24 GiB | 512 px |
+| [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) · manual, restricted | 7 GB | 8 GiB + 8 GiB | 24 GiB | 1024 px |
+| [SD 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) · manual, restricted | 4.3 GB | 4 GiB + 8 GiB | 16 GiB | 512 px |
 
-These thresholds estimate fit at batch one. Dedicated GPUs also require 8 GiB of system memory for an automatic recommendation. Close other GPU apps or lower resolution if memory runs out. You can supply your own SD-compatible checkpoint. A matching filename alone cannot verify an existing file.
+These estimates assume one image at a time. The runner reads the first device in ComfyUI or checks for Apple Silicon and NVIDIA hardware locally. If memory runs out, close other GPU apps and try a smaller image. Review the separate OpenRAIL use restrictions before choosing either Stable Diffusion model.
 
-The [Hugging Face JavaScript client](https://github.com/huggingface/huggingface.js) downloads a pinned revision. The helper checks length and SHA-256 before publishing the file, preserving existing files. Model licences apply separately. Remove an unwanted checkpoint from ComfyUI's checkpoints folder after stopping jobs.
+The [installer](pack-install.mjs) uses [Hugging Face Hub](https://github.com/huggingface/huggingface.js) to download files from pinned revisions. It checks the byte count and SHA-256 before making each new file available. A name match alone cannot verify files you added yourself.
+
+For local video see [Wan setup and downloads](workflows/VIDEO.md). The compact pack needs the optional ComfyUI-GGUF extension. A successful image check does not verify video support.
 
 ## Provider keys and static hosting
 
-**Use your own account without typing commands.** In the extracted studio ZIP open **Start with provider** (`.command` on Mac, `.cmd` on Windows or `.sh` on Linux). Close a previous local studio window first. Pick fal, Replicate or ImagineArt with the arrow keys and press Enter. Paste your API key into the masked launcher prompt. Escape cancels before the app starts. Leave that window open, then choose the matching provider in the app. Starting the app does not check credits, verify a key or submit a job. Provider fees apply when you run a model.
+**Use your own account.** Older downloads may lack the provider shortcut or automatic model setup. Check the release notes or follow the source instructions above. If your ZIP includes **Start with provider**, open that shortcut (`.command` on Mac, `.cmd` on Windows or `.sh` on Linux). Close a previous local studio window first. Pick fal, Replicate or ImagineArt with the arrow keys and press Enter. Paste your API key into the masked launcher prompt. Escape cancels before the app starts. Leave that window open, then choose the matching provider in the app. Starting the app does not check credits, verify a key or submit a job. Provider fees apply when you run a model.
 
 The launcher uses [Clack](https://github.com/bombshell-dev/clack) (MIT). The key goes to the local runner for this session. The launcher does not write it to a settings file, a URL or the browser. Quit the launcher to end this session. The ordinary Start shortcut still works without a key. From a built checkout you can also run `node runtime/launch.mjs --with-provider`.
 
