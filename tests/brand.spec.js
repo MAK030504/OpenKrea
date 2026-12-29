@@ -162,3 +162,24 @@ for (const width of [1440, 390]) {
     expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
   })
 }
+
+test('A slow first photo cannot swallow the import action', async ({ page }) => {
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode
+    let resume
+    const blocked = new Promise((resolve) => {
+      resume = resolve
+    })
+    window.loadPhotos = resume
+    HTMLImageElement.prototype.decode = async function () {
+      await blocked
+      return decode.call(this)
+    }
+  })
+  await page.goto('./#ad-studio')
+  await expect(page.locator('.brandPending')).toBeVisible()
+  await expect(page.locator('[data-import-brand]')).toHaveCount(0)
+  await page.evaluate(() => window.loadPhotos())
+  await page.locator('[data-import-brand]').click()
+  await expect(page.locator('.brandImport [type=url]')).toBeVisible()
+})

@@ -27,6 +27,14 @@ export async function brand({
   src,
   toast,
 }) {
+  // Load the saved kit and images before exposing interactive controls. An
+  // early click must never disappear while the first product is decoding.
+  screen.innerHTML = '<p role="status" class="brandPending">Opening your brand kit…</p>'
+  const kit = (await get('brand-v1', db)) || {}
+  const { photos } = await import('../photos.js')
+  let image = await load(src || photos[14]),
+    logo = kit.logo ? await load(kit.logo) : null
+  if (signal.aborted) return
   screen.innerHTML = `<div class="kitDesk">
  <div class="kitHead"><a href="#ads">Ad Studio</a><span aria-hidden="true">›</span><span>Brand kit</span><button data-import-brand>Import from website</button><a href="#ads" data-single>Single image editor ↗</a></div>
  <div class="kitGrid">
@@ -62,11 +70,6 @@ export async function brand({
   const $ = (s) => screen.querySelector(s)
   const value = (name) => $('[name="' + name + '"]').value
   const note = (text) => ($('[role=status]').textContent = text)
-  const kit = (await get('brand-v1', db)) || {}
-  const { photos } = await import('../photos.js')
-  let image = await load(src || photos[14]),
-    logo = kit.logo ? await load(kit.logo) : null
-  if (signal.aborted) return
   const profile = ['description', 'website', 'audience', 'voice', 'claims']
   for (const name of ['brand', 'accent', 'ink', 'font', 'title', 'cta', ...profile])
     if (kit[name] != null) $('[name="' + name + '"]').value = kit[name]
