@@ -1,4 +1,5 @@
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -8,6 +9,17 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { Webhook } from 'standardwebhooks'
 import { installDeveloper } from './developer.mjs'
 import { submission } from './api-schema.mjs'
+
+beforeEach(t => {
+  for (const variable of ['OPENKREA_LOCAL_WORKSPACE', 'OPENKREA_FAL_WORKSPACE', 'OPENKREA_CALLBACKS']) {
+    const initial = process.env[variable]
+    delete process.env[variable]
+    t.after(() => {
+      if (initial === undefined) delete process.env[variable]
+      else process.env[variable] = initial
+    })
+  }
+})
 
 export const principal = { userId: 'artist', workspace: 'studio', role: 'owner' }
 export function harness(t) {
@@ -59,11 +71,7 @@ export function picture() {
 
 test('real image transform, access boundaries, one charge, app/agent discovery, callbacks and revocation', async t => {
   const secret = randomBytes(32).toString('base64')
-  const prior = process.env.OPENKREA_CALLBACKS
-  t.after(() => {
-    if (prior === undefined) delete process.env.OPENKREA_CALLBACKS
-    else process.env.OPENKREA_CALLBACKS = prior
-  })
+  t.after(() => { delete process.env.OPENKREA_CALLBACKS })
   process.env.OPENKREA_CALLBACKS = JSON.stringify({ status: { workspace: 'studio', url: 'https://hooks.example/finish', secret } })
   const events = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -150,7 +158,7 @@ test('CLI and MCP both upload, run, quote and download through the real in-memor
     return app.request(url.replace('/api/developer/', '/developer/'), options)
   })
   assert.throws(() => apiClient({ ...env, OPENKREA_URL: 'http://outside.example' }), /HTTPS/)
-  const tmp = await fs.mkdtemp('./workspace/api-test-')
+  const tmp = await fs.mkdtemp(fileURLToPath(new URL('./api-test-', import.meta.url)))
   t.after(() => fs.rm(tmp, { recursive: true, force: true }))
   const file = tmp + '/picture.png'
   await fs.writeFile(file, Buffer.from(picture().base64, 'base64'))
@@ -189,4 +197,46 @@ test('CLI and MCP both upload, run, quote and download through the real in-memor
   const image = await call('download', { id: status.assetId })
   assert.equal(image.type, 'image')
   assert.equal(image.data, (await fs.readFile(tmp + '/output.png')).toString('base64'))
+})
+
+test('member removal, demotion and model policy remain effective after a new invitation', async t => {
+  const [{ installTeams }, { installBilling }] = await Promise.all([import('./teams.mjs'), import('./billing.mjs')])
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  const app = new Hono()
+  const auth = installTeams(app, db)
+  auth.billing = installBilling(app, db, auth)
+  installDeveloper(app, db, auth)
+  db.exec("INSERT INTO workspaces(id,name) VALUES('studio','Design')")
+  const email = 'assistant@example.org'
+  const user = auth.provision('studio', email, 'Maker')
+  app.post('/sso-test', c => c.json(auth.signIn(c, email, 'studio')))
+  const login = await app.request('/sso-test', { method: 'POST' })
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+  async function issue(type) {
+    const response = await app.request('/developer/keys', {
+      method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Check', days: 1, run: true, paid: false, upload: false, type }),
+    })
+    assert.equal(response.status, 200)
+    return (await response.json()).token
+  }
+  const access = (token, path = 'workspace') => app.request('/developer/v1/' + path, {
+    headers: { Authorization: 'Bearer ' + token, 'X-OpenKrea-Workspace': 'studio' },
+  })
+  const key = await issue('personal')
+  assert.equal((await access(key)).status, 200)
+  db.exec("INSERT INTO blocked_models VALUES('studio','local:grayscale')")
+  const models = (await (await access(key, 'models')).json()).models
+  assert.ok(!models.some(m => m.model === 'local:grayscale'))
+  const promote = db.prepare("UPDATE members SET role=? WHERE userId=? AND workspace='studio'")
+  promote.run('admin', user)
+  const service = await issue('service')
+  promote.run('member', user)
+  promote.run('admin', user)
+  assert.equal((await access(service)).status, 401)
+  assert.equal((await access(key)).status, 200)
+  auth.revoke(user, 'studio')
+  assert.equal(auth.provision('studio', email, 'Maker'), user)
+  assert.equal((await access(key)).status, 401)
 })

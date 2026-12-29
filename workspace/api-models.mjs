@@ -27,6 +27,7 @@ export function checkModel(me, model) {
 export async function discovery(auth, me) {
   const allowed = Object.keys(inputs).filter(model => {
     try { checkModel(me, model) } catch { return false }
+    if (auth.billing.canUse) return auth.billing.canUse(me, model)
     if (model.startsWith('fal-ai/')) return true
     try { auth.billing.quote(me, model); return true } catch { return false }
   })
