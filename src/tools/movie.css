@@ -45,33 +45,6 @@
   object-fit: contain;
   min-height: 0;
 }
-.movieEmpty {
-  position: relative;
-  display: grid;
-  gap: 12px;
-  text-align: center;
-  padding: 60px 40px;
-  background: #1b1b1b;
-  border: 1px dashed #484848;
-  border-radius: 24px;
-  overflow: hidden;
-}
-.movieEmpty b {
-  font-size: 22px;
-  letter-spacing: -0.04em;
-}
-.movieEmpty span {
-  font-size: 28px;
-  color: #509efa;
-}
-.movieEmpty input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
 .movieProps {
   min-width: 0;
   overflow: auto;
@@ -174,5 +147,201 @@
   }
   .movieProps [type='checkbox'] {
     width: auto;
+  }
+}
+.movieDesk:has(.movieWelcome:not([hidden])) {
+  display: block;
+  min-height: 0;
+  height: auto;
+}
+.movieWelcome:not([hidden]) ~ :is(.movieMain, .movieTop) {
+  display: none;
+}
+.movieWelcome .modelbar button {
+  width: 210px;
+}
+.movieWelcome .intro h1 {
+  font-size: 32px;
+}
+.movieWelcome .relatedTools {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+.movieWelcome .relatedTools a {
+  font-size: 13px;
+}
+.movieWelcome .relatedTools button {
+  flex: initial;
+}
+.moviePicker {
+  width: min(440px, 94vw);
+  padding: 20px;
+  max-height: 83dvh;
+  background: #19191c;
+  color: white;
+  border: 1px solid #45454b;
+  border-radius: 22px;
+}
+.moviePicker[open],
+.moviePicker section {
+  display: grid;
+  gap: 12px;
+}
+.moviePicker .row {
+  flex-wrap: wrap;
+}
+.moviePicker section {
+  max-height: 44dvh;
+  overflow: auto;
+  color: #c1c1cc;
+  font-size: 14px;
+}
+.moviePicker section button {
+  overflow-wrap: anywhere;
+}
+.moviePicker a {
+  font-size: 13px;
+}
+.movieSources {
+  display: flex;
+  gap: 8px;
+}
+.movieSources button {
+  flex: 1;
+  font-size: 12px;
+  padding: 8px 5px;
+}
+.movieTransport {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.movieTransport input {
+  min-width: min(90px, 100%);
+}
+.movieTransport :is([data-prev], [data-next]) {
+  padding-inline: 12px;
+}
+.movieTimeline div {
+  cursor: pointer;
+}
+.movieDesk .movieTop button {
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  .movieWelcome .modelbar {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    top: 12px;
+    z-index: 4;
+    width: max-content;
+    max-width: 60%;
+  }
+  .movieWelcome .modelbar button {
+    font-size: 13px;
+  }
+  .movieWelcome .landing {
+    align-items: end;
+    min-height: calc(100dvh - 136px);
+    padding: 24px 12px 22px;
+  }
+  .movieWelcome .intro.enhance-photo {
+    min-height: 464px;
+    width: min(312px, 100%);
+  }
+  .movieWelcome .intro.enhance-photo img {
+    height: 176px;
+  }
+  .movieWelcome .intro h1 {
+    font-size: 25px;
+  }
+  .movieWelcome .intro.enhance-photo p {
+    font-size: 15px;
+  }
+  .movieWelcome .relatedTools a {
+    font-size: 12px;
+  }
+  .movieTop {
+    padding: 12px;
+  }
+}
+.movieHistory button {
+  flex: 1;
+  font-size: 12px;
+}
+.movieCompare,
+.movieCompare span,
+.movieCompare label {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 13px;
+}
+.movieCompare input {
+  accent-color: #6b92ff;
+  margin: 0;
+  padding: 0;
+}
+.movieCompare [type='range'] {
+  width: min(126px, 24vw);
+}
+.movieCompare {
+  justify-content: center;
+}
+.movieWork {
+  min-width: 0;
+}
+.movieWork canvas {
+  max-height: calc(100% - 209px);
+}
+@media (max-width: 970px) {
+  .movieWork canvas {
+    max-height: 45vh;
+  }
+}
+.movieDetail {
+  display: block;
+  border-radius: 12px;
+  border: 1px solid #343437;
+  padding: 10px;
+}
+.movieDetail summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.movieDetail label,
+.movieDetail small {
+  margin-top: 12px;
+}
+.movieDetail small {
+  display: block;
+}
+.movieDetail:has([name='detail']:not(:checked)) label:has([type='range']) {
+  opacity: 0.45;
+}
+.movieWelcome .modelbar button {
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+@media (max-width: 560px) {
+  .movieTop {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+  }
+  .movieTop span {
+    display: none;
+  }
+  .movieTop a:nth-last-child(2) {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .movieTop a:last-child {
+    justify-self: center;
   }
 }

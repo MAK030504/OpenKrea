@@ -1,3 +1,4 @@
+import { sharpen } from './frame-detail.js'
 import { ChevronDown, Image as Picture, Plus, Globe } from 'lucide'
 import { get } from 'idb-keyval'
 import { photos } from '../photos.js'
@@ -403,17 +404,7 @@ export function assetEditor(context) {
         before.height = H
         before.getContext('2d').drawImage(...args)
         updateWipe()
-        const strength = +$('sharp').value / 100
-        if (strength) {
-          const a = ctx.getImageData(0, 0, W, H),
-            p = a.data
-          ctx.filter = 'blur(1.5px)'
-          ctx.drawImage(c, 0, 0)
-          ctx.filter = 'none'
-          const blur = ctx.getImageData(0, 0, W, H).data
-          for (let i = 0; i < p.length; i++) p[i] += strength * (p[i] - blur[i]) * 2
-          ctx.putImageData(a, 0, 0)
-        }
+        sharpen(c, +$('sharp').value / 100)
       }
       if (text) {
         const y = (H * +$('placement').value) / 100

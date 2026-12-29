@@ -106,6 +106,16 @@ The [desktop](runs/local-video/inspect-1440.png) and [phone](runs/local-video/in
 5. **Render video** encodes up to 90 seconds at 24 fps using browser WebCodecs. Choose WebM or MP4 according to codec availability. **Include audio in video** controls playback and the video soundtrack. Uncheck it for a silent export. Cancel, download, save to Files or open the result in Video Editor. The [two-track test](../tests/sequence-audio.spec.js) checks the mixed WAV, playback clock, saved project, decoded levels after a cut and color adjustment, and explicit silent export.
 6. For a generative alternative, **Draft AI video** opens one selected picture in the Wan form with the caption, camera preset, aspect ratio and nearest supported duration. Review these before any paid request. Custom coordinates, transitions and other shots stay in the browser. Local playback moves a crop across still images. It cannot generate subject motion or continue motion from a clip.
 
+## Edit and compare video frames
+
+Open **Video Editor** or **Video Enhancer**. Drag a clip onto the page or choose **Upload**. **Select asset** lists videos you saved on this device and the last draft for this tool. The source menu also links to Video and the other editor.
+
+1. Play the clip. Use the arrows to step by 1/24 second. Set the in and out points on the timeline, or type times in the Clip panel. You can crop, resize, change brightness, contrast and saturation, add a title and mute the track.
+2. **Video Enhancer → Frame filters** offers softening, sharpening and grain. These are local frame filters. **Apply filters** bypasses all three when unchecked. Playback can slow down on large frames.
+3. Choose **Compare** and drag the divider. The left side shows the original within your chosen crop. The right side includes the edits. **Save frame**, **Edit frame** and **Start sequence** take the whole edited frame, without the divider. Exported video always uses the full edits.
+4. **Undo** and **Redo** cover up to 50 changes for the current clip. **Reset** returns to the starting settings. **Save draft** keeps one project per tool in your browser, including the original clip, current position and settings. **Open saved draft** restores it after reload. Replacing a saved draft from another clip asks for confirmation. Deleting the draft leaves previously saved renders in Files.
+5. Choose **Render video**, then download or save to Files. The [browser tests](../tests/movie-projects.spec.js) reopen a draft at both viewport sizes, compare pixel values and verify the saved render remains available after deleting its draft. Export codec support depends on the browser.
+
 ## Creative detail enhancement
 
 In **Enhancer**, choose the **Creative details** model or open the details section after selecting a picture. Write a prompt and set **AI strength** before choosing **Generate details**. This sends a padded, checkpoint-sized image and prompt to local ComfyUI. Apply a checkpoint and click again if prompted. **Resemblance** blends with the original or upscaled source, while **Match color** combines source hue and saturation with generated luminosity. **Clear details** removes this layer. The generated layer may change content and is resized to the editor output. The 4096 px maximum output edge still applies. The separate browser RDN model works without ComfyUI.

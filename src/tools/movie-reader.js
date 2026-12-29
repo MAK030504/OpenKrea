@@ -41,12 +41,16 @@ export async function readMovie(file, signal) {
     video.load()
     URL.revokeObjectURL(url)
   }
+  // Chrome can report loadeddata at t=0 before the MP4 decoder has made
+  // that frame drawable. The first read always waits for an explicit seek.
+  let initial = true
   async function seek(time) {
     signal.throwIfAborted()
-    if (video.currentTime !== time || video.seeking)
+    if (initial || video.currentTime !== time || video.seeking)
       await waitFor(video, 'seeked', signal, () => {
         video.currentTime = time
       })
+    initial = false
     return video
   }
   try {

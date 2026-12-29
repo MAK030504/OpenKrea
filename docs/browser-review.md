@@ -268,3 +268,16 @@ The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes 
 I compared [public Audio](https://www.krea.ai/audio) side by side at 1440 × 900 and 390 × 844 with both entry points. The first version opened a standalone file picker in [Audio](screens/preview/audio-1440.jpg) and a separate speech form. Both now open the same centered Voiceover heading, 40 px mode buttons, four voice cards and 60 px script field. [Desktop Speech](screens/preview/speech-1440.jpg) keeps all four cards visible. [Phone Audio](screens/preview/audio-390.jpg) and [phone Speech](screens/preview/speech-390.jpg) scroll the cards horizontally and wrap the voice and speed controls above the navigation. The combined view keeps the local draft separate from the paid form.
 
 The modes open local speech, a two-track mixer, sound filters and trimming. Each example uses new writing, gradients and on-device voices. A play request can load the model. The script button only fills the form. Kokoro exposes voice and speed. Hosted music generation, sound generation, voice cloning and provider-specific stability controls are outside the local engine. [Checks](../tests/audio-room.spec.js) compare placement with the measured public tabs and cards and verify PCM effects and saved files.
+
+## Video editing and enhancement, 29 December
+
+I compared the [public Video guide](https://www.krea.ai/docs/user-guide/features/video), [Enhancer](https://www.krea.ai/enhancer) and its [video settings guide](https://www.krea.ai/docs/user-guide/features/enhancer#video-upscaling-settings) side by side with the local views. There was no public standalone clip editor to measure. The guide describes the shared Enhancer surface and shows where generation controls and the source picker belong. Generation remains in Video. The two local clip workspaces follow the shared file-selection pattern.
+
+| View | 1440 × 900 | 390 × 844 |
+| --- | --- | --- |
+| Video Editor | [Start](screens/preview/video-editor-1440.jpg) · [Edit](screens/preview/video-editor-open-1440.jpg) | [Start](screens/preview/video-editor-390.jpg) · [Edit](screens/preview/video-editor-open-390.jpg) |
+| Video Enhancer | [Start](screens/preview/video-enhancer-1440.jpg) · [Compare](screens/preview/video-enhancer-open-1440.jpg) | [Start](screens/preview/video-enhancer-390.jpg) · [Compare](screens/preview/video-enhancer-open-390.jpg) |
+
+The old drop target kept disabled settings in view and separated saved clips from upload. The new picker combines Upload and Select asset. It measures 384 × 536 on desktop and 312 × 464 on the phone. The source control opens locally saved clips and an optional editable draft. Uploaded clips reveal the transport, comparison divider, adjustments and history. Phones stack the timeline above the controls. Each tool now remembers one saved draft, including source bytes and current time. Deleting it leaves finished clips available in Files.
+
+[Regression tests](../tests/movie-projects.spec.js) measure both layouts, restore crops and timestamps, verify that saved frames omit the comparison overlay and compare filtered pixels before and after reopening. Local processing covers crop, scaling, sharpening, softening and grain. Video AI restoration, frame interpolation and duplicate-frame repair remain open.
