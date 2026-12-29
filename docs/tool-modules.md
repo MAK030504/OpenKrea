@@ -40,3 +40,11 @@ Replacements inherit the original label, Lucide icon and badge color unless they
 - Flags are explicit per implementation. `acceptsAsset` routes dropped images to this tool. `tracksFiles` remounts after storage loads or a generation arrives. `live` selects the persistent Realtime canvas. `projectMenu` selects the workflow sidebar.
 
 Run `node --test tests/tool-modules.unit.mjs` for the registry checks, then `npm test` for the browser suite with the default tools.
+
+## Motion Studio
+
+The `motion-studio` tool uses contract 1 and loads [its editor](../src/tools/motion-studio.js) on demand. Override this registry key independently from the quick `motion` tool. The mount context can supply an image via `src` or the quick editor’s `routeData` with image, headline, tagline, color and seconds. Use `keep` for stills and `openVideo(blob)` for a clip. Stop preview frames and rendering on route abort.
+
+The [timeline engine](../src/tools/motion-engine.js) isolates [Tween.js 25.0.0](https://github.com/tweenjs/tween.js) behind `sample(keys, t)`. It samples each interval independently on a 0–1,000 scale. The preview, PNGs and video render the same values even when the playhead jumps backward. An alternative interpolator can replace that function while preserving `parseMotion`, the layer transforms and the `openkrea-motion/1` file schema. The [shared encoder](../src/tools/shot-render.js) takes a draw callback in seconds. Existing camera sequences still use their own drawing code.
+
+The npm dependency is pinned. The [distributed notices](../public/third-party-notices.txt) include its MIT license. Run `node --test tests/tool-modules.unit.mjs` to check interpolation, input bounds and identifiers. Run `npm test` for project import, drag, layer order, rendering, cancellation and editing handoffs.

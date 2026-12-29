@@ -82,6 +82,17 @@ export function drawSequence(canvas, shots, images, time) {
   }
 }
 export async function encodeSequence({ canvas, shots, images, total, format, signal, progress }) {
+  return encodeFrames({
+    canvas,
+    total,
+    format,
+    signal,
+    progress,
+    draw: (time) => drawSequence(canvas, shots, images, time),
+  })
+}
+
+export async function encodeFrames({ canvas, total, format, signal, progress, draw }) {
   if (typeof VideoEncoder === 'undefined')
     throw Error('Video encoding needs WebCodecs. Try a current version of Chrome.')
   signal.throwIfAborted()
@@ -99,7 +110,7 @@ export async function encodeSequence({ canvas, shots, images, total, format, sig
     await output.start()
     for (let f = 0; f < total * fps; f++) {
       signal.throwIfAborted()
-      drawSequence(canvas, shots, images, f / fps)
+      draw(f / fps)
       await source.add(f / fps, 1 / fps, { keyFrame: f % 48 === 0 })
       if (f % 6 === 0) progress(Math.floor(((f + 1) * 100) / (total * fps)))
     }

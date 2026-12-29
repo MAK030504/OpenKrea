@@ -1,3 +1,10 @@
+import {
+  createMotion,
+  parseMotion,
+  sample,
+  insertKey,
+  recipes,
+} from '../src/tools/motion-engine.js'
 import { portableGraph, renderGraph } from '../src/tools/pipeline.js'
 import { dimensions, promptWithStyle } from '../src/tools/references.js'
 import { interpolate } from '../src/tools/region.js'
@@ -9,7 +16,7 @@ import { builtinTools } from '../src/tools/index.js'
 
 test('all studio tools register and unknown hashes resolve to home', () => {
   const tools = createRegistry(builtinTools)
-  assert.equal(tools.ids.length, 30)
+  assert.equal(tools.ids.length, 31)
   assert.equal(tools.resolve('__proto__').id, 'home')
   assert.equal(tools.resolve('nodes').projectMenu, true)
   assert.equal(tools.resolve('edit').acceptsAsset, true)
@@ -169,4 +176,50 @@ test('loading hosted nodes or validating bad inputs cannot start a paid request 
     /Choose an image/,
   )
   assert.equal(calls, 0)
+})
+
+test('Tween.js samples arbitrary times and reversing the playhead is deterministic', () => {
+  const item = createMotion().layers[0]
+  item.keys[0].ease = 'Linear'
+  const middle = sample(item.keys, 500)
+  assert.equal(middle.scale, 112)
+  assert.equal(middle.x, 49.5)
+  assert.equal(sample(item.keys, 1000).scale, 124)
+  assert.deepEqual(sample(item.keys, 500), middle)
+  item.keys[0].ease = 'Accelerate'
+  assert.equal(sample(item.keys, 500).scale, 106)
+})
+
+test('motion keys replace a shared time and keep the timeline sorted and bounded', () => {
+  const layer = createMotion().layers[0]
+  insertKey(layer, 500, { angle: 30 })
+  insertKey(layer, 250, { alpha: 40 })
+  insertKey(layer, 500, { angle: -30 })
+  assert.deepEqual(
+    layer.keys.map((k) => k.t),
+    [0, 250, 500, 1000],
+  )
+  assert.equal(sample(layer.keys, 500).angle, -30)
+  for (let i = 1; i <= 20; i++) insertKey(layer, i, {})
+  assert.throws(() => insertKey(layer, 92, {}), /24 keys/)
+})
+
+test('motion project import validates limits and only accepts local photos', () => {
+  for (const name of recipes) assert.deepEqual(parseMotion(createMotion(name)), createMotion(name))
+  for (const mutate of [
+    (data) => (data.layers[0].src = 'https://example.com/photo.jpg'),
+    (data) => (data.layers[0].src = 'data:image/svg+xml;base64,AAAA'),
+    (data) => (data.layers[0].keys[1].t = 0),
+    (data) => (data.layers[0].keys[1].ease = '__proto__'),
+    (data) => (data.layers[0].keys[1].scale = Infinity),
+    (data) => (data.layers[0].keys[1].alpha = -1),
+    (data) => (data.layers[0].type = 'HTML'),
+    (data) => (data.seconds = 120),
+    (data) => (data.edge = 8000),
+    (data) => (data.name = 'x'.repeat(81)),
+  ]) {
+    const data = createMotion()
+    mutate(data)
+    assert.throws(() => parseMotion(data), /Invalid Motion/)
+  }
 })

@@ -22,6 +22,21 @@ On a phone, open the upper-left menu for **Local models & API keys**. Use the bo
 
 In **Agent**, filter templates by category, edit the draft and send it to a paired Ollama model. **New chat** creates an independent conversation. Select previous conversations from the sidebar. History is local and the model receives the latest 15 messages including your new brief. **Clear chat** removes the active conversation.
 
+## Motion Studio
+
+Open **Motion → Motion Studio** or the [direct link](https://imagine-art.github.io/OpenKrea/#motion-studio). **Motion** on a picture in Files opens that picture as a background. In the quick Motion editor, **Edit keyframes** carries the source picture, headline, headline color, tagline and duration into the layered editor. The quick editor’s crop, camera move and color filters stay behind.
+
+1. Choose **High country**, **Studio drop** or **Orbit**. The templates are independent local designs. Picking one replaces the working timeline. Use **Undo** to go back.
+2. Select an object on the canvas or its row below the preview. Add a title, circle, bar, saved asset or uploaded picture. **Raise** moves the selection toward the front. **Lower** moves it behind another layer. Change text, fill and photo content for the entire layer.
+3. Drag the playhead or click a track. Drag a visible layer on the canvas, or change horizontal position, vertical position, scale, rotation or opacity. Each edit adds a key at the current time or updates an existing one. **+ Key** captures the current values. Click a diamond to jump there. **Remove key** leaves at least one per layer. The selected easing curve applies from the current key to the next.
+4. **Play** previews the timeline. Zoom ranges from 50% to 200%. Click the percentage to fit the canvas. Zoom changes only the workspace. Choose a landscape, portrait or square aspect and a duration of 1–12 seconds. Changing duration stretches the entire timeline. On a phone, scroll below the timeline for layer and canvas settings.
+5. **Save project** replaces the single saved Motion Studio project in this browser. **Open saved** restores it. For additional versions, use **Export → Export keyframes (JSON)** and **Import**. The `openkrea-motion/1` file includes uploaded pictures and text. Review it before sharing. Bundled pictures use local asset paths. Imported projects accept these paths and embedded PNG, JPEG or WebP data. Remote image addresses are rejected.
+6. **Save frame to Files** keeps a still at the current time. **Export** can also download this PNG or a ZIP containing a composite PNG for every distinct key time. For video, choose 360, 720 or 1080 pixels on the short edge, select MP4 or WebM and press **Render video**. You can cancel, download the clip, save it in **Files → Videos** or pass it to **Video Editor**.
+
+Limits are eight layers, 24 keys per layer, 24 undo snapshots and 16 MB per imported or exported project. Uploaded images are sampled to at most 1,440 px on their long edge. The ZIP supports up to 30 distinct times and 100 MB of PNGs. Exports are silent at 24 fps. WebCodecs support for H.264 and VP9 varies by browser and hardware. The editor animates flat layers. It has no physics simulation, rigging, generative interpolation, Claude integration, shared template service or server render queue.
+
+The [engine](../src/tools/motion-engine.js) uses [Tween.js](https://github.com/tweenjs/tween.js) for position and appearance between keys. [Mediabunny](https://github.com/Vanilagy/mediabunny) writes video and [fflate](https://github.com/101arrowz/fflate) packages PNGs locally. See [module replacement](tool-modules.md#motion-studio) and [production browser tests](../tests/motion-studio.spec.js).
+
 ## Video sequences
 
 1. Choose **Video → Create sequence**, **Try example**, or **Moodboards → Make video**. The board keeps its image order. **Start sequence** in Video Editor captures the current graded frame. **Build sequence** in Motion and Video starts from the original still.

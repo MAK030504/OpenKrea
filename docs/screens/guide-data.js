@@ -43,6 +43,12 @@ globalThis.screenGuide = [
   ],
   [
     "OpenKrea",
+    "#motion-studio",
+    "preview/motion-studio-1440.jpg",
+    "preview/motion-studio-390.jpg"
+  ],
+  [
+    "OpenKrea",
     "#realtime",
     "preview/realtime-1440.jpg",
     "preview/realtime-390.jpg"

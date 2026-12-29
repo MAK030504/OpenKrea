@@ -41,9 +41,13 @@
 
 Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the nine templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
 
+[![Motion Studio with a live canvas, four editable tracks and a keyframe timeline](docs/screens/preview/motion-studio-1440.jpg)](docs/creative-tools.md#motion-studio)
+
+[Open Motion Studio](https://imagine-art.github.io/OpenKrea/#motion-studio) and choose **Orbit** or **High country**. Drag a layer at a new time, press **Play**, then choose **Export**. [Tween.js](https://github.com/tweenjs/tween.js) animates the layers and [Mediabunny](https://github.com/Vanilagy/mediabunny) encodes MP4 or WebM in compatible browsers. You can also download keyframes as PNGs or reopen the editable JSON. [See the controls and limits](docs/creative-tools.md#motion-studio).
+
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
-[Browse 34 screen states on desktop and mobile](docs/local-screen-check.md)
+[Browse 35 screen states on desktop and mobile](docs/local-screen-check.md)
 
 ## Start drawing
 
@@ -160,7 +164,7 @@ The browser suite covers editing, persistence, export, phone layout and simulate
 
 [Desktop and mobile captures](docs/local-screen-check.md) show the static build loaded under a project path. Compare them with the [screen map](docs/screen-map.md) and [GitHub source inventory](docs/reuse-sources.md).
 
-The [tool registry](docs/tool-modules.md) defines how each of the 30 tools loads, accepts media and releases resources. Check the [screen comparisons](docs/browser-review.md) before replacing an editor.
+The [tool registry](docs/tool-modules.md) defines how each of the 31 tools loads, accepts media and releases resources. Check the [screen comparisons](docs/browser-review.md) before replacing an editor.
 
 The [runner guide for developers](docs/runner-modules.md) covers adapter versions, tests and rollback. The [public screen inventory](docs/public-screen-inventory.md) records measured layouts, visible controls and unverified destinations.
 
@@ -172,7 +176,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 - **Home** has ten brief templates, a searchable local image gallery and 14 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu to pair a runner.
 - **Node Editor → Templates** has nine starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
-- **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
+- **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
 
 - **Video Editor** and **Video Enhancer** trim, resize and grade clips in the browser. Save frames and rendered clips to Files. **Ad Studio → Import from website** builds an editable [brand kit](docs/creative-tools.md#website-and-html-brand-import) from a public CORS-enabled site or saved HTML. Review the text, colors and optional logo, then create one ad or export three sizes. **Video Lipsync** and **Video Recast** require a paired provider and explicit permission.
 

@@ -29,6 +29,7 @@ import {
   UsersRound,
   PaintbrushVertical,
   GalleryHorizontalEnd,
+  BetweenHorizontalStart,
 } from 'lucide'
 import { live } from './capture.js'
 import { media, agent } from './media.js'
@@ -313,6 +314,18 @@ export const builtinTools = {
     color: '#d868d6',
     mount: media,
     acceptsAsset: false,
+  },
+  'motion-studio': {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Motion Studio',
+    icon: BetweenHorizontalStart,
+    color: '#7051ff',
+    acceptsAsset: true,
+    mount: async (context) => {
+      const module = await import('./motion-studio.js')
+      if (!context.signal.aborted) return module.motionStudio(context)
+    },
   },
   agent: {
     contract: 1,

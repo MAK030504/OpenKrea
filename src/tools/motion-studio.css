@@ -1,0 +1,387 @@
+.motionStudio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  min-height: calc(100dvh - 16px);
+  background: #101012;
+  color: #f8f8fb;
+  font-size: 12px;
+  & button {
+    min-height: 32px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  & input,
+  & select {
+    min-width: 0;
+    padding: 7px 9px;
+  }
+  & input[type='range'] {
+    margin: 0;
+    accent-color: #9d8aff;
+    padding: 0;
+    cursor: pointer;
+  }
+  & input[type='color'] {
+    width: 60px;
+    height: 30px;
+    padding: 2px;
+  }
+  & small {
+    color: #a5a6b1;
+    line-height: 1.5;
+    font-size: 12px;
+  }
+  & .primary {
+    background: #7655fb;
+    color: white;
+  }
+  & .primary:hover {
+    background: #8d75ff;
+  }
+}
+.motionTools,
+.motionActions,
+.motionTransport,
+.motionPresets,
+.motionFoot,
+.motionReady {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.motionTools {
+  & strong {
+    font-size: 16px;
+    letter-spacing: -0.03em;
+    margin-right: 12px;
+  }
+  & input {
+    flex: 1;
+    max-width: 200px;
+    min-width: 90px;
+    margin-right: auto;
+    background: #151518;
+  }
+}
+.motionWork {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 256px;
+  gap: 12px;
+  flex: 1;
+}
+.motionMain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.motionPresets {
+  margin-top: 5px;
+  & small {
+    margin-right: 6px;
+  }
+  & button {
+    background: #19191d;
+    border: 1px solid #33333b;
+    border-radius: 22px;
+  }
+  & button::before {
+    content: '';
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: linear-gradient(120deg, #a6c38e, #242e47);
+  }
+  & button:nth-of-type(2)::before {
+    background: linear-gradient(30deg, #f41329, #ea9e89);
+  }
+  & button:nth-of-type(3)::before {
+    background: linear-gradient(45deg, #5048ed, #ee61e6);
+  }
+}
+.motionStage {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  height: clamp(300px, 43dvh, 700px);
+  flex: 1;
+  background:
+    radial-gradient(#34343a 1px, transparent 1px) 0 0/16px 16px,
+    #1b1b1e;
+  border: 1px solid #2b2b30;
+  border-radius: 14px;
+  & canvas {
+    position: absolute;
+    max-width: 94%;
+    max-height: calc(100% - 56px);
+    top: calc(50% - 12px);
+    translate: 0 -50%;
+    box-shadow: 0 10px 22px #0006;
+    touch-action: none;
+    cursor: grab;
+  }
+  & canvas:active {
+    cursor: grabbing;
+  }
+}
+.motionZoom {
+  position: absolute;
+  bottom: 7px;
+  right: 8px;
+  display: flex;
+  background: #101012;
+  border: 1px solid #38383e;
+  border-radius: 9px;
+  & button {
+    padding: 4px 9px;
+    min-height: 26px;
+    border: 0;
+    background: transparent;
+  }
+}
+.motionTransport {
+  & output {
+    font-variant-numeric: tabular-nums;
+    width: 48px;
+    text-align: center;
+    color: #bebdcb;
+  }
+  & input {
+    flex: 1;
+  }
+}
+.motionTracks {
+  display: grid;
+  gap: 5px;
+  max-height: 258px;
+  overflow: auto;
+  padding: 4px 16px 4px 0;
+}
+.motionTrack {
+  display: grid;
+  grid-template-columns: minmax(85px, 20%) 1fr;
+  gap: 16px;
+  align-items: center;
+  & > button {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+    background: #1c1c20;
+    border: 0;
+    color: #b0b2bc;
+  }
+  & > button[aria-pressed='true'] {
+    background: #322b55;
+    color: #d5cbff;
+  }
+  & > div {
+    height: 27px;
+    position: relative;
+    border-radius: 5px;
+    background: #27243d;
+    cursor: crosshair;
+  }
+  & > button[aria-pressed='true'] + div {
+    background: #4d3e8c;
+  }
+  & > div::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    left: var(--time);
+    width: 1px;
+    background: #f58a76;
+    pointer-events: none;
+  }
+  & > div button {
+    position: absolute;
+    top: 50%;
+    width: 24px;
+    height: 28px;
+    min-height: 0;
+    transform: translate(-50%, -50%);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  & > div button::before {
+    content: '';
+    display: block;
+    width: 9px;
+    height: 9px;
+    background: #b1a2fc;
+    transform: rotate(45deg);
+    border-radius: 1px;
+  }
+  & > div button[aria-pressed='true']::before {
+    background: #fff;
+  }
+}
+.motionProps {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px;
+  background: #19191c;
+  border: 1px solid #2d2d32;
+  border-radius: 14px;
+  & h3 {
+    font-size: 14px;
+    margin: 0;
+  }
+  & h3:nth-of-type(2) {
+    border-top: 1px solid #323236;
+    padding-top: 16px;
+  }
+  & label {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  & label input[type='text'],
+  & label input:not([type]) {
+    width: 75%;
+  }
+  & .motionRange {
+    display: grid;
+    grid-template-columns: 63px 1fr 46px;
+    min-height: 24px;
+  }
+  & .motionRange output {
+    text-align: right;
+    color: #c4bbfb;
+    font-variant-numeric: tabular-nums;
+  }
+  & .motionActions button {
+    flex: 1;
+    padding-inline: 7px;
+  }
+}
+.motionFoot {
+  min-height: 36px;
+  padding: 4px;
+  color: #bebec6;
+  justify-content: space-between;
+}
+.motionFoot:has([data-cancel]:not([hidden]), .motionReady:not([hidden])) {
+  position: sticky;
+  bottom: 4px;
+  background: #101012;
+  border-radius: 10px;
+  z-index: 4;
+}
+.motionExport {
+  width: min(365px, 95vw);
+  & h2 {
+    margin: 0;
+  }
+  & label {
+    margin: 16px 0;
+    justify-content: space-between;
+  }
+  & > button {
+    width: 100%;
+    margin: 10px 0;
+    min-height: 40px;
+  }
+}
+@media (max-width: 1210px) {
+  .motionStudio {
+    padding: 12px;
+  }
+  .motionWork {
+    grid-template-columns: minmax(0, 1fr) 230px;
+  }
+  .motionProps {
+    padding: 12px;
+  }
+}
+@media (max-width: 1060px) {
+  .motionWork {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .motionStage {
+    flex: none;
+    height: clamp(245px, 39dvh, 410px);
+  }
+  .motionProps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 25px;
+  }
+  .motionProps h3 {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 800px) {
+  .motionStudio {
+    min-height: calc(100dvh - 136px);
+    padding: 8px 12px 16px;
+  }
+  .motionStudio button {
+    padding: 7px 9px;
+  }
+  .motionTools strong {
+    margin: 0;
+    font-size: 14px;
+  }
+  .motionTools input {
+    max-width: none;
+  }
+  .motionTools [data-export] {
+    order: -1;
+  }
+  .motionTools :is(strong, [data-back], input) {
+    order: -2;
+  }
+  .motionPresets {
+    flex-wrap: nowrap;
+    overflow: auto;
+    padding-bottom: 2px;
+  }
+  .motionPresets small {
+    display: none;
+  }
+  .motionPresets button {
+    flex: 1;
+  }
+  .motionProps {
+    display: flex;
+  }
+  .motionTransport [type='range'] {
+    min-width: 64px;
+  }
+  .motionTracks {
+    max-height: 170px;
+  }
+  .motionActions {
+    gap: 5px;
+  }
+  .motionActions button {
+    flex-grow: 1;
+  }
+  .motionFoot {
+    background: #101012;
+  }
+  .motionFoot:has([data-cancel]:not([hidden]), .motionReady:not([hidden])) {
+    bottom: 0;
+  }
+}
+
+@media (max-width: 800px) {
+  .motionStudio:has(.motionReady:not([hidden])) .motionWork {
+    padding-bottom: 68px;
+  }
+  .motionStudio .motionTools [data-undo],
+  .motionStudio .motionTools [data-redo] {
+    padding-inline: 8px;
+  }
+  .motionStudio .motionTools [data-export] {
+    margin-right: 15px;
+  }
+}

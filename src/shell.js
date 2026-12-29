@@ -244,7 +244,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       enhancer: ['video-enhancer', 'remove', 'vectorize'],
       ads: ['ad-studio', 'remove', 'moodboards'],
       edit: ['retouch', 'remove', 'vectorize', 'realtime'],
-      motion: ['video', 'animate', 'video-editor', '3d'],
+      motion: ['motion-studio', 'video', 'animate', 'video-editor', '3d'],
     }
     for (const b of $('sidebar').querySelectorAll('[data-related]'))
       b.onclick = () => {
@@ -346,7 +346,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
           f.src +
           '" alt=""><strong>' +
           escape(f.title) +
-          '</strong><div class="cardActions"><button data-act="edit">Edit</button><button data-act="image">Variations</button><button data-act="retouch">Region</button><button data-act="enhancer">Enhance</button><button data-act="video">Video</button><button data-act="3d">3D</button><button data-act="vectorize">SVG</button><button data-act="animate">AI video</button><button data-act="remove">Cutout</button><button data-act="fav" title="Favorite" class="' +
+          '</strong><div class="cardActions"><button data-act="edit">Edit</button><button data-act="image">Variations</button><button data-act="retouch">Region</button><button data-act="enhancer">Enhance</button><button data-act="video">Video</button><button data-act="motion-studio">Motion</button><button data-act="3d">3D</button><button data-act="vectorize">SVG</button><button data-act="animate">AI video</button><button data-act="remove">Cutout</button><button data-act="fav" title="Favorite" class="' +
           (f.star ? 'marked' : '') +
           '">' +
           ico(Heart) +

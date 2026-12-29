@@ -81,7 +81,7 @@ export function assetEditor(context) {
       video: ['film', 'animate', 'video-editor', 'lipsync'],
       edit: ['retouch', 'image', 'remove', 'vectorize'],
       enhancer: ['video-enhancer', 'vectorize'],
-      motion: ['animate', 'video-editor'],
+      motion: ['motion-studio', 'animate', 'video-editor'],
       ads: ['ad-studio', 'remove'],
     }
     const nav = document.createElement('div')
@@ -230,6 +230,19 @@ export function assetEditor(context) {
         : '<button class="primary" id="keep">Save to Files</button>') +
       '<button id="exportArt">Download PNG</button><button id="send">Send to Realtime</button></section></div>'
     const c = $('result')
+    if (id === 'motion') {
+      const studio = document.createElement('button')
+      studio.textContent = 'Edit keyframes ↗'
+      studio.onclick = () =>
+        openTool('motion-studio', {
+          image: src,
+          headline: $('headline').value,
+          tagline: $('tagline').value,
+          color: $('letterColor').value,
+          seconds: +$('duration').value,
+        })
+      $('change').after(studio)
+    }
     if (clip) {
       const cut = document.createElement('button')
       cut.textContent = 'Build sequence'
