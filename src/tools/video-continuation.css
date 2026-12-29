@@ -1,0 +1,95 @@
+.shotPlanner {
+  width: min(610px, 94vw);
+  max-height: 90dvh;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #424247;
+  border-radius: 24px;
+  background: #1b1b1f;
+  color: #f2f2f3;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.shotPlanner header {
+  height: auto;
+  padding: 0;
+  background: none;
+  justify-content: space-between;
+}
+.shotPlanner h2 {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: -.035em;
+}
+.shotPlanner form,
+.shotPlanner article {
+  margin: 15px 0;
+}
+.shotPlanner fieldset,
+.shotPlanner [data-shots],
+.shotPlanner label:not(.check) {
+  padding: 0;
+  border: 0;
+  display: grid;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.shotPlanner [data-shots] > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 6px 10px;
+  padding: 12px;
+  border: 1px solid #353539;
+  background: #212125;
+  border-radius: 14px;
+}
+.shotPlanner [data-shots] label:first-child {
+  grid-row: span 2;
+}
+.shotPlanner [data-shots] button {
+  padding: 4px;
+}
+.shotPlanner :is(input:not([type=checkbox]), textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  background: #111114;
+}
+.shotPlanner textarea {
+  resize: vertical;
+  min-height: 74px;
+}
+.shotPlanner :is(button, label) {
+  max-width: 100%;
+  white-space: normal;
+}
+.shotPlanner video {
+  width: 100%;
+  max-height: 32dvh;
+  border-radius: 12px;
+  background: #111;
+  margin: 8px 0;
+}
+.shotPlanner .row {
+  flex-wrap: wrap;
+}
+.shotPlanner small,
+.shotPlanner output {
+  display: block;
+  font-size: 13px;
+  color: #bbbcc5;
+  line-height: 1.45;
+}
+.shotPlanner article {
+  padding-top: 16px;
+  border-top: 1px solid #414147;
+}
+.shotPlanner article small,
+.shotPlanner details,
+.shotPlanner .check {
+  margin: 8px 0;
+}
+.shotPlanner summary {
+  cursor: pointer;
+}
