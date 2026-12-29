@@ -297,7 +297,18 @@ export const builtinTools = {
     label: 'Remove background',
     icon: Scissors,
     color: '#e36893',
-    mount: media,
+    async mount(ctx) {
+      if (ctx.params.get('provider') === 'fal') {
+        media(ctx)
+        const back = document.createElement('a')
+        back.href = '#remove'
+        back.textContent = '← Use the local color tool'
+        ctx.screen.firstElementChild.prepend(back)
+        return
+      }
+      const { removeBackground } = await import('./remove.js')
+      if (!ctx.signal.aborted) return removeBackground(ctx)
+    },
     acceptsAsset: true,
   },
   train: {

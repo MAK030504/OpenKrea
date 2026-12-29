@@ -14,6 +14,14 @@ Use **More** or search by tool name. The [screen registry](../src/tools/index.js
 | Audio | [WaveSurfer](https://github.com/katspaugh/wavesurfer.js) decodes supported files up to 40 MB. Choose a time interval, level and optional short fades. Preview and export 44.1 kHz WAV with up to two channels. |
 | Files | Name collections, filter by title or favorites and export the visible selection. [fflate](https://github.com/101arrowz/fflate) bundles media and index.json locally. Review the index and files before sharing. |
 
+## Cut out a subject
+
+In **Background remover**, try the example, upload a PNG, JPEG or WebP (up to 25 MB), or choose an image from Files. For best results, use a plain backdrop with room around your subject. [Magic Wand](https://github.com/Tamersoul/magic-wand-js) finds areas of similar color connected to the edges. A white detail completely enclosed by a darker object stays in the picture. If nearly the entire picture matches, the tool keeps it intact.
+
+Change tolerance to select a wider or narrower range of colors. Use **Erase** and **Restore** to brush over the mask. Undo and redo keep the last ten steps. Soften the edge, leave it transparent or try a solid color or another photo behind it. Download a PNG or save a separate copy in Files. The longest edge is limited to 2048 px. This work stays in the browser. The optional paid model opens a separate form.
+
+On the workflow canvas, choose **Media → Cutout**, connect an image and adjust tolerance. The card uses the same edge selection and produces a transparent image. See the [browser checks](../tests/cutout.spec.js) for a workflow that also exports from a standalone app.
+
 ## Organize a workflow
 
 Open **Nodes → New Workflow**. Drag between matching ports or use a card’s arrow to connect an available input or add a compatible step. Blue ports carry images. Purple ports carry text. Each input takes one wire and each output feeds up to eight inputs. For a captioned picture, connect **Image input** and **Text** to **Caption**, choose the caption position and connect **Image output**. The text is limited to 180 characters.

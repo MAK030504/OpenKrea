@@ -261,7 +261,7 @@ The first review showed a generic page title, an empty unnamed results area and 
 
 ### Media on the canvas
 
-The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups nine additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
+The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups ten additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
 
 ## Audio and Speech, 29 December
 
@@ -281,3 +281,9 @@ I compared the [public Video guide](https://www.krea.ai/docs/user-guide/features
 The old drop target kept disabled settings in view and separated saved clips from upload. The new picker combines Upload and Select asset. It measures 384 × 536 on desktop and 312 × 464 on the phone. The source control opens locally saved clips and an optional editable draft. Uploaded clips reveal the transport, comparison divider, adjustments and history. Phones stack the timeline above the controls. Each tool now remembers one saved draft, including source bytes and current time. Deleting it leaves finished clips available in Files.
 
 [Regression tests](../tests/movie-projects.spec.js) measure both layouts, restore crops and timestamps, verify that saved frames omit the comparison overlay and compare filtered pixels before and after reopening. Local processing covers crop, scaling, sharpening, softening and grain. Video AI restoration, frame interpolation and duplicate-frame repair remain open.
+
+## Background remover, 29 December
+
+I compared the [public tool](https://www.krea.ai/apps/background-remover) side by side with the [desktop](screens/preview/remove-1440.jpg) and [phone](screens/preview/remove-390.jpg) captures. The public upload button sat at (331, 421) on the 1440 px screen and (106, 266) on the 390 px screen. The old form went straight to a paid service. The new upload area matches that position and adds a Files picker. The square preview starts at y=96 on desktop and wraps below the controls at y=460 on mobile. The slider operates on an example processed locally.
+
+The local tool uses edge-connected color selection and a correction brush. It works best on plain backgrounds. A separate link opens the paid option. [Browser tests](../tests/cutout.spec.js) check upload, editing, saved pixels, transparency, the original file and workflow export.

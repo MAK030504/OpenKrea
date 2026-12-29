@@ -1,0 +1,241 @@
+import { photos } from '../photos.js'
+import { assetEntry } from './asset-entry.js'
+import { colorSelection } from './color-selection.js'
+import { loadImage, surface } from './references.js'
+import { edgeMask, composeCutout } from './cutout.js'
+import './remove.css'
+
+async function picture(src, edge) {
+  const image = await loadImage(src)
+  const scale = Math.min(1, edge / Math.max(image.width, image.height))
+  const canvas = surface(
+    Math.max(1, Math.round(image.width * scale)),
+    Math.max(1, Math.round(image.height * scale)),
+  )
+  canvas
+    .getContext('2d', { willReadFrequently: true })
+    .drawImage(image, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
+
+export async function removeBackground(ctx) {
+  const { screen, signal, src, toast, assets, upload, keep, openAsset, save } = ctx
+  const example = photos[5]
+  let source
+  try {
+    source = await picture(src || example, src ? 2048 : 768)
+  } catch {
+    if (!signal.aborted) {
+      toast('Could not read that picture. Choose a different image.')
+      if (src) return removeBackground({ ...ctx, src: undefined })
+    }
+    return
+  }
+  if (signal.aborted) return
+  const cut = edgeMask(source)
+  if (!src)
+    return assetEntry(ctx, {
+      title: 'Background remover',
+      subtitle:
+        'Cut out a subject against a plain background. Refine the edges and download a transparent PNG on this device.',
+      detail: 'PNG, JPEG or WebP · Up to 25 MB · 2048 px longest edge',
+      tip: 'The local tool selects similar colors connected to the edges. Brush over areas to remove or restore them. For a busy background, try the optional hosted model.',
+      action: '<a href="#remove?provider=fal">BiRefNet · Paid ↗</a>',
+      example,
+      before: source,
+      after: composeCutout(source, cut),
+      afterLabel: 'Cutout',
+    })
+  const { width, height } = source
+  screen.innerHTML = `<div class="cutoutDesk">
+  <section class="cutoutStage">
+    <div class="row"><button data-upload>Upload</button><button data-asset>Choose from Files</button><small>${width} × ${height}</small></div>
+    <div class="cutoutSurface"><canvas class="cutoutCheck" aria-label="Cutout preview" width="${width}" height="${height}"></canvas></div>
+    <div class="row"><button data-undo>Undo</button><button data-redo>Redo</button><button data-original>Original</button><button data-clear>Reset</button></div>
+  </section>
+  <section class="cutoutProps">
+    <h2>Background remover</h2>
+    <p>Works best with a plain backdrop. Tap a background color, or brush over the edge to refine the cutout.</p>
+    <div class="cutoutModes"><button>Wand</button><button>Erase</button><button>Restore</button></div>
+    <label>Tolerance<input type="range" min="0" max="110" value="42" data-tolerance></label>
+    <label>Brush diameter<input type="range" min="2" max="180" value="32" data-brush></label>
+    <label>Edge softness<input type="range" min="0" max="12" step=".5" value="0" data-feather></label>
+    <button data-edge>Remove matching edge colors</button>
+    <label>Background<select data-back><option>Transparent</option><option>White</option><option>Custom color</option><option>Picture</option></select></label>
+    <input type="color" value="#e6d8c0" aria-label="Cutout background color" hidden>
+    <button hidden data-photo>Choose backdrop</button>
+    <div class="row"><button class="primary" data-download>Download PNG</button><button data-keep>Save to Files</button></div>
+    <div class="row"><button data-edit>Open in Edit</button><button data-reference>Use in Image</button></div>
+    <p role="status"></p>
+    <a href="#remove?provider=fal">Try BiRefNet · Paid ↗</a>
+  </section></div>`
+  const $ = (selector) => screen.querySelector(selector)
+  const action = (name) => $('[data-' + name + ']')
+  const canvas = $('canvas'),
+    mask = cut.getContext('2d', { willReadFrequently: true })
+  const palette = $('[type=color]'),
+    background = action('back')
+  const tools = [...screen.querySelectorAll('.cutoutModes button')]
+  const choose = colorSelection()
+  let mode,
+    photo,
+    showOriginal = false,
+    stroke
+  function tool(button) {
+    mode = button.textContent
+    for (const t of tools) t.setAttribute('aria-pressed', t === button)
+    action('brush').disabled = mode === 'Wand'
+  }
+  for (const b of tools) b.onclick = () => tool(b)
+  tool(tools[0])
+  function output(target) {
+    return composeCutout(
+      source,
+      cut,
+      {
+        feather: +action('feather').value,
+        background: { White: '#fff', 'Custom color': palette.value, Picture: photo }[
+          background.value
+        ],
+      },
+      target,
+    )
+  }
+  const undo = [],
+    redo = []
+  function draw() {
+    if (showOriginal) {
+      const g = canvas.getContext('2d')
+      g.clearRect(0, 0, width, height)
+      g.drawImage(source, 0, 0)
+    } else output(canvas)
+    action('original').setAttribute('aria-pressed', showOriginal)
+    action('original').textContent = showOriginal ? 'Show cutout' : 'Original'
+    action('undo').disabled = !undo.length
+    action('redo').disabled = !redo.length
+  }
+  draw()
+  function snapshot() {
+    const pixels = mask.getImageData(0, 0, width, height).data
+    const alpha = new Uint8Array(width * height)
+    for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[4 * i + 3]
+    return alpha
+  }
+  function remember() {
+    showOriginal = false
+    if (undo.length >= 10) undo.shift()
+    undo.push(snapshot())
+    redo.length = 0
+    $('[role=status]').textContent = ''
+  }
+  function travel(from, to) {
+    if (!from.length) return
+    showOriginal = false
+    to.push(snapshot())
+    const alpha = from.pop(),
+      data = mask.createImageData(width, height)
+    for (let i = 0; i < alpha.length; i++) data.data[4 * i + 3] = alpha[i]
+    mask.putImageData(data, 0, 0)
+    draw()
+  }
+  action('undo').onclick = () => travel(undo, redo)
+  action('redo').onclick = () => travel(redo, undo)
+  action('original').onclick = () => {
+    showOriginal = !showOriginal
+    draw()
+  }
+  action('clear').onclick = () => {
+    remember()
+    mask.clearRect(0, 0, width, height)
+    draw()
+  }
+  action('edge').onclick = () => {
+    remember()
+    mask.clearRect(0, 0, width, height)
+    mask.drawImage(edgeMask(source, +action('tolerance').value), 0, 0)
+    draw()
+  }
+  function at(e) {
+    const bounds = canvas.getBoundingClientRect()
+    return [
+      ((e.clientX - bounds.left) * width) / bounds.width,
+      ((e.clientY - bounds.top) * height) / bounds.height,
+    ]
+  }
+  function paint(e) {
+    if (stroke?.id !== e.pointerId) return
+    const point = at(e)
+    mask.save()
+    mask.globalCompositeOperation = mode === 'Restore' ? 'destination-out' : 'source-over'
+    mask.lineWidth = +action('brush').value
+    mask.lineCap = 'round'
+    mask.beginPath()
+    mask.moveTo(...stroke.point)
+    mask.lineTo(...point)
+    mask.stroke()
+    mask.beginPath()
+    mask.arc(...point, mask.lineWidth / 2, 0, Math.PI * 2)
+    mask.fill()
+    mask.restore()
+    stroke.point = point
+    draw()
+  }
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0 || stroke) return
+    remember()
+    if (mode === 'Wand') {
+      mask.drawImage(choose(source, at(e), +action('tolerance').value), 0, 0)
+      return draw()
+    }
+    canvas.setPointerCapture(e.pointerId)
+    stroke = { id: e.pointerId, point: at(e) }
+    paint(e)
+  }
+  canvas.onpointermove = paint
+  canvas.onpointerup =
+    canvas.onpointercancel =
+    canvas.onlostpointercapture =
+      (e) => {
+        if (e.pointerId === stroke?.id) stroke = null
+      }
+  function changed() {
+    showOriginal = false
+    draw()
+  }
+  background.onchange = () => {
+    palette.hidden = background.value !== 'Custom color'
+    action('photo').hidden = background.value !== 'Picture'
+    if (!action('photo').hidden && !photo) action('photo').click()
+    changed()
+  }
+  palette.oninput = action('feather').oninput = changed
+  action('photo').onclick = () =>
+    assets(async (value) => {
+      try {
+        const next = await picture(value, 2048)
+        if (signal.aborted) return
+        photo = next
+        changed()
+      } catch {
+        toast('Could not load the background. Choose another image.')
+      }
+    })
+  const select = (value) => {
+    if (!signal.aborted) openAsset('remove', value)
+  }
+  action('upload').onclick = () => upload(select)
+  action('asset').onclick = () => assets(select)
+  function finish(fn) {
+    if (background.value === 'Picture' && !photo)
+      return toast('Choose a backdrop or select Transparent.')
+    fn(output())
+  }
+  action('keep').onclick = () =>
+    finish((c) => {
+      keep(c.toDataURL(), 'Cutout')
+      $('[role=status]').textContent = 'Saved in Files.'
+    })
+  action('download').onclick = () => finish((c) => c.toBlob((blob) => save(blob, 'cutout.png')))
+  action('edit').onclick = () => finish((c) => openAsset('edit', c.toDataURL()))
+  action('reference').onclick = () => finish((c) => openAsset('image', c.toDataURL()))
+}

@@ -18,6 +18,12 @@ const sizes = [
 const select = (title, choices) => ({ choices, fields: option('', title, choices) })
 const outlet = (label, kind) => ({ label, inputs: 1, ports: [kind], output: null, fields: '' })
 export const mediaNodes = {
+  cutout: {
+    label: 'Cutout',
+    inputs: 1,
+    run: true,
+    ...select('Tolerance', ['42', '10', '25', '60', '90']),
+  },
   resize: { label: 'Resize', inputs: 1, ...select('Crop to', sizes) },
   upscale: {
     label: 'AI upscale',
@@ -66,6 +72,7 @@ export const mediaNodes = {
   audioOut: outlet('Audio output', 'audio'),
   videoOut: outlet('Video output', 'video'),
 }
+mediaNodes.cutout.fields += '<small>Plain backdrop · Transparent PNG</small>'
 mediaNodes.motion.fields += '<small>Browser · 3 s · WebM</small>'
 mediaNodes.narration.fields += '<small>English · 124 MB on first use</small>'
 mediaNodes.wan.fields +=
@@ -182,6 +189,11 @@ async function wanClip(n, [image, prompt], runner, signal, note) {
 export async function mediaStep({ n, inputs, source, runner, signal, note }) {
   const progress = (p) => note(mediaNodes[n.type].label + ' · ' + p + '%')
   switch (n.type) {
+    case 'cutout': {
+      const { composeCutout, edgeMask } = await import('./cutout.js')
+      signal.throwIfAborted()
+      return composeCutout(inputs[0], edgeMask(inputs[0], +n.value))
+    }
     case 'resize': {
       const [width, height] = n.value.split(' × ').map(Number)
       const canvas = surface(width, height)
