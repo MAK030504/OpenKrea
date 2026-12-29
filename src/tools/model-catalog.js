@@ -44,9 +44,11 @@ export function recordTime(id, ms) {
 
 export function modelIndex(catalog) {
   const items = catalog.map(entry => {
-    const [name, route, host, caption, , engine, file] = entry
+    const [name, route, host, caption, , engine, details] = entry
     const local = host === 'ComfyUI' || host === 'Browser'
-    const id = localModels.find(m => m.file === file)?.id ||
+    if (route === 'imagineart')
+      return { name, host, caption, kind: details.kind, local, info: details.info, identifier: engine, entry }
+    const id = localModels.find(m => m.file === details)?.id ||
       (route === 'speech' && local ? 'speech-local' : route === 'image' ? engine : route)
     const kind = ['film', 'animate', 'recast', 'motion-transfer', 'lipsync', 'video'].includes(route)
       ? 'video' : ['mesh', 'speech'].includes(route) ? route : 'image'
@@ -54,13 +56,34 @@ export function modelIndex(catalog) {
     return { name, host, caption, kind, local, info, entry }
   })
   const index = new Fuse(items, {
-    keys: ['name', 'caption', 'host', 'info', 'kind'], threshold: 0.26, ignoreLocation: true,
+    keys: ['name', 'caption', 'host', 'info', 'kind', 'identifier'], threshold: 0.26, ignoreLocation: true,
   })
   return ({ term = '', host, kind, cost } = {}) => {
     const matches = term.trim() ? index.search(term.trim()).map(r => r.item) : items
     return matches.filter(m => (!host || m.host === host) && (!kind || m.kind === kind) &&
       (!cost || (m.local ? 'local' : 'paid') === cost))
   }
+}
+
+// Reuse the same published tiers and deprecated-model filter as the rates
+// screen. Loading the full model list is optional for the home page.
+export async function imagineModels() {
+  const [{ default: snapshot }, { priceCards, kindNames, dollars }] = await Promise.all([
+    import('../../rates/rates.json', { with: { type: 'json' } }),
+    import('../../rates/catalog.mjs'),
+  ])
+  const rows = []
+  for (const model of priceCards(snapshot)) {
+    const offer = model.offers.find(item => item.official)
+    if (!offer) continue
+    const task = model.kind === 'enhance' ? 'upscale' : model.kind === 'upscale' ? 'video-upscale' : model.kind
+    const info = [model.maker, (offer.approximate ? 'About ' : '') + dollars(offer.usd) + ' per ' + offer.unit,
+      offer.condition, offer.date]
+      .filter(Boolean).join(' · ')
+    rows.push([model.name || model.id, 'imagineart', 'ImagineArt', kindNames[model.kind],
+      rows.length, model.id, { kind: model.type, info, task }])
+  }
+  return rows
 }
 
 export function estimate(rate, count) {
