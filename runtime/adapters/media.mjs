@@ -106,6 +106,7 @@ export async function runMedia(request, client) {
     const { runAudio } = await import('./audio.mjs')
     return runAudio(request, client, dataFile)
   }
+  if (request.kind === 'enhance') return (await import('./enhance.mjs')).clarity(request, client)
   const { kind, action, requestId } = request
   if (!Object.hasOwn(endpoints, kind) || typeof kind !== 'string') throw Error('Unsupported media task.')
   const endpoint = endpoints[kind]
