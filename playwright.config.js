@@ -7,7 +7,9 @@ const baseURL = `http://127.0.0.1:${port}/`
 export default defineConfig({
   testDir: 'tests',
   workers: 2,
-  timeout: 30000,
+  // GitHub's machines draw 3D without a graphics card, so the first view takes longer there.
+  timeout: process.env.CI ? 60000 : 30000,
+  expect: { timeout: process.env.CI ? 20000 : 5000 },
   use: {
     ...devices['Desktop Chrome'],
     baseURL,
