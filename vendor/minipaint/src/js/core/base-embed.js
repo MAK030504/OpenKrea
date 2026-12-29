@@ -144,11 +144,7 @@ class Base_embed_class {
 	 */
 	async read_source(source) {
 		if (typeof source == 'string') {
-			var response = await window.fetch(source);
-			if (!response.ok) {
-				throw this.create_error('File could not be loaded, status: ' + response.status);
-			}
-			return { content: await response.blob(), name: this.get_address_name(source) };
+			throw this.create_error('Choose a local file.');
 		}
 		if (is_image_element(source)) {
 			await source.decode();
@@ -211,7 +207,7 @@ class Base_embed_class {
 	 * @returns {string|null}
 	 */
 	get_address_name(url) {
-		return /^(data|blob):/i.test(url) ? null : app.FileOpen.get_url_file_name(url);
+		return null;
 	}
 
 	is_blob(value) {

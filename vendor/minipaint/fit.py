@@ -76,3 +76,8 @@ for file in (src / 'css').glob('*.css'):
     file.write_text(file.read_text().replace("url('images/icons/", "url('/minipaint/images/icons/"))
 for file in (src / 'css').glob('*.css'):
     file.write_text(file.read_text().replace("url(images/icons/", "url(/minipaint/images/icons/"))
+# The host passes decoded media or local Blobs. Network sources are never accepted.
+patch('core/base-embed.js',
+      (r"var response = await window.fetch\(source\);.*?this.get_address_name\(source\) \};",
+       "throw this.create_error('Choose a local file.');"),
+      (r'return /\^\(data\|blob\):/i.test\(url\) .*?;', "return null;"))
