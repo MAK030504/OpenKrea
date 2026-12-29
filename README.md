@@ -47,7 +47,7 @@ Choose **Node Editor → New Workflow** to edit the connected cards in the banne
 
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
-[Browse 37 screen states on desktop and mobile](docs/local-screen-check.md)
+[Browse 38 screen states on desktop and mobile](docs/local-screen-check.md)
 
 ## Start drawing
 
@@ -94,23 +94,23 @@ The browser keeps one current canvas per origin. Save a project file before clea
 
 ## Use your own GPU
 
-Open [Image → Choose model](https://imagine-art.github.io/OpenKrea/#image?setup=auto) or **Models** in Realtime.
+Start at the [model selection screen](https://imagine-art.github.io/OpenKrea/) or open **Choose model** in Image.
 
-- **Pick the best available model** checks the local app for a compatible installed image model. Without one, it offers free browser filters for drawing and preview. For image generation you can also [use Colab](#use-a-private-colab-notebook).
-- **Choose a model** lets you [select an image model yourself](https://imagine-art.github.io/OpenKrea/#image?setup=manual). Each choice shows whether it runs locally or may incur provider charges. You must approve each paid request.
+- **Use the best model for my computer** checks for [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo), an Apache-2.0 model. If your computer can run it, the local app finds the files or offers a 12.2 GB download. Browser filters are available for drawing without a model.
+- **Choose a model** lets you [select an image model yourself](https://imagine-art.github.io/OpenKrea/#image?setup=manual). SDXL Base and Stable Diffusion 1.5 have OpenRAIL use restrictions. They require a manual choice. You must approve each paid request.
 
 [![Choose automatic or manual setup on desktop](docs/screens/preview/image-setup-auto-1440.jpg)](https://imagine-art.github.io/OpenKrea/#image?setup=auto)
 
 1. [Get the local app](https://github.com/imagine-art/OpenKrea/releases/latest) for your computer and unzip it. The app includes its runtime. Start [ComfyUI](https://github.com/Comfy-Org/ComfyUI) separately to generate on your GPU.
-2. Open **Start OpenKrea.command** on Mac, **Start OpenKrea.cmd** on Windows or **Start OpenKrea.sh** on Linux. In the window it opens, **Model setup** should say **Local app connected**. The session stays in memory. An installed SDXL Base or Stable Diffusion 1.5 model that fits can be selected automatically.
-3. If prompted, choose **Review download** to check the size and license. Downloading requires your agreement. After installation, check again if needed, choose **Use** for that model and enter a prompt.
+2. Open **Start OpenKrea.command** on Mac, **Start OpenKrea.cmd** on Windows or **Start OpenKrea.sh** on Linux. In the window it opens, **Model setup** should say **Local app connected**. The session stays in memory. Only a compatible installation of Z-Image Turbo is selected automatically.
+3. Choose **Download 12.2 GB** if prompted. Leave the app open during verification. Choose **Use Z-Image Turbo**, write an image prompt and press Enter. Find your result in **Files**.
 
 Project storage is separate for each browser origin. Export work you want to move between the web studio and local app. The app package excludes ComfyUI and model weights.
 
 <details>
 <summary>Advanced · Connect manually, inspect hardware or choose a custom checkpoint</summary>
 
-**OpenKrea automatically checks GPU memory, system RAM, installed checkpoints and free disk space to recommend SDXL or Stable Diffusion 1.5.** You decide whether to install the model. Existing compatible catalog checkpoints take priority.
+**OpenKrea checks GPU memory, system RAM, installed models and free disk space.** Only the automatic choice uses the free Z-Image workflow. Launching the app never downloads a model.
 
 1. Start [ComfyUI](https://github.com/Comfy-Org/ComfyUI) locally. The runner defaults to `http://127.0.0.1:8188`. Set `COMFYUI_DIR` to the folder containing `models/checkpoints` if the runner cannot find it.
 2. In a second terminal at the repository root, install the download dependency once and start the runner.
@@ -124,16 +124,17 @@ Project storage is separate for each browser origin. Export work you want to mov
 
    | Checkpoint | Dedicated GPU | Apple Silicon unified memory | Download | Free disk required | Render size |
    |---|---:|---:|---:|---:|---:|
-   | SDXL Base 1.0 | 8 GB VRAM | 24 GB | 6.94 GB | 8 GB | 1024² |
-   | Stable Diffusion 1.5 | 4 GB VRAM | 16 GB | 4.27 GB | 6 GB | 512² |
+   | Z-Image Turbo · automatic | 8 GB VRAM + 16 GB system RAM | 24 GB | 12.2 GB | 14 GB | 512² |
+   | SDXL Base 1.0 · manual | 8 GB VRAM | 24 GB | 6.94 GB | 8 GB | 1024² |
+   | Stable Diffusion 1.5 · manual | 4 GB VRAM | 16 GB | 4.27 GB | 6 GB | 512² |
 
-   Dedicated GPUs also require at least 8 GB of system RAM for an automatic recommendation. These thresholds are estimates. Other workloads and drivers affect available memory. If disk space is unknown, configure the ComfyUI directory before downloading.
-4. Choose an installed compatible checkpoint, or open the recommended model’s license, accept its terms and click **Install model**. The runner downloads a pinned revision from Hugging Face and verifies the byte count and SHA-256 before placing it in the checkpoint folder. Refresh after installation if the new file is missing.
+   The two manual Stable Diffusion choices require at least 8 GB of system RAM with a dedicated GPU. These thresholds are estimates. Other workloads and drivers affect available memory. If disk space is unknown, configure the ComfyUI directory before downloading.
+4. Choose an installed compatible model. For an optional restricted download, choose the model manually, review the license and proceed only if you accept the restrictions. The runner verifies the byte count and SHA-256 for each file from a pinned Hugging Face revision. Refresh after installation if the model is missing.
 5. Select **Use these settings**, enter a prompt, set **Redraw** strength and **Seed**, then click **Generate**. **Auto redraw** optionally sends the latest canvas and prompt to local ComfyUI after a pause. It skips superseded edits while a render is running. Speed depends on your GPU.
 
 In **Realtime**, ComfyUI also supports **Text only** and a **New seed** button. For live capture, **Generate** sends one frame to local ComfyUI. Enable **Auto redraw** to send a fresh frame after each completed job. Changing sources disables automatic requests. ComfyUI can retain the frames and generated outputs on disk. Select **Save to Files** to keep a live result in your browser.
 
-The local workflow uses standard checkpoint, text encoder and VAE nodes. A custom checkpoint may need a different workflow. See the [runner guide](runtime/README.md) and [model selection rules](runtime/models.mjs).
+Z-Image Turbo uses [separate model, text encoder and VAE files](runtime/workflows/z-image.files.json). The manual Stable Diffusion workflows use a single checkpoint. A custom checkpoint may need a different workflow. See the [runner guide](runtime/README.md) and [model selection rules](runtime/models.mjs).
 
 </details>
 
@@ -199,7 +200,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 [Browse the studio screenshots](docs/browser-review.md) and [module and service guide](docs/creative-tools.md). Use **More** or **Ctrl / Cmd + K** to find a tool.
 
 - **Realtime** captures a webcam or shared screen. **Enhancer** offers tiled neural upscaling and optional prompt-guided ComfyUI details with color matching. **Files** supports named collections and ZIP handoff.
-- **Home** has ten brief templates, a searchable local image gallery and 14 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
+- **Home** has ten brief templates, a searchable local image gallery and 15 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
 - **Node Editor → Templates** has nine starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
 - **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.

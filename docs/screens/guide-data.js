@@ -1,6 +1,12 @@
 globalThis.screenGuide = [
   [
     "OpenKrea",
+    "#",
+    "preview/landing-1440.jpg",
+    "preview/landing-390.jpg"
+  ],
+  [
+    "OpenKrea",
     "#home",
     "preview/home-1440.jpg",
     "preview/home-390.jpg"
