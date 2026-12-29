@@ -135,3 +135,58 @@ test('real image transform, access boundaries, one charge, app/agent discovery, 
   assert.equal((await request('/keys/revoke', { id: key.id })).status, 200)
   assert.equal((await api('/workspace')).status, 401)
 })
+
+test('CLI and MCP both upload, run, quote and download through the real in-memory API', async t => {
+  const [{ apiClient }, { cli }, { mcp }, { InMemoryTransport }, { Client }, fs] = await Promise.all([
+    import('./api-client.mjs'), import('./cli.mjs'), import('./mcp.mjs'),
+    import('@modelcontextprotocol/sdk/inMemory.js'), import('@modelcontextprotocol/sdk/client/index.js'),
+    import('node:fs/promises'),
+  ])
+  const { issue, app } = harness(t)
+  const key = await issue()
+  const env = { OPENKREA_URL: 'http://127.0.0.1:8799', OPENKREA_KEY: key.token, OPENKREA_WORKSPACE: principal.workspace }
+  const api = apiClient(env, (url, options) => {
+    assert.equal(options.redirect, 'error')
+    return app.request(url.replace('/api/developer/', '/developer/'), options)
+  })
+  assert.throws(() => apiClient({ ...env, OPENKREA_URL: 'http://outside.example' }), /HTTPS/)
+  const tmp = await fs.mkdtemp('./workspace/api-test-')
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }))
+  const file = tmp + '/picture.png'
+  await fs.writeFile(file, Buffer.from(picture().base64, 'base64'))
+  async function command(...args) {
+    let result
+    await cli(() => api, output => { result = output }, () => {}).parseAsync(args, { from: 'user' })
+    return result
+  }
+  assert.equal((await command('workspace')).workspace, principal.workspace)
+  assert.ok((await command('models')).models.length)
+  assert.equal((await command('quote', 'local:grayscale')).totalUSD, 0)
+  const item = await command('upload', file)
+  const job = await command('run', 'local:grayscale', JSON.stringify({ assetId: item.id }), '--wait')
+  await command('download', job.assetId, tmp + '/output.png')
+  assert.ok((await fs.stat(tmp + '/output.png')).size)
+  await assert.rejects(command('download', job.assetId, file), /EEXIST/)
+  await assert.rejects(command('run', 'fal-ai/flux/schnell', '{"prompt":"a tree"}'), /approve/)
+  const mcpClient = new Client({ name: 'workspace-test', version: '1.0.0' })
+  const pair = InMemoryTransport.createLinkedPair()
+  const bridge = mcp(api)
+  await Promise.all([bridge.connect(pair[0]), mcpClient.connect(pair[1])])
+  t.after(async () => { await mcpClient.close(); await bridge.close() })
+  const call = async (name, args = {}) => {
+    const result = await mcpClient.callTool({ name, arguments: args })
+    assert.ok(!result.isError, result.content[0]?.text)
+    return name === 'download' ? result.content[0] : JSON.parse(result.content[0].text)
+  }
+  assert.ok((await mcpClient.listTools()).tools.some(t => t.name === 'upload'))
+  assert.equal((await call('workspace')).workspace, principal.workspace)
+  assert.ok((await call('models')).models.length)
+  assert.equal((await call('quote', { model: 'local:grayscale' })).totalUSD, 0)
+  const asset = await call('upload', picture())
+  const run = await call('run', { requestId: randomUUID(), model: 'local:grayscale', input: { assetId: asset.id } })
+  await api.wait(run.id)
+  const status = await call('status', { id: run.id })
+  const image = await call('download', { id: status.assetId })
+  assert.equal(image.type, 'image')
+  assert.equal(image.data, (await fs.readFile(tmp + '/output.png')).toString('base64'))
+})

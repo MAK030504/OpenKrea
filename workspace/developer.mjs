@@ -44,6 +44,21 @@ export function installDeveloper(app, db, auth) {
       UNIQUE (key_id, request_id)
     );
   `)
+  // A removed member's credentials must stay revoked after a later invitation.
+  // A subsequent promotion must not reactivate old service or paid keys either.
+  if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='members'").get()) {
+    db.exec(`
+      CREATE TRIGGER IF NOT EXISTS api_member_deleted AFTER DELETE ON members
+      BEGIN
+        UPDATE api_keys SET revoked=1 WHERE owner=OLD.userId AND workspace=OLD.workspace;
+      END;
+      CREATE TRIGGER IF NOT EXISTS api_member_demoted AFTER UPDATE OF role ON members
+      WHEN NEW.role='member'
+      BEGIN
+        UPDATE api_keys SET revoked=1 WHERE owner=NEW.userId AND workspace=NEW.workspace AND (type='service' OR paid=1);
+      END;
+    `)
+  }
   const byId = db.prepare('SELECT * FROM api_keys WHERE id=?')
   const byHash = db.prepare('SELECT * FROM api_keys WHERE digest=?')
   const jobById = db.prepare('SELECT * FROM api_jobs WHERE key_id=? AND id=?')
@@ -96,7 +111,7 @@ export function installDeveloper(app, db, auth) {
     return c.json({ token, ...keyInfo(byId.get(keyId)) })
   })
   studio.post('/keys/revoke', async c => {
-    const keyId = parse(id, (await c.req.json()).id)
+    const keyId = parse(id, (await c.req.json().catch(() => null))?.id)
     const me = auth.session(c)
     const change = db.prepare('UPDATE api_keys SET revoked=1 WHERE workspace=? AND owner=? AND id=?')
       .run(me.workspace, me.userId, keyId)

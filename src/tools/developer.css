@@ -1,0 +1,40 @@
+.developerDesk {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  max-width: 850px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.developerDesk :is(h3, p) { margin: 0; }
+.developerDesk :is(section, form, details) {
+  padding: 18px;
+  border: 1px solid #8885;
+  border-radius: 16px;
+  background: #8881;
+  min-width: 0;
+}
+.developerDesk form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px,100%),1fr));
+  gap: 12px;
+  align-items: end;
+}
+.developerDesk :is(h3, small, .developerCheck) { grid-column: 1 / -1; }
+.developerDesk :is(input:not([type=checkbox]), select) { width: 100%; margin-top: 6px; }
+.developerDesk .developerCheck { display: flex; align-items: center; gap: 8px; }
+.developerDesk .developerCheck input { width: 16px; height: 16px; }
+.developerDesk :is(small, label, p) { display: block; font-size: 14px; }
+.developerDesk .developerKey {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid #8884;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.developerDesk .developerKey div { flex: 1 0 min(200px,100%); }
+.developerDesk summary { cursor: pointer; font-weight: 600; }
+.developerDesk pre { background: #111319; color: #fff; padding: 14px; border-radius: 10px; white-space: pre-wrap; }
+.developerDesk :is(section,details) > :is(button,p) { margin: 12px 8px 0 0; }
