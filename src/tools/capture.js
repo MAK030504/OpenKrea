@@ -1,6 +1,8 @@
+import { loadImage, surface } from './references.js'
+
 // One active source per Realtime session. Input changes revoke automatic
 // redraw permission, including when a browser display track ends on its own.
-export function live({ $, resize, place, toast, signal, runner, keep, openAsset }) {
+export function live({ $, resize, place, toast, signal, runner, keep, openAsset, assets }) {
   resize()
   let stream,
     frame,
@@ -125,6 +127,22 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset 
     toast('Preview saved to Files.')
   }
   $('enhanceLive').onclick = () => openAsset('enhancer', $('preview').toDataURL())
+  $('animateLive').onclick = () => openAsset('animate', $('preview').toDataURL())
+  $('assetLive').onclick = () =>
+    assets(async (src) => {
+      try {
+        // Keep projects portable. Bundle the pixels of gallery examples alongside user images.
+        if (!src.startsWith('data:')) {
+          const image = await loadImage(src)
+          const canvas = surface(image.width, image.height)
+          canvas.getContext('2d').drawImage(image, 0, 0)
+          src = canvas.toDataURL()
+        }
+        if (!signal.aborted) await place(src)
+      } catch {
+        toast('Unable to add this image. Choose another file.')
+      }
+    })
   $('shuffleSeed').onclick = () => {
     $('seed').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648)
     $('seed').dispatchEvent(new Event('input'))

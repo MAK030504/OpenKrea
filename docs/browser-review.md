@@ -202,3 +202,11 @@ The example now opens directly in an editable stage with grouped controls and pe
 The public Motion workspace was blank in another signed-out check. I compared the [official feature announcement](https://www.krea.ai/docs/changelog) beside the [desktop entry](screens/preview/motion-1440.jpg), [phone entry](screens/preview/motion-390.jpg), [desktop timeline](screens/preview/motion-studio-1440.jpg) and [phone timeline](screens/preview/motion-studio-390.jpg). The announcement describes templates, zoom, assistant handoff, MP4 and keyframes. It does not show the private layout.
 
 The earlier entry only offered an asset picker. It now includes three scrub-enabled templates, an editable title card and saved templates. Zoom and export remain next to the timeline. The library supports sharing settings by file and reviewing external edits before applying them. Tests verify undo, rejection of remote picture sources, private media exclusion and local soundtrack preservation. Parallel server rendering and a direct external assistant connection remain separate capabilities.
+
+## Realtime drawing tools, 29 December
+
+The signed-out workspace did not expose a canvas. I compared the [Realtime guide](https://www.krea.ai/docs/user-guide/features/realtime) side by side with [desktop](screens/preview/realtime-1440.jpg) and [phone](screens/preview/realtime-390.jpg) captures. The first pass lacked saved media, opacity, layer ordering, example labels and a direct route to animation. Adding those controls pushed the desktop footer below the viewport.
+
+At 1440 × 900 the two canvases sit above the input switcher and a single 791-pixel drawing toolbar. At 390 × 844 the preview appears above the drawing. The tools wrap to two rows within 374 pixels. The optional layer panel expands below them. Example cards identify the source and layer count. The live time next to the preview measures browser redraws only.
+
+[Browser tests](../tests/realtime.spec.js) exercise opacity, moving and reordering layers, shortcut keys, JSON restore, exact exported PNG pixels, saved images and the Animate handoff. Camera and display coverage uses synthetic streams. This review cannot establish physical camera behavior, continuous video generation or the dimensions of the private workspace.

@@ -120,18 +120,20 @@ let previewFrame,
   look = 'Riso',
   output = null,
   engine = 'browser'
-function paintPreview() {
-  cancelAnimationFrame(previewFrame)
+function paintPreview(start) {
   if (paused || engine !== 'browser') return
   const source = $('capture').hidden ? flatten() : $('cameraFeed')
   printFrame(source, $('preview'), $('liveAspect').value, source.width, look, +$('mix').value / 100)
+  const elapsed = performance.now() - start
+  $('previewTime').textContent = elapsed < 1 ? '<1 ms' : Math.round(elapsed) + ' ms'
 }
 function schedule() {
-  if (!previewFrame)
-    previewFrame = requestAnimationFrame(() => {
-      previewFrame = 0
-      paintPreview()
-    })
+  if (previewFrame) return
+  const start = performance.now()
+  previewFrame = requestAnimationFrame(() => {
+    previewFrame = 0
+    paintPreview(start)
+  })
 }
 $('liveAspect').onchange = schedule
 $('cameraFeed').addEventListener('liveframe', schedule)
@@ -151,7 +153,7 @@ function showResult(image, title, remember) {
 }
 function changeEngine(next) {
   engine = next
-  $('freeze').hidden = next !== 'browser'
+  $('previewTime').hidden = $('freeze').hidden = next !== 'browser'
   paused = false
   $('liveAspect').disabled = false
   icon($('freeze'), 'pause')
@@ -196,9 +198,67 @@ const tools = [
   ['rectangle', 'square', 'r'],
   ['triangle', 'triangle', 't'],
 ]
-let current, selected, active, origin
+let current,
+  selected,
+  active,
+  origin,
+  toolOpacity = 1
+const displayOpacity = () => ($('liveOpacityValue').value = $('liveOpacity').value + '%')
+function layers() {
+  if ($('liveLayers').hidden) return
+  const names = { RegularPolygon: 'Triangle', Rect: 'Rectangle', Line: 'Brush' }
+  const options = objects.children.map((node, index) => {
+    const name =
+      node.globalCompositeOperation() === 'destination-out'
+        ? 'Eraser'
+        : names[node.getClassName()] || node.getClassName()
+    return new Option(index + 1 + ' · ' + name, index)
+  })
+  const list = $('layerList')
+  list.replaceChildren(
+    new Option(options.length ? 'Select a layer' : 'No layers', ''),
+    ...options.reverse(),
+  )
+  list.value = selected ? selected.zIndex() : ''
+  $('backLayer').disabled = !selected || selected.zIndex() === 0
+  $('frontLayer').disabled = !selected || selected.zIndex() === options.length - 1
+}
+$('layersButton').onclick = () => {
+  const panel = $('liveLayers')
+  panel.hidden = !panel.hidden
+  $('layersButton').setAttribute('aria-expanded', String(!panel.hidden))
+  layers()
+}
+$('layerList').onchange = () => {
+  const value = $('layerList').value
+  setTool('select')
+  if (value !== '') select(objects.children[+value])
+}
+for (const [id, method] of [
+  ['backLayer', 'moveDown'],
+  ['frontLayer', 'moveUp'],
+]) {
+  $(id).onclick = () => {
+    if (selected?.[method]()) commit()
+  }
+}
+$('liveOpacity').oninput = () => {
+  displayOpacity()
+  const opacity = +$('liveOpacity').value / 100
+  if (!selected) toolOpacity = opacity
+  else {
+    selected.opacity(opacity)
+    schedule()
+  }
+}
+$('liveOpacity').onchange = () => {
+  if (selected) commit()
+}
 function select(node) {
   selected = node
+  $('liveOpacity').value = Math.round((node?.opacity() ?? toolOpacity) * 100)
+  displayOpacity()
+  layers()
   transform.nodes(node ? [node] : [])
   $('remove').disabled = !node
   const color = node?.fill() || node?.stroke()
@@ -245,6 +305,7 @@ stage.on('pointerdown', (e) => {
   } else if (current === 'circle') active = new Konva.Circle({ x, y, radius: 45, fill })
   else if (current === 'rectangle') active = new Konva.Rect({ x, y, width: 90, height: 90, fill })
   else active = new Konva.RegularPolygon({ x, y, sides: 3, radius: 55, fill })
+  active.opacity(toolOpacity)
   objects.add(active)
   schedule()
 })
@@ -338,6 +399,7 @@ async function makeNode(item) {
   ]) {
     if (Number.isFinite(item[key])) attrs[key] = item[key]
   }
+  if (Number.isFinite(item.opacity)) attrs.opacity = Math.max(0, Math.min(1, item.opacity))
   if (typeof fill === 'string') attrs.fill = fill
   if (typeof stroke === 'string') attrs.stroke = stroke
   switch (type) {
@@ -371,6 +433,7 @@ try {
   store = createStore('openkrea-studio', 'project')
 } catch {}
 function persist() {
+  layers()
   notifyEdit()
   $('undo').disabled = cursor <= 0
   $('redo').disabled = cursor >= history.length - 1
@@ -428,7 +491,11 @@ for (const example of examples) {
     )
     group.destroy()
   })
-  button.append(thumbnail, example.name)
+  const source = document.createElement('small')
+  source.textContent = 'Drawing · ' + example.nodes.length + ' layers'
+  const name = document.createElement('span')
+  name.textContent = example.name
+  button.append(thumbnail, name, source)
   button.onclick = () => {
     $('samples').close()
     restore(example)

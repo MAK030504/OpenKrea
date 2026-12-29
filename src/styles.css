@@ -250,10 +250,70 @@ input[type='range'] {
   margin: 0;
   cursor: pointer;
 }
-#brush {
+#brushSize,
+#opacityControl {
   margin: 0 8px 0 10px;
   color: var(--muted);
   font-size: 12px;
+}
+#previewTime,
+#liveOpacityValue {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#liveOpacityValue {
+  width: 30px;
+}
+#liveLayers:not([hidden]) {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid #35353a;
+}
+#liveLayers select,
+#liveLayers button {
+  font-size: 12px;
+  padding: 6px;
+}
+#live .tools input[type='range'] {
+  width: 64px;
+}
+@media (min-width: 801px) {
+  #live .tools {
+    gap: 4px;
+  }
+  #live .tools button {
+    padding: 7px;
+  }
+  #brushSize,
+  #opacityControl {
+    margin: 0 3px;
+  }
+}
+#layersButton[aria-expanded='true'] {
+  background: #333339;
+}
+#sampleList small {
+  color: #c2c2c6;
+}
+@media (max-width: 420px) {
+  #live .tools input[type='range'] {
+    width: 50px;
+  }
+  #brushSize,
+  #opacityControl {
+    margin: 0;
+    gap: 4px;
+  }
+  #previewTime {
+    font-size: 10px;
+  }
 }
 #px {
   width: 23px;

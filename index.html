@@ -60,6 +60,10 @@
             <section>
               <div class="bar">
                 <b><i data-lucide="sparkles"></i> Preview</b><span id="mode">Live filter</span
+                ><output
+                  id="previewTime"
+                  title="Time from edit to browser preview, including the animation frame"
+                ></output
                 ><span class="space"></span>
                 <button id="toCanvas" title="Add preview as a movable image">
                   <i data-lucide="arrow-left-to-line"></i>Use on canvas
@@ -90,12 +94,16 @@
             </button>
             <button id="saveLive">Save to Files</button>
             <button id="enhanceLive">Enhance</button>
+            <button id="animateLive">Animate</button>
           </div>
           <small id="captureNote" hidden></small>
           <div class="dock">
             <div class="tools" role="group" aria-label="Drawing tools">
               <div id="toolset"></div>
               <button id="add" title="Add image (I)"><i data-lucide="image-plus"></i></button>
+              <button id="assetLive" title="Add from Files">
+                <i data-lucide="folder-open"></i>
+              </button>
               <span class="divider"></span>
               <label class="color" title="Foreground"
                 ><input id="ink" type="color" value="#203fb7" aria-label="Ink color"
@@ -103,14 +111,32 @@
               <label class="color bg" title="Background"
                 ><input id="paper" type="color" value="#f8e9c5" aria-label="Background color"
               /></label>
-              <label id="brush"
+              <label id="brushSize"
                 >Size <input id="size" type="range" min="2" max="160" value="26" /><output
                   id="px"
                 ></output
               ></label>
+              <label id="opacityControl"
+                >Opacity
+                <input id="liveOpacity" type="range" min="0" max="100" value="100" />
+                <output id="liveOpacityValue">100%</output>
+              </label>
+              <button
+                id="layersButton"
+                title="Layers"
+                aria-expanded="false"
+                aria-controls="liveLayers"
+              >
+                <i data-lucide="layers"></i>
+              </button>
               <button id="remove" title="Delete selected object">
                 <i data-lucide="trash-2"></i>
               </button>
+              <div id="liveLayers" hidden>
+                <select id="layerList" aria-label="Drawing layer"></select>
+                <button id="backLayer">Send back</button>
+                <button id="frontLayer">Bring forward</button>
+              </div>
             </div>
             <div class="studio">
               <div class="form" id="filters">
