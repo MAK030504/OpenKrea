@@ -1,3 +1,4 @@
+import { audioHistory } from './audio-history.js'
 import WaveSurfer from 'wavesurfer.js'
 import { wav } from './wave-file.js'
 import { applyEffect } from './audio-effects.js'
@@ -26,7 +27,7 @@ export function audioEditor(ctx, host, reveal, mix) {
   const player = $('audioResult'),
     controls = host.querySelectorAll('.soundActions button'),
     status = $('soundStatus')
-  let wave,
+  let source, wave,
     url,
     revision = 0
   function stop() {
@@ -41,12 +42,13 @@ export function audioEditor(ctx, host, reveal, mix) {
   function note(text) {
     if (!signal.aborted) status.textContent = text
   }
-  async function load(file) {
+  async function load(file, restoring = false) {
     if (!file || signal.aborted) return
-    reveal()
+    reveal(restoring)
     if (file.size > 40000000) return note('Use a file under 40 MB.')
     stop()
     for (const button of controls) button.disabled = true
+    source = null
     note('Reading audio…')
     wave?.destroy()
     wave = WaveSurfer.create({
@@ -65,11 +67,35 @@ export function audioEditor(ctx, host, reveal, mix) {
       if (signal.aborted || wave !== loading) return
       $('startAt').value = 0
       $('endAt').value = wave.getDuration()
+      source = file
+      if (!restoring) history.change()
       for (const b of controls) b.disabled = false
       note('Ready · ' + wave.getDuration().toFixed(2) + ' s')
     } catch {
+      if (restoring) throw Error('Could not reopen this recording.')
       if (wave === loading) note('Could not decode this audio format. Try a WAV file.')
     }
+  }
+  const fields = ['startAt','endAt','gain','audioEffect','effectMix']
+  const history = audioHistory({
+    host: host.querySelector('.studioPanel'), db: ctx.db, signal, key: 'sound-edit-v1', note, limit: 20,
+    read: () => source && ({
+      source, fade: $('fade').checked, effects: !$('audioEffects').hidden, position: wave.getCurrentTime(),
+      ...Object.fromEntries(fields.map((id) => [id, $(id).value])),
+    }),
+    apply: async (draft) => {
+      stop()
+      if (source !== draft.source) await load(draft.source, true)
+      if (signal.aborted) return
+      reveal(true, draft.effects)
+      for (const id of fields) $(id).value = draft[id]
+      $('fade').checked = draft.fade
+      wave.setTime(draft.position)
+    },
+  })
+  for (const id of [...fields, 'fade']) $(id).onchange = () => {
+    stop()
+    history.change()
   }
   $('soundFile').onchange = (e) => {
     const file = e.target.files[0]

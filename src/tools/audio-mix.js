@@ -1,3 +1,4 @@
+import { audioHistory } from './audio-history.js'
 import { sequenceAudio } from './sequence-audio.js'
 import { saveRecording } from './audio-files.js'
 import { wav } from './wave-file.js'
@@ -34,14 +35,15 @@ export function audioMix(ctx, host) {
     $('output').textContent = ((+position.value * data.seconds) / 1000).toFixed(2) + ' s'
     audio.position(+position.value)
   }
-  function change() {
+  function change(record = true) {
     stop()
     audio.sync(data.seconds)
+    if (record) history.change()
     tick(+position.value)
     keep.disabled = play.disabled = !audio.included()
     note(
       audio.included()
-        ? 'Recordings stay in this tab. Save the mixed WAV before leaving.'
+        ? 'Save a draft to keep both tracks editable, or download the mixed WAV.'
         : 'Add audio or record a take on either track.',
     )
   }
@@ -117,6 +119,19 @@ export function audioMix(ctx, host) {
     }
   }
   signal.addEventListener('abort', stop, { once: true })
-  change()
+  const history = audioHistory({
+    host, db: ctx.db, signal, key: 'sound-mix-v1', note, limit: 32,
+    read: () => ({
+      seconds: data.seconds, first: data.tracks[0], second: data.tracks[1], position: +position.value,
+    }),
+    apply: (draft) => {
+      data.seconds = draft.seconds
+      length.value = draft.seconds
+      data.tracks.splice(0, data.tracks.length, draft.first, draft.second)
+      position.value = draft.position
+      change(false)
+    },
+  })
+  change(false)
   return { stop, attach: audio.attach }
 }
