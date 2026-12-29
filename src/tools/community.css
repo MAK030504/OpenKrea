@@ -1,0 +1,31 @@
+.community {
+  max-width: 1400px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.community h1 { margin: 0; font-size: clamp(26px, 4vw, 40px) }
+.community a { color: #c3c6ff; padding: 9px }
+.community .row { flex-wrap: wrap; gap: 8px }
+.community .row { margin: 12px 0 }
+.community :is(p, small) { color: #c3c3ca; line-height: 1.6 }
+.community details, #postReview, #galleryProfile {
+  background: #1b1b1e;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+}
+.community summary { cursor: pointer }
+.community input[type="checkbox"] { min-height: auto }
+.community input { padding: 10px; border: 1px solid #454545 }
+.community input[type="text"], #postReview input { width: min(330px,100%) }
+.community [aria-pressed="true"] { background: #fafafa; color: #141414 }
+.galleryFrames { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px }
+.galleryFrames img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px }
+.community .galleryFrames button { padding: 0; flex: 0 0 90%; border-radius: 14px }
+.community .galleryFrames button:only-child { flex-basis: 100% }
+.community .galleryFrames button img { height: auto; width: 100%; aspect-ratio: 1 }
+@media (max-width: 800px) {
+  .community { padding: 88px 16px 68px }
+  .boardHeader .nodeTabs { flex-wrap: wrap; max-width: 100% }
+}
+.community .row input { min-width: 0 }

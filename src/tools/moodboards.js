@@ -1,11 +1,11 @@
-import { get, set } from 'idb-keyval'
+import { revisions } from './board-revisions.js'
+import { semanticSearch, confirmSearch } from './gallery-clip.js'
 import { examples } from './gallery.js'
 import { palette } from './color-samples.js'
 import { Plus } from 'lucide'
 import { cover, surface, loadImage } from './references.js'
 import './moodboards.css'
 
-const key = 'moodboards-v1'
 const presets = [
   ['Still water', 1, 6, 0, 7],
   ['After midnight', 3, 9, 12, 5],
@@ -28,35 +28,42 @@ export function distance(a, b) {
   return sum
 }
 
-export async function moodboards({
-  screen,
-  $,
-  badge,
-  ico,
-  sendPrompt,
-  src,
-  openAsset,
-  openTool,
-  upload,
-  assets,
-  signal,
-  db,
-  listFiles,
-  filesReady,
-  toast,
-  save,
-  keep,
-  state,
-  routeData,
-}) {
+export async function moodboards(context) {
+  if (/^#\/?feed(?:\?|$)/.test(location.hash)) {
+    const { community } = await import('./community.js')
+    if (!context.signal.aborted) return community(context)
+    return
+  }
+  const {
+    screen,
+    $,
+    badge,
+    ico,
+    sendPrompt,
+    src,
+    openAsset,
+    openTool,
+    upload,
+    assets,
+    signal,
+    db,
+    listFiles,
+    filesReady,
+    toast,
+    save,
+    keep,
+    state,
+    routeData,
+  } = context
   await filesReady
-  const boards = (await get(key, db)) || []
+  const history = await revisions(db)
+  const boards = history.boards
   if (signal.aborted) return
   const gallery = [...listFiles(), ...examples]
   const find = (id) => gallery.find((item) => item.id === id)
-  let board = boards.find((row) => row.id === state.id) || boards[0]
+  let board = boards.find((row) => row.id === (history.activeId || state.id)) || boards[0]
   let editing = !src && !routeData && !!board
-  let results = null,
+  let matching, method, results = null,
     revision = 0
   const cache = new Map()
   screen.innerHTML = `
@@ -64,19 +71,23 @@ export async function moodboards({
       <div class="banner">
         <div class="boardCollage" aria-hidden="true"></div>
         <h1>${badge('moodboards')}Moodboards</h1>
-        <p>Collect up to 250 references on a board. Find a shared palette, compare colors and send the collection to Image or turn a short sequence into a video. Your pictures stay in this browser.</p>
+        <p>Collect up to 250 references on a board. Find a shared palette, compare colors and send the collection to Image or turn a short sequence into a video. You choose what to share online.</p>
         <button class="primary" id="startBoard">${ico(Plus)}Start a board</button>
       </div>
       <div class="boardStarters"><h2>Starter boards</h2><div id="boardPresets"></div></div>
     </div>
     <div class="boardStudio">
       <div class="boardHeader">
-        <div class="nodeTabs"><button id="browseGallery">Images</button><button id="browseBoards">Moodboards</button></div>
-        <div class="row"><button id="showPresets">Starter boards</button><button id="newBoard">New board</button></div>
+        <div class="nodeTabs"><button id="browseGallery">Images</button><button id="browseBoards">Moodboards</button><a href="#feed">Community</a></div>
+        <div class="row"><button id="undoBoard">Undo</button><button id="redoBoard">Redo</button><button id="showPresets">Starter boards</button><button id="newBoard">New board</button></div>
       </div>
       <div class="row boardSearch">
         <input type="search" placeholder="Search gallery" aria-label="Search gallery" id="gallerySearch">
-        <button id="visualSearch">Search by image</button>
+        <button id="visualSearch">Search by color</button>
+        <button id="semanticWords">Search by meaning</button>
+        <button id="semanticImage">Match subject</button>
+        <button id="stopMatch" hidden>Stop search</button>
+        <small>Meaning and subject searches use a free local model · about 160 MB on first use</small>
         <button id="boardUpload">Upload</button><button id="addMatches">Add visible images</button>
         <button id="clearVisual" hidden>Clear match</button>
       </div>
@@ -87,7 +98,7 @@ export async function moodboards({
         <button id="boardSave">Save to Files</button>
         <button id="boardDownload">Download PNG</button>
         <button id="boardMovie">Make video</button><button id="boardSend">Use in Image</button>
-        <button id="boardAnalyze">Find colors</button><button id="boardDelete">Delete board</button>
+        <button id="boardAnalyze">Find colors</button><button id="postBoard">Share board online</button><button id="boardDelete">Delete board</button>
       </div>
       <div id="boardColors" hidden></div><small id="boardStatus" role="status"></small><small id="boardStorage" role="status"></small>
       <div class="boardGrid"></div>
@@ -139,11 +150,11 @@ export async function moodboards({
   const active = () => (board?.items || []).map(find).filter(Boolean)
   const storage = $('boardStorage')
   let write = 0
-  async function persist() {
+  async function persist(edit = true) {
     const current = ++write
     storage.textContent = 'Saving board…'
     try {
-      await set(key, boards, db)
+      await history.save(board?.id, edit)
       if (current === write) storage.textContent = 'Saved in this browser'
     } catch {
       if (current === write) storage.textContent = 'Could not save board. Download a copy.'
@@ -159,6 +170,8 @@ export async function moodboards({
   let analysis = 0
   function draw() {
     analysis++
+    $('undoBoard').disabled = !history.canUndo
+    $('redoBoard').disabled = !history.canRedo
     $('boardColors').hidden = true
     $('boardColors').replaceChildren()
     $('browseGallery').setAttribute('aria-pressed', String(!editing))
@@ -185,7 +198,7 @@ export async function moodboards({
           ? rows.length + ' of 250 images'
           : 'Choose Add images to fill your board.'
       : [
-          results ? 'Nearest colors first' : 'Files and examples',
+          results ? method : 'Files and examples',
           board ? 'Adding to ' + board.name : 'Add an image to start a board',
           rows.length + ' images',
         ].join(' · ')
@@ -195,6 +208,8 @@ export async function moodboards({
         (board.items.length - rows.length) +
         ' missing. Restore the originals in Files → Trash.'
     if (editing && rows.length > 16) status.textContent += ' · Video uses the first 16 images.'
+    $('postBoard').disabled = !rows.length || rows.length > 16 || board?.items.length !== rows.length
+    if (editing && board && rows.length > 16) status.textContent += ' · Share up to 16 pictures per online board.'
     $('addMatches').disabled = !rows.length
     $('addMatches').onclick = () => {
       if (!board) create()
@@ -249,10 +264,26 @@ export async function moodboards({
       grid.append(item)
     })
   }
+  function cancelSearch() {
+    revision++
+    matching?.abort()
+    matching = null
+    $('stopMatch').hidden = true
+  }
   function tab(open) {
+    cancelSearch()
     editing = open
     draw()
   }
+  function restore(back) {
+    state.id = history.step(back)
+    board = boards.find((row) => row.id === state.id) || boards[0]
+    persist(false)
+    tab(true)
+  }
+  $('undoBoard').onclick = () => restore(true)
+  $('redoBoard').onclick = () => restore(false)
+  $('postBoard').onclick = () => { location.hash = 'feed?board=' + encodeURIComponent(board.id) }
   $('browseGallery').onclick = $('boardAdd').onclick = () => tab(false)
   $('browseBoards').onclick = () => tab(true)
   $('newBoard').onclick = () => {
@@ -263,6 +294,7 @@ export async function moodboards({
   $('boardList').onchange = (e) => {
     state.id = e.target.value
     board = boards.find((row) => row.id === state.id)
+    persist(false)
     draw()
   }
   $('boardName').onchange = (e) => {
@@ -286,24 +318,58 @@ export async function moodboards({
     draw()
   }
   search.value = routeData?.query || ''
-  search.oninput = draw
+  search.oninput = () => {
+    cancelSearch()
+    results = null
+    draw()
+  }
+  async function semantic(input) {
+    if (signal.aborted || !confirmSearch()) return
+    cancelSearch()
+    matching = new AbortController()
+    const job = AbortSignal.any([signal, matching.signal])
+    $('stopMatch').hidden = false
+    try {
+      const ranked = await semanticSearch([...gallery], input, job, (note) => (status.textContent = note))
+      if (job.aborted) return
+      results = ranked
+      method = input.query ? 'Best matches for “' + input.query + '” first' : 'Similar subjects first'
+      search.value = ''
+      draw()
+    } catch (error) {
+      if (!job.aborted) status.textContent = error.message
+    } finally {
+      if (!job.aborted) cancelSearch()
+    }
+  }
+  $('semanticWords').onclick = () => {
+    const query = search.value.trim()
+    if (!query) return (status.textContent = 'Describe a picture first. Try “sunset in a valley”.')
+    semantic({ query })
+  }
+  $('semanticImage').onclick = () => assets((image) => semantic({ image }))
+  $('stopMatch').onclick = () => {
+    cancelSearch()
+    draw()
+  }
   $('visualSearch').onclick = () => assets(match)
   $('boardUpload').onclick = () =>
     upload(() => {
       if (signal.aborted) return
-      revision++
+      cancelSearch()
       gallery.splice(0, gallery.length, ...listFiles(), ...examples)
       results = null
       search.value = ''
       draw()
     })
   $('clearVisual').onclick = () => {
-    revision++
+    cancelSearch()
     results = null
     draw()
   }
   async function match(url) {
     if (signal.aborted) return
+    cancelSearch()
     const id = ++revision
     status.textContent = 'Matching colors…'
     try {
@@ -315,15 +381,17 @@ export async function moodboards({
         ranked.push({ row, distance: distance(target, cache.get(row.id)) })
       }
       if (signal.aborted || revision !== id) return
+      method = 'Nearest colors first'
       results = ranked.sort((a, b) => a.distance - b.distance).map((r) => r.row)
       search.value = ''
       draw()
     } catch {
-      if (!signal.aborted) status.textContent = 'Could not read a gallery image.'
+      if (!signal.aborted && id === revision) status.textContent = 'Could not read a gallery image.'
     }
   }
   async function exportBoard(action) {
     const tiles = active(),
+      boardId = board.id,
       name = board.name
     const columns = Math.ceil(Math.sqrt(tiles.length)),
       rows = Math.ceil(tiles.length / columns)
@@ -347,7 +415,9 @@ export async function moodboards({
       }
       if (action === 'download') canvas.toBlob((blob) => save(blob, 'moodboard.png'))
       if (action === 'save') {
-        const file = keep(canvas.toDataURL(), name)
+        const file = keep(canvas.toDataURL(), name, 'image', undefined, {
+          refs: tiles.map(({ id }) => ({ id })), board: { id: boardId, name },
+        })
         gallery.unshift(file)
         toast('Saved board to Files.')
       }

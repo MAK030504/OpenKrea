@@ -45,6 +45,7 @@ export function home({
       )
       .join('') +
     '</div><section id="spotlight"></section><div id="discovery"></div><h2>Explore images</h2><form class="homeSearch"><input type="search" id="homeGallery" placeholder="Search gallery" aria-label="Search gallery"><button type="button" id="homeVisual">Search by image</button>' +
+    '<a href="#feed">Community</a>' +
     nav('moodboards') +
     '</form><div id="homeFeed"></div><button id="galleryMore">Browse moodboards →</button><h2>Explore tools</h2><div class="gallery">' +
     ['image', 'video', 'enhancer', 'edit', 'motion', 'ads', 'realtime', 'nodes']

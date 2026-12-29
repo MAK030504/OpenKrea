@@ -136,6 +136,8 @@ export function previewFiles(ctx, draw) {
       action('Download', () => save(file, filename(row, file)))
       if (row.deletedAt) return
       action('Share file', () => shareFiles([row], db, save, toast))
+      action('Share privately online', () => { location.hash = 'feed?share=' + encodeURIComponent(row.id) })
+      if (row.src) action('Publish picture', () => { location.hash = 'feed?picture=' + encodeURIComponent(row.id) })
       if (row.src) {
         for (const [id, label] of [
           ['edit', 'Edit image'],

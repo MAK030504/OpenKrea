@@ -243,3 +243,10 @@
     aspect-ratio: 1.35;
   }
 }
+.boardHeader .row,
+.boardHeader .nodeTabs {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.boardHeader a { color: #bfbefe; padding: 10px }
+.boardSearch small { color: #c5c5cf }
