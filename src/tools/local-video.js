@@ -457,7 +457,7 @@ export function localVideo(
     }
   }
   find('save').onclick = async () => {
-    const item = { id: crypto.randomUUID(), name: draft.name, blob: draft.clip, direction: draft.direction }
+    const item = { id: crypto.randomUUID(), name: draft.name, blob: draft.clip, direction: draft.direction, created: Date.now() }
     find('save').disabled = true
     try {
       await update('video-library-v1', (items = []) => [item, ...items], db)

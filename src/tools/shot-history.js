@@ -4,9 +4,14 @@ import { downloadResult } from './provider-result.js'
 
 const shelf = 'video-library-v1'
 const jobs = 'seedance-shots-v1'
+class TrashedClip extends Error {}
 export const listClips = async db => ((await get(shelf, db)) || []).filter(item => !item.deletedAt)
 export function keepClip(db, item) {
-  return update(shelf, (items = []) => items.some(x => x.id === item.id) ? items : [item, ...items], db)
+  return update(shelf, (items = []) => {
+    const existing = items.find(x => x.id === item.id)
+    if (existing?.deletedAt) throw new TrashedClip('This clip is in Trash. Restore it in Files first.')
+    return existing ? items : [{ ...item, created: Date.now() }, ...items]
+  }, db)
 }
 
 function button(label, fn) {
@@ -36,6 +41,8 @@ export function shotHistory({ db, runner, signal, openVideo, save }, { panel, ex
   const store = job => update(jobs, (items = []) => [
     job, ...items.filter(x => x.requestId !== job.requestId),
   ], db)
+  // A failed receipt write does not undo a completed download or provider action.
+  const rememberStatus = job => store(job).then(() => true, () => false)
 
   function draw(job, files, prepend = false) {
     const controller = new AbortController()
@@ -87,7 +94,7 @@ export function shotHistory({ db, runner, signal, openVideo, save }, { panel, ex
         const allowed = canFinish(job)
         expiry.textContent = allowed
           ? 'Finish before ' + new Date(deadline).toLocaleString() + ' with the same fal account.'
-          : 'This draft has expired. You can still use the saved video.'
+          : 'This draft has expired.' + (item ? ' You can still use the saved video.' : '')
         for (const control of finishButtons) control.hidden = !allowed
         if (allowed) timer = setTimeout(refresh, Math.min(60_000, deadline - Date.now() + 10))
       }
@@ -121,8 +128,10 @@ export function shotHistory({ db, runner, signal, openVideo, save }, { panel, ex
         if (stale()) return
         if (cancel) {
           job.cancelRequested = true
-          await store(job)
-          retry('Cancellation requested. fal may still finish the video or charge for work already started.', false)
+          const remembered = await rememberStatus(job)
+          if (stale()) return
+          retry('Cancellation requested. fal may still finish the video or charge for work already started.' +
+            (remembered ? '' : ' Could not save the request status. Check your fal history before leaving.'), false)
           return
         }
         if (result.status === 'COMPLETED') {
@@ -135,23 +144,30 @@ export function shotHistory({ db, runner, signal, openVideo, save }, { panel, ex
           const item = { id: 'seedance-' + requestId, name: 'Scene-' + requestId + '.mp4', blob, parentId: job.parentId }
           await keepClip(db, item)
           Object.assign(job, { fileId: item.id, draftId: result.draftId, seed: result.seed })
-          await store(job)
+          const remembered = await rememberStatus(job)
           if (stale()) return
           show(item)
+          if (!remembered) status.textContent += ' Could not update job history. Keep the request ID from Advanced.'
           changed(item)
           return
         }
         if (['FAILED', 'CANCELLED', 'CANCELED'].includes(result.status)) {
           job.terminal = result.status === 'FAILED' ? 'The video failed. Check your fal account before retrying.' : 'Cancelled.'
-          await store(job)
+          const remembered = await rememberStatus(job)
+          if (stale()) return
           controls.replaceChildren()
-          status.textContent = job.terminal
+          status.textContent = job.terminal + (remembered ? '' : ' Could not save this status. Check fal history before retrying.')
           return
         }
         if (!['IN_QUEUE', 'IN_PROGRESS'].includes(result.status)) return retry('Check this request in fal.')
         status.textContent = result.status === 'IN_QUEUE' ? 'Waiting in the fal queue…' : 'Rendering on fal…'
         timer = setTimeout(() => check(), 4000)
-      } catch {
+      } catch (error) {
+        if (!stale() && error instanceof TrashedClip) {
+          controls.replaceChildren()
+          status.textContent = error.message
+          return
+        }
         if (!stale()) retry(completed
           ? 'Could not download, play or save this video. Check free space and try again, or use the request in fal.'
           : 'Could not confirm the request. Check your fal connection or use the request in fal.', !completed)

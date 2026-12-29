@@ -509,7 +509,7 @@ export async function sequence(context) {
     const item = result
     btn('keep').disabled = true
     try {
-      await update('video-library-v1', (list = []) => [item, ...list], db)
+      await update('video-library-v1', (list = []) => [{ ...item, created: Date.now() }, ...list], db)
       if (result === item) note('Saved in Files → Videos.')
     } catch {
       if (!signal.aborted) btn('keep').disabled = false
