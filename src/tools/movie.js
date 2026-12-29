@@ -5,6 +5,7 @@ import { readMovie, readSound } from './movie-reader.js'
 import { timeline, restoreFrames } from './restore-frames.js'
 import { restorationControls, readTiming, explainTiming } from './restoration-controls.js'
 import { restoreProvider } from './restore-provider.js'
+import { savePicture } from './file-import.js'
 import { get, update } from 'idb-keyval'
 import './movie.css'
 
@@ -90,7 +91,7 @@ export async function convertMovie(file, settings, progress, signal, detail = ()
 }
 
 export function movie(ctx) {
-  const { screen, id, db, signal, save, keep, toast, sourceVideo, openTool } = ctx
+  const { screen, id, db, signal, save, toast, sourceVideo, openTool } = ctx
   const enhance = id === 'video-enhancer'
   screen.innerHTML = `<div class="movieDesk"><div class="movieWelcome"></div>
  <div class="movieTop"><a href="#video">← Video</a><strong>${enhance ? 'Video Enhancer' : 'Video Editor'}</strong><span></span><button data-draft>Save draft</button><a href="#lipsync">Lip sync ↗</a><a href="#recast">Recast ↗</a></div>
@@ -213,7 +214,11 @@ export function movie(ctx) {
     video.muted = settings.mute
     video.preservesPitch = false
     video.playbackRate = settings.speed
-    if (enhance) explainTiming($, settings, Math.max(0, timeline(settings).total))
+    if (enhance) {
+      explainTiming($, settings, Math.max(0, timeline(settings).total))
+      for (const name of ['softness', 'sharpness', 'grain'])
+        field(name).disabled = !field('detail').checked
+    }
   }
   function clearResult() {
     actions.hidden = true
@@ -244,7 +249,8 @@ export function movie(ctx) {
     }
     $('[data-size]').textContent = canvas.width + ' × ' + canvas.height + ' · 2160 px maximum edge'
     playhead.value = video.currentTime
-    $('output').textContent = video.currentTime.toFixed(2) + ' / ' + seconds.toFixed(2) + ' s'
+    const precision = settings.speed / settings.frameRate < 0.01 ? 3 : 2
+    $('output').textContent = video.currentTime.toFixed(precision) + ' / ' + seconds.toFixed(precision) + ' s'
     $('.movieTimeline i').style.left = (settings.start * 100) / seconds + '%'
     $('.movieTimeline i').style.width = ((settings.end - settings.start) * 100) / seconds + '%'
   }
@@ -382,9 +388,17 @@ export function movie(ctx) {
   }
   $('[data-sequence]').onclick = () => openTool('video', { frames: [still()] })
   $('[data-edit-frame]').onclick = () => ctx.openAsset('edit', still())
-  $('[data-still]').onclick = () => {
-    keep(still(), 'Video frame · ' + video.currentTime.toFixed(2) + 's')
-    toast('Frame saved to Files.')
+  $('[data-still]').onclick = async (event) => {
+    const control = event.currentTarget
+    control.disabled = true
+    try {
+      await savePicture(ctx, still(), 'Video frame · ' + video.currentTime.toFixed(2) + 's')
+      if (!signal.aborted) toast('Frame saved to Files.')
+    } catch (e) {
+      toast(e.message)
+    } finally {
+      control.disabled = false
+    }
   }
   $('[data-export]').onclick = async () => {
     stop()
@@ -436,19 +450,18 @@ export function movie(ctx) {
   $('[data-cancel]').onclick = () => rendering?.abort()
   $('[data-draft]').disabled = $('[data-play]').disabled = true
   $('[data-download]').onclick = () => save(result, latest)
-  $('[data-keep]').onclick = async () => {
-    const item = { id: crypto.randomUUID(), name: latest, blob: result }
+  $('[data-keep]').onclick = async (event) => {
+    const control = event.currentTarget
+    control.disabled = true
+    const item = { id: crypto.randomUUID(), name: latest, blob: result, created: Date.now() }
     try {
       await update(shelf, (clips = []) => [item, ...clips], db)
-      await refresh()
-      if (!signal.aborted) {
-        if (result !== item.blob) return
-        $('[data-keep]').disabled = true
-        note('Saved in Files → Videos.')
-      }
     } catch {
-      note('Storage full. Download the rendered file.')
+      control.disabled = false
+      return note('Storage full. Download the rendered file.')
     }
+    if (!signal.aborted && result === item.blob) note('Saved in Files → Videos.')
+    refresh().catch(() => note('Video saved. Reopen Files to refresh the list.'))
   }
   signal.addEventListener(
     'abort',
@@ -464,4 +477,5 @@ export function movie(ctx) {
   )
   refresh().catch((e) => note(e.message))
   if (sourceVideo) load(sourceVideo)
+  else if (ctx.routeData?.resumeMovieDraft) projects.reopen()
 }
