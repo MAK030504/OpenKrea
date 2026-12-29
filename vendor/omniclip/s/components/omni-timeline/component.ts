@@ -12,7 +12,6 @@ import {TextEffect} from "./views/effects/text-effect.js"
 import {VideoEffect} from "./views/effects/video-effect.js"
 import {AudioEffect} from "./views/effects/audio-effect.js"
 import {ImageEffect} from "./views/effects/image-effect.js"
-import folderSvg from "../../icons/gravity-ui/folder.svg.js"
 import {ProposalIndicator} from "./views/indicators/proposal-indicator.js"
 import {calculate_timeline_width} from "./utils/calculate_timeline_width.js"
 
@@ -90,7 +89,7 @@ export const OmniTimeline = shadow_component(use => {
 		return noEffects ? html`
 			<div class=timeline-info>
 				<h3>Start with a clip</h3>
-				<p>Use ${folderSvg} Add media or drop a file here.</p>
+				<p>Choose Append video or drop a video here.</p>
 			</div>
 		` : null
 	}

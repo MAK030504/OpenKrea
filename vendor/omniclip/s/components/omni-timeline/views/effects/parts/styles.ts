@@ -8,6 +8,7 @@ export const styles = css`
 	}
 
 	.trim-handles {
+		touch-action: none;
 		cursor: grab;
 		position: absolute;
 		top: 0;
@@ -71,6 +72,7 @@ export const styles = css`
 	}
 
 	.effect {
+		touch-action: none;
 		display: flex;
 		z-index: 1;
 		align-items: center;
@@ -141,7 +143,7 @@ export const styles = css`
 			z-index: 10;
 			text-shadow: 0px 0px 5px black;
 			color: white;
-			font-family: Nippo-Regular;
+			font-family: inherit;
 			margin: 0.2em;
 		}
 

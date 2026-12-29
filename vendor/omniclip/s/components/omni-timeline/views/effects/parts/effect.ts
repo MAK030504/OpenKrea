@@ -78,6 +78,7 @@ export const Effect = shadow_view(use => (timeline: GoldElement, any_effect: Any
 			return () => dispose()
 		},
 		start(event: PointerEvent) {
+			if(isLocked) return
 			use.context.controllers.timeline.set_selected_effect(effect, use.context.state)
 			const timelineElement = timeline.shadowRoot?.querySelector(".timeline-relative")
 			const bounds = timelineElement?.getBoundingClientRect()
@@ -125,7 +126,7 @@ export const Effect = shadow_view(use => (timeline: GoldElement, any_effect: Any
 			<span
 				@pointerup=${(e: PointerEvent) => handler.trim_drop(e, use.context.state)}
 				@pointercancel=${(e: PointerEvent) => handler.trim_end(e, use.context.state)}
-				@pointerdown=${(e: PointerEvent) => handler.trim_start(e, effect, side)}
+				@pointerdown=${(e: PointerEvent) => !isLocked && handler.trim_start(e, effect, side)}
 				class="trim-handle-${side}"
 			>
 				<span class=line></span>

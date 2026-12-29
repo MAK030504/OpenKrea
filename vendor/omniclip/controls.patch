@@ -1,0 +1,188 @@
+diff --git a/s/components/omni-timeline/component.ts b/s/components/omni-timeline/component.ts
+index a9e3ba1..7e11685 100644
+--- a/s/components/omni-timeline/component.ts
++++ b/s/components/omni-timeline/component.ts
+@@ -12,7 +12,6 @@ import {TextEffect} from "./views/effects/text-effect.js"
+ import {VideoEffect} from "./views/effects/video-effect.js"
+ import {AudioEffect} from "./views/effects/audio-effect.js"
+ import {ImageEffect} from "./views/effects/image-effect.js"
+-import folderSvg from "../../icons/gravity-ui/folder.svg.js"
+ import {ProposalIndicator} from "./views/indicators/proposal-indicator.js"
+ import {calculate_timeline_width} from "./utils/calculate_timeline_width.js"
+ 
+@@ -90,7 +89,7 @@ export const OmniTimeline = shadow_component(use => {
+ 		return noEffects ? html`
+ 			<div class=timeline-info>
+ 				<h3>Start with a clip</h3>
+-				<p>Use ${folderSvg} Add media or drop a file here.</p>
++				<p>Choose Append video or drop a video here.</p>
+ 			</div>
+ 		` : null
+ 	}
+diff --git a/s/components/omni-timeline/styles.ts b/s/components/omni-timeline/styles.ts
+index 05e4655..be28be7 100644
+--- a/s/components/omni-timeline/styles.ts
++++ b/s/components/omni-timeline/styles.ts
+@@ -22,7 +22,7 @@ export const styles = css`
+ 				position: sticky;
+ 				left: 0;
+ 				z-index: 800;
+-				font-family: "Nippo-Regular";
++				font-family: inherit;
+ 				color: #fff;
+ 				border: 1px solid #111;
+ 				background-image: -webkit-gradient(
+diff --git a/s/components/omni-timeline/views/effects/parts/effect.ts b/s/components/omni-timeline/views/effects/parts/effect.ts
+index bad3b20..e84ef22 100644
+--- a/s/components/omni-timeline/views/effects/parts/effect.ts
++++ b/s/components/omni-timeline/views/effects/parts/effect.ts
+@@ -78,6 +78,7 @@ export const Effect = shadow_view(use => (timeline: GoldElement, any_effect: Any
+ 			return () => dispose()
+ 		},
+ 		start(event: PointerEvent) {
++			if(isLocked) return
+ 			use.context.controllers.timeline.set_selected_effect(effect, use.context.state)
+ 			const timelineElement = timeline.shadowRoot?.querySelector(".timeline-relative")
+ 			const bounds = timelineElement?.getBoundingClientRect()
+@@ -125,7 +126,7 @@ export const Effect = shadow_view(use => (timeline: GoldElement, any_effect: Any
+ 			<span
+ 				@pointerup=${(e: PointerEvent) => handler.trim_drop(e, use.context.state)}
+ 				@pointercancel=${(e: PointerEvent) => handler.trim_end(e, use.context.state)}
+-				@pointerdown=${(e: PointerEvent) => handler.trim_start(e, effect, side)}
++				@pointerdown=${(e: PointerEvent) => !isLocked && handler.trim_start(e, effect, side)}
+ 				class="trim-handle-${side}"
+ 			>
+ 				<span class=line></span>
+diff --git a/s/components/omni-timeline/views/effects/parts/styles.ts b/s/components/omni-timeline/views/effects/parts/styles.ts
+index 9d3ee25..36a3863 100644
+--- a/s/components/omni-timeline/views/effects/parts/styles.ts
++++ b/s/components/omni-timeline/views/effects/parts/styles.ts
+@@ -8,6 +8,7 @@ export const styles = css`
+ 	}
+ 
+ 	.trim-handles {
++		touch-action: none;
+ 		cursor: grab;
+ 		position: absolute;
+ 		top: 0;
+@@ -71,6 +72,7 @@ export const styles = css`
+ 	}
+ 
+ 	.effect {
++		touch-action: none;
+ 		display: flex;
+ 		z-index: 1;
+ 		align-items: center;
+@@ -141,7 +143,7 @@ export const styles = css`
+ 			z-index: 10;
+ 			text-shadow: 0px 0px 5px black;
+ 			color: white;
+-			font-family: Nippo-Regular;
++			font-family: inherit;
+ 			margin: 0.2em;
+ 		}
+ 
+diff --git a/s/components/omni-timeline/views/sidebar/styles.ts b/s/components/omni-timeline/views/sidebar/styles.ts
+index a2b0ccd..091e5af 100644
+--- a/s/components/omni-timeline/views/sidebar/styles.ts
++++ b/s/components/omni-timeline/views/sidebar/styles.ts
+@@ -17,7 +17,7 @@ export const styles = css`
+ 			justify-content: center;
+ 
+ 			& .index {
+-				font-family: Nippo-Regular;
++				font-family: inherit;
+ 				font-size: 0.8em;
+ 				border-radius: 2px;
+ 				margin-right: 0.5em;
+diff --git a/s/components/omni-timeline/views/sidebar/view.ts b/s/components/omni-timeline/views/sidebar/view.ts
+index 7cf1488..3607a58 100644
+--- a/s/components/omni-timeline/views/sidebar/view.ts
++++ b/s/components/omni-timeline/views/sidebar/view.ts
+@@ -30,9 +30,9 @@ export const TrackSidebar = shadow_view(use => (index: number, trackId: string)
+ 		<div class="switches" style=${if_text_on_track_styles()}>
+ 			<div class="items">
+ 				<span class=index>${use.context.state.tracks.length - 1 - index}</span>
+-				<button ?data-active=${!isVisible} @click=${() => use.context.actions.toggle_track_visibility(trackId)}>${isVisible ? eyeSvg : eyeSlashSvg}</button>
+-				<button ?data-active=${isLocked} @click=${() => use.context.actions.toggle_track_locked(trackId)}>${isLocked ? lockSvg : lockOpenSvg}</button>
+-				<button ?data-active=${isMuted} @click=${() => use.context.actions.toggle_track_muted(trackId)}>${isMuted ? volumeSlashSvg : volumeSvg}</button>
++				<button title="Toggle picture" aria-pressed=${!isVisible} ?data-active=${!isVisible} @click=${() => use.context.actions.toggle_track_visibility(trackId)}>${isVisible ? eyeSvg : eyeSlashSvg}</button>
++				<button title="Lock or unlock" aria-pressed=${isLocked} ?data-active=${isLocked} @click=${() => use.context.actions.toggle_track_locked(trackId)}>${isLocked ? lockSvg : lockOpenSvg}</button>
++				<button title="Mute or unmute" aria-pressed=${isMuted} ?data-active=${isMuted} @click=${() => use.context.actions.toggle_track_muted(trackId)}>${isMuted ? volumeSlashSvg : volumeSvg}</button>
+ 			</div>
+ 		</div>
+ 	`
+diff --git a/s/components/omni-timeline/views/time-ruler/view.ts b/s/components/omni-timeline/views/time-ruler/view.ts
+index bfdbf3a..7d375d1 100644
+--- a/s/components/omni-timeline/views/time-ruler/view.ts
++++ b/s/components/omni-timeline/views/time-ruler/view.ts
+@@ -13,9 +13,11 @@ export const TimeRuler = shadow_view(use => (timeline: GoldElement) => {
+ 
+ 	use.mount(() => {
+ 		const set_time_codes = () => setTimeCodes(generate_time_codes(use.context.state.zoom))
+-		watch.track(() => use.context.state.zoom, (zoom) => setTimeCodes(generate_time_codes(zoom)))
++		const dispose = watch.track(() => use.context.state.zoom, (zoom) => setTimeCodes(generate_time_codes(zoom)))
+ 		timeline.addEventListener("scroll", set_time_codes)
+-		return () => timeline.removeEventListener("scroll",set_time_codes)
++		const resize = new ResizeObserver(set_time_codes)
++		resize.observe(timeline)
++		return () => { dispose(); resize.disconnect(); timeline.removeEventListener("scroll", set_time_codes) }
+ 	})
+ 
+ 	function convert_ms_to_timecode(milliseconds: number) {
+@@ -136,16 +138,15 @@ export const TimeRuler = shadow_view(use => (timeline: GoldElement) => {
+ 		const zoom = use.context.state.zoom
+ 		const milliseconds = x * Math.pow(2, -zoom)
+ 		use.context.actions.set_timecode(milliseconds, {omit: true})
+-		use.context.controllers.timeline.playheadDragHandler.onPlayheadMove.publish({x})
+ 	}
+ 
+ 	return html`
+ 		<div
+ 			@pointerenter=${() => setIndicator(true)}
+ 			@pointerleave=${() => setIndicator(false)}
+-			@pointermove=${(e: PointerEvent) => setIndicatorX(e.clientX - timeline.getBoundingClientRect().left + timeline.scrollLeft)}
+-			@pointerdown=${(e: PointerEvent) => setIndicatorX(e.clientX - timeline.getBoundingClientRect().left + timeline.scrollLeft)}
+-			@pointerup=${(e: MouseEvent) => translate_to_timecode_and_set(e.clientX - timeline.getBoundingClientRect().left + timeline.scrollLeft)}
++			@pointermove=${(e: PointerEvent) => setIndicatorX(e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left)}
++			@pointerdown=${(e: PointerEvent) => setIndicatorX(e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left)}
++			@pointerup=${(e: MouseEvent) => translate_to_timecode_and_set(e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left)}
+ 			class=time-ruler
+ 		>
+ 			<div style="transform: translateX(${indicatorX}px); display: ${indicator ? "block" : "none"};" class="indicator"></div>
+diff --git a/s/components/omni-timeline/views/toolbar/styles.ts b/s/components/omni-timeline/views/toolbar/styles.ts
+index ddc72a1..99ffd9a 100644
+--- a/s/components/omni-timeline/views/toolbar/styles.ts
++++ b/s/components/omni-timeline/views/toolbar/styles.ts
+@@ -30,7 +30,7 @@ export const styles = css`
+ 		justify-content: space-between;
+ 
+ 		& .time {
+-			font-family: Nippo-Regular;
++			font-family: inherit;
+ 		}
+ 
+ 		& button {
+diff --git a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
+index 5ee439e..ec7cfc6 100644
+--- a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
++++ b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
+@@ -31,7 +31,7 @@ export class effectTrimHandler {
+ 			const start = this.initial_start + pointer_position
+ 			if(start <= effect!.end - 1000/state.timebase) {
+ 				if(this.effect!.kind === "video" || this.effect!.kind === "audio") {
+-					if(start >= 1000/state.timebase) {
++					if(start >= 0 && start_at >= 0) {
+ 						this.#start_at = start_at
+ 						this.#start = start
+ 						this.onDragOver.publish({start_at_position: start_at, start, end: effect!.end, effectId: this.effect!.id})
+@@ -85,6 +85,9 @@ export class effectTrimHandler {
+ 		this.initial_start_position = effect.start_at_position
+ 		this.initial_start = effect.start
+ 		this.initial_end = effect.end
++		this.#start = effect.start
++		this.#start_at = effect.start_at_position
++		this.#end = effect.end
+ 		this.side = side
+ 		this.effect = effect
+ 		this.grabbed = true

@@ -383,3 +383,43 @@
 .movieWelcome .relatedTools:has(button:not([hidden])) {
   flex-wrap: wrap;
 }
+
+.movieWork:has(.movieTracks) {
+  padding: 12px;
+  gap: 10px;
+}
+.movieWork:has(.movieTracks) canvas {
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: none;
+  width: 100%;
+}
+.movieWork:has(.movieTracks) .movieTransport {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.movieWork:has(.movieTracks) .movieTimeline {
+  justify-content: center;
+}
+.movieTracks {
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 clamp(180px, 28dvh, 320px);
+  overflow: hidden;
+  color: #eee;
+  border-radius: 12px;
+  background: #191919;
+}
+.movieTracks openkrea-timeline {
+  touch-action: pan-x pan-y;
+  font-size: 14px;
+}
+@media (max-width: 970px) {
+  .movieWork:has(.movieTracks) canvas {
+    max-height: 42vh;
+  }
+  .movieTracks {
+    flex-basis: 210px;
+  }
+}
