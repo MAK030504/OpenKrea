@@ -203,3 +203,20 @@ test('runner installs only the selected permissive pack with no licence acceptan
   assert.equal((await req('/generate', { provider: 'comfyui', prompt: 'lamp' })).status, 200)
   assert.deepEqual(actions, ['z-image', 'Z-Image Turbo'])
 })
+
+test('full detail requests allocate the native latent and mask at the same resolution', () => {
+  const source = { model: zImage.name, prompt: 'A ceramic teapot', width: 768, height: 768, quality: 'full' }
+  const dims = (graph, type) => Object.values(graph)
+    .filter(n => n.class_type === type)
+    .map(n => [n.inputs.width, n.inputs.height])
+  const latent = (changes) => dims(graph({ ...source, ...changes }), 'EmptySD3LatentImage')
+  assert.deepEqual(latent({}), [[768, 768]])
+  assert.deepEqual(latent({ width: 1024 }), [[1024, 768]])
+  assert.deepEqual(latent({ quality: 'draft' }), [[512, 512]])
+  assert.deepEqual(latent({ quality: true }), [[512, 512]])
+  assert.deepEqual(latent({ width: 4096, height: 4096 }), [[1024, 1024]])
+  assert.deepEqual(latent({ width: 384, height: 384 }), [[384, 384]])
+  const edited = graph(source, 'photo.png', 'region.png')
+  assert.deepEqual(dims(edited, 'ImageScale'), [[768, 768], [768, 768]])
+  assert.deepEqual(dims(edited, 'EmptySD3LatentImage'), [])
+})

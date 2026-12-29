@@ -20,8 +20,8 @@ export function graph(input, uploaded, region) {
   return maskedGraph(imageGraph(input, uploaded), region);
 }
 
-function imageGraph({ model, prompt, width, height, seed, strength }, uploaded) {
-  if(model===zImage.name) return composeZImage({prompt,width,height,seed,strength},uploaded);
+function imageGraph({ model, prompt, width, height, seed, strength, quality }, uploaded) {
+  if(model===zImage.name) return composeZImage({prompt,width,height,seed,strength,quality},uploaded);
   const node = (class_type, inputs) => ({ class_type, inputs });
   const max = model === 'v1-5-pruned-emaonly.safetensors' ? 512 : 1024;
   const edge = v => Math.max(256, Math.min(1536, Number(v) || max));

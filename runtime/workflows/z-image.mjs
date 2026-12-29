@@ -9,6 +9,7 @@ export const zImage = Object.freeze({
   id: 'z-image',
   name: 'Z-Image Turbo',
   pixels: 512,
+  fullPixels: 1024,
   minUnified: 24,
   minVRAM: 8,
   minRAM: 16,
@@ -17,13 +18,16 @@ export const zImage = Object.freeze({
 })
 
 export function composeZImage(
-  { prompt, width, height, seed, strength },
+  { prompt, width, height, seed, strength, quality },
   reference,
   platform = process.platform,
 ) {
   const graph = structuredClone(reference ? referenceGraph : textGraph)
   const bound = (n) => Math.max(256, Math.min(Number(n) || 512, 1536))
-  const scale = Math.min(1, zImage.pixels / Math.max(bound(width), bound(height)))
+  // Existing clients send canvas dimensions even for drafts. Require a deliberate
+  // request before allocating a larger native latent or an editing mask.
+  const limit = quality === 'full' ? zImage.fullPixels : zImage.pixels
+  const scale = Math.min(1, limit / Math.max(bound(width), bound(height)))
   const fit = (n) => Math.max(256, Math.round((bound(n) * scale) / 16) * 16)
   for (const { class_type, inputs } of Object.values(graph)) {
     switch (class_type) {
