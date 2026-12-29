@@ -162,3 +162,10 @@
     padding-inline: 8px;
   }
 }
+.adCampaign [data-writing-consent] {
+  width: min(420px, 92vw);
+  border: 1px solid #555;
+  border-radius: 20px;
+  padding: 24px;
+  background: #171717;
+}

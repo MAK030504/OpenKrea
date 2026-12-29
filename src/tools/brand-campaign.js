@@ -2,6 +2,7 @@ import { adJobs, claimsFor, maxProducts, placements, product, shopifyCSV } from 
 import { readResource, logoPng } from './brand-source.js'
 import { AD_LAYOUTS, renderCreative } from './brand-render.js'
 import { agentFeedback, backgroundOptions, batchZip, makeBatch, setupNeeded } from './brand-batch.js'
+import { writerApproval } from '../local/writer/draft.js'
 import './brand-campaign.css'
 
 export function campaign({ root, signal, runner, upload, assets, kit, changed, persist, save, initial }) {
@@ -71,6 +72,13 @@ export function campaign({ root, signal, runner, upload, assets, kit, changed, p
     </div>
   </fieldset>
   <div class="row"><p data-batch-message aria-live="polite"></p><button data-stop hidden>Stop</button></div>
+  <dialog data-writing-consent aria-label="Start the writing agent">
+    <form method="dialog">
+      <h2>Review this ad locally</h2>
+      <p>Your copy stays on this device. The first review may download a 367 MB writing model.</p>
+      <div class="row"><button value="cancel" autofocus>Cancel</button><button class="primary" value="start">Review this ad</button></div>
+    </form>
+  </dialog>
   <div data-gallery></div>
   <div class="row"><button data-save-campaign>Save project</button><button data-batch-zip hidden>Download batch ZIP</button></div>`
   const $ = (q) => root.querySelector(q)
@@ -84,7 +92,7 @@ export function campaign({ root, signal, runner, upload, assets, kit, changed, p
   const view = button('view')
   const gallery = button('gallery')
   const urls = []
-  let working, version = 0
+  let working, version = 0, writerReady = false
   const release = () => {
     for (const url of urls.splice(0)) URL.revokeObjectURL(url)
   }
@@ -159,7 +167,7 @@ export function campaign({ root, signal, runner, upload, assets, kit, changed, p
       button('total').textContent = error.message
       button('make').disabled = true
     }
-    button('ask').disabled = !item
+    button('ask').disabled = !item?.name.trim()
     preview()
   }
   window.addEventListener('enginechange', summary, { signal })
@@ -331,8 +339,11 @@ export function campaign({ root, signal, runner, upload, assets, kit, changed, p
   })
   button('ask').onclick = () => task(async (abort) => {
     const item = active()
+    if (!writerReady && !(await writerApproval(button('writing-consent'), abort))) return
+    abort.throwIfAborted()
     const answer = await agentFeedback({ kit: kit(), item, question: state.question || 'How can this ad be clearer?', runner, signal: abort, progress: say })
     abort.throwIfAborted()
+    writerReady = true
     update({ answer }, item)
     say('Feedback ready. Check the wording before adding it to your headline.')
   })

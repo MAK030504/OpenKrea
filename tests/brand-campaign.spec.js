@@ -99,3 +99,43 @@ test('Shopify imports stay offline until a photo is requested and paid backgroun
   await page.keyboard.press('Escape')
   await expect(page.locator('.adCards img')).toHaveCount(0)
 })
+
+test('the agent waits for approval before starting the writer and stops work on request', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.asked = []
+    window.stopped = 0
+    // Hold the worker open to verify the message boundary without running inference.
+    const Worker = window.Worker
+    window.Worker = class {
+      constructor(url, options) {
+        if (!/\/worker-/.test(String(url))) return new Worker(url, options)
+      }
+      postMessage(request) {
+        window.asked.push(request)
+      }
+      terminate() {
+        window.stopped++
+      }
+    }
+  })
+  await page.goto('./#ad-studio')
+  await page.locator('[name=claims]').fill('Woven strap\nWater resistant')
+  await page.locator('.adCampaign [data-current]').click()
+  await field(page, 'claim').selectOption('Woven strap')
+  await page.locator('[data-setting=question]').fill('Keep the headline short.')
+  await page.locator('.adCampaign [data-ask]').click()
+  await expect(page.locator('[data-writing-consent]')).toContainText('367 MB')
+  await page.locator('[data-writing-consent] [value=cancel]').click()
+  expect(await page.evaluate(() => window.asked.length)).toBe(0)
+  await page.locator('.adCampaign [data-ask]').click()
+  await page.locator('[data-writing-consent] [value=start]').click()
+  await expect.poll(() => page.evaluate(() => window.asked.length)).toBe(1)
+  const job = await page.evaluate(() => window.asked[0])
+  expect(job.prompt).toContain('Woven strap')
+  expect(job.prompt).toContain('Keep the headline short.')
+  expect(job.prompt).not.toMatch(/Water resistant|data:image|https:/)
+  await page.locator('.adCampaign [data-stop]').click()
+  await expect(page.locator('[data-batch-message]')).toContainText('Stopped')
+  expect(await page.evaluate(() => window.stopped)).toBe(1)
+  await expect(page.locator('[data-answer]')).toHaveText('')
+})
