@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { ArrayBufferTarget, Muxer } from 'webm-muxer'
 
 const button = (p, name) => p.getByRole('button', { name, exact: true })
 const card = (p, type) => p.locator('.drawflow-node.graph-' + type)
@@ -11,6 +12,63 @@ async function after(p, source, target) {
   await button(p, 'Connect from ' + source).click()
   await button(p, 'Add ' + target).click()
 }
+// Percent-based cuts need a known timeline. Live canvas capture can delay or
+// drop frames on a busy machine. Keep that input path in the phone test below.
+async function timedFixture(p) {
+  const chunks = await p.evaluate(async () => {
+    const c = document.createElement('canvas')
+    c.width = 160
+    c.height = 96
+    const g = c.getContext('2d')
+    const chunks = []
+    let error
+    const encoder = new VideoEncoder({
+      output(chunk) {
+        const data = new Uint8Array(chunk.byteLength)
+        chunk.copyTo(data)
+        chunks.push({ bytes: [...data], type: chunk.type, time: chunk.timestamp })
+      },
+      error(reason) {
+        error = reason
+      },
+    })
+    try {
+      encoder.configure({ codec: 'vp8', width: 160, height: 96, framerate: 24, bitrate: 350000 })
+      for (let i = 0; i <= 36; i++) {
+        g.fillStyle = i < 18 ? '#d23123' : '#164dd9'
+        g.fillRect(0, 0, 160, 96)
+        g.fillStyle = 'white'
+        g.fillRect(i * 4, 6, 15, 10)
+        const frame = new VideoFrame(c, {
+          timestamp: Math.round((i * 1e6) / 24),
+          duration: Math.round(1e6 / 24),
+        })
+        try {
+          encoder.encode(frame, { keyFrame: i % 18 === 0 })
+        } finally {
+          frame.close()
+        }
+      }
+      await encoder.flush()
+      if (error) throw error
+      return chunks
+    } finally {
+      if (encoder.state !== 'closed') encoder.close()
+    }
+  })
+  expect(chunks).toHaveLength(37)
+  expect(chunks[18]).toMatchObject({ type: 'key', time: 750000 })
+  const target = new ArrayBufferTarget()
+  const muxer = new Muxer({
+    target,
+    video: { codec: 'V_VP8', width: 160, height: 96, frameRate: 24 },
+  })
+  for (const { bytes, type, time } of chunks)
+    muxer.addVideoChunkRaw(Uint8Array.from(bytes), type, time)
+  muxer.finalize()
+  return { name: 'private-scene.webm', mimeType: 'video/webm', buffer: Buffer.from(target.buffer) }
+}
+
 async function fixture(p) {
   // The silent test clip has a red first half, a blue second half and small moving markers.
   const bytes = await p.evaluate(async () => {
@@ -108,10 +166,28 @@ test('trim and stitch keep sound in the right section, export a frame and omit p
   test.setTimeout(85000)
   await p.setViewportSize({ width: 1440, height: 900 })
   await p.goto('./#graph?blank=1')
-  const clip = await fixture(p)
+  const clip = await timedFixture(p)
   await add(p, 'Video input')
   await p.getByLabel('Choose video', { exact: true }).setInputFiles(clip)
   await expect(card(p, 'clip').locator('video')).toHaveJSProperty('videoWidth', 160)
+  const source = await card(p, 'clip')
+    .locator('video')
+    .evaluate(async (player) => {
+      const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      const colors = []
+      for (const time of [0.4, 1.2]) {
+        await new Promise((resolve) => {
+          player.onseeked = resolve
+          player.currentTime = time
+        })
+        g.drawImage(player, 0, 0)
+        colors.push([...g.getImageData(80, 48, 1, 1).data])
+      }
+      return { duration: player.duration, colors }
+    })
+  expect(source.duration).toBeCloseTo(1.5, 1)
+  expect(source.colors[0][0]).toBeGreaterThan(160)
+  expect(source.colors[1][2]).toBeGreaterThan(160)
   await after(p, 'Video input', 'Set soundtrack')
   await add(p, 'Audio input')
   await p.getByLabel('Choose sound').setInputFiles(sound())
