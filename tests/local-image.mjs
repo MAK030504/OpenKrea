@@ -12,26 +12,50 @@ const digest = (buffer) => createHash('sha256').update(buffer).digest('hex')
 const prompt =
   'A porcelain cobalt teapot on a wooden windowsill, sunlit lemon tree outside, warm natural photography'
 const seed = 735104
+const edge = 768
 const licence = (model) => ['Apache-2.0', 'MIT'].includes(model.license)
 const timeout = 12 * 60 * 1000
 
 async function capture(setupOnly) {
-  const model = localModels.find(licence)
+  const model = localModels.find((model) => model.id === 'z-image' && licence(model))
   assert(model, 'A compatible free local model must be configured.')
   const { launch } = await import('./local-launch.mjs')
   const { url, stop } = await launch()
   let browser
   try {
     browser = await chromium.launch({
+      args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
       ...(existsSync(chromium.executablePath()) ? {} : { channel: 'chrome' }),
     })
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     const failures = []
     page.on('pageerror', (e) => failures.push(e.message))
-    if (setupOnly)
-      page.on('request', (request) => {
-        if (request.method() === 'POST') failures.push('Unexpected POST during setup')
-      })
+    let submissions = 0
+    await page.route('**/*', (route) => {
+      const request = route.request()
+      if (new URL(request.url()).hostname !== '127.0.0.1') return route.abort()
+      if (request.method() === 'POST') {
+        if (setupOnly || !request.url().endsWith('/generate') || ++submissions !== 1) {
+          failures.push('Unexpected extra submission')
+          return route.abort()
+        }
+        const job = request.postDataJSON()
+        if (
+          job.provider !== 'comfyui' ||
+          job.model !== model.file ||
+          job.width !== edge ||
+          job.height !== edge ||
+          job.quality !== 'full' ||
+          job.prompt !== prompt ||
+          job.image ||
+          job.seed !== seed
+        ) {
+          failures.push('Unexpected model or image parameters')
+          return route.abort()
+        }
+      }
+      return route.continue()
+    })
     const status = page.waitForResponse((res) => res.url().endsWith('/status') && res.ok())
     await page.goto(url)
     const device = await (await status).json()
@@ -63,6 +87,8 @@ async function capture(setupOnly) {
     assert.equal(await page.locator('#currentModel').innerText(), model.name)
     await page.locator('#description').fill(prompt)
     await page.locator('#moreSettings').click()
+    await page.locator('#imageQuality').selectOption(String(edge))
+    assert.equal(await page.locator('#outputSize').innerText(), edge + ' × ' + edge)
     await page.locator('#imageSeed').fill(String(seed))
     await page.locator('#moreSettings').click()
     const response = page.waitForResponse(
@@ -76,6 +102,8 @@ async function capture(setupOnly) {
     const request = result.request().postDataJSON()
     assert.equal(request.provider, 'comfyui')
     assert.equal(request.model, model.file)
+    assert.equal(request.quality, 'full')
+    assert.equal(submissions, 1)
     assert.equal(request.prompt, prompt)
     assert.equal(request.seed, seed)
     assert.equal(request.image, undefined)
@@ -83,6 +111,23 @@ async function capture(setupOnly) {
     await image.waitFor()
     await image.evaluate((el) => el.decode())
     const seconds = Math.round(performance.now() - start) / 1000
+    const imageStats = await image.evaluate((el) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = el.naturalWidth
+      canvas.height = el.naturalHeight
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(el, 0, 0)
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      const colors = new Set()
+      let visible = 0
+      for (let i = 0; i < pixels.length; i += 4 * 37) {
+        if (pixels[i + 3] > 128) {
+          visible++
+          colors.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])
+        }
+      }
+      return { width: canvas.width, height: canvas.height, colors: colors.size, visible }
+    })
     const data = await image.getAttribute('src')
     assert(data.startsWith('data:image/png;base64,'))
     assert.equal(digest(Buffer.from(data)), digest(Buffer.from((await result.json()).image)))
@@ -102,6 +147,8 @@ async function capture(setupOnly) {
       prompt,
       seed,
       seconds,
+      quality: request.quality,
+      imageStats,
       width: request.width,
       height: request.height,
       memoryGB: device.memoryGB,
@@ -127,8 +174,17 @@ function validate(receipt, bytes) {
   assert.equal(receipt.seed, seed)
   assert(receipt.seconds > 0 && Number.isFinite(Date.parse(receipt.timestamp)))
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
-  assert.equal(receipt.width, model.edge)
-  assert.equal(receipt.height, model.edge)
+  assert.equal(model.id, 'z-image')
+  assert.equal(receipt.quality, 'full')
+  assert.equal(receipt.width, edge)
+  assert.equal(receipt.height, edge)
+  assert(Math.min(receipt.width, receipt.height) >= 768)
+  assert.equal(receipt.imageStats.width, edge)
+  assert.equal(receipt.imageStats.height, edge)
+  assert(
+    receipt.imageStats.colors > 128 && receipt.imageStats.visible > 10000,
+    'Blank or invalid model output',
+  )
   assert.equal(bytes.readUInt32BE(16), receipt.width)
   assert.equal(bytes.readUInt32BE(20), receipt.height)
   assert.equal(digest(bytes), receipt.sha256)

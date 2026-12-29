@@ -42,6 +42,7 @@ export function imageView({
       style: 'No style',
       seed: '',
       count: '1',
+      quality: '512',
       mix: 50,
       redraw: 60,
     })
@@ -75,6 +76,11 @@ export function imageView({
           <button id="submit" title="Generate image">${ico(ArrowUp)}</button>
         </div>
         <div id="imageOptions" hidden>
+          <label id="qualityControl" hidden>Detail<select id="imageQuality" aria-label="Image detail">
+            <option value="512">Draft · 512 px</option>
+            <option value="768">Full · 768 px</option>
+            <option value="1024">Full · 1024 px</option>
+          </select></label>
           <label>Variations<select id="imageCount">${options([1, 2, 3, 4])}</select></label>
           <label>Seed<input id="imageSeed" type="number" min="0" max="2147483647" placeholder="Random"></label>
           <button id="randomSeed" title="Shuffle seed">${ico(Dices)}</button>
@@ -92,11 +98,15 @@ export function imageView({
   const pixel = () => runner.pixel()
   const local = () => runner.mode() === 'comfyui'
   const cloud = () => !local() && runner.mode() !== 'browser'
+  const turbo = () => local() && runner.checkpoint() === 'Z-Image Turbo'
+  const fullSize = () => turbo() && ['768', '1024'].includes(state.quality)
   const size = () =>
     pixel()
       ? { width: 16, height: 16 }
       : local()
-        ? runner.localDimensions(state.aspect)
+        ? fullSize()
+          ? dimensions(state.aspect, +state.quality, 16)
+          : runner.localDimensions(state.aspect)
         : dimensions(state.aspect, 1024)
   const mixed = () =>
     blendReferences(images, pixel() ? dimensions(state.aspect, 1024) : size(), state.mix)
@@ -132,6 +142,7 @@ export function imageView({
         if (recipe) {
           state.seed = $('imageSeed').value = String(recipe.seed)
           state.aspect = $('imageAspect').value = recipe.aspect
+          state.quality = $('imageQuality').value = recipe.quality || '512'
           state.count = $('imageCount').value = '1'
         }
         refresh()
@@ -164,6 +175,8 @@ export function imageView({
     $('referencePanel').hidden = !hasRefs
     $('blendControl').hidden = state.refs.length < 2
     $('imageAspect').disabled = cloud() || pixel()
+    $('qualityControl').hidden = !turbo()
+    $('imageQuality').disabled = busy
     $('moreSettings').disabled = cloud()
     $('imageStyle').disabled = pixel()
     $('imageAspect').value = pixel() ? '1:1' : state.aspect
@@ -248,6 +261,7 @@ export function imageView({
     imageAspect: 'aspect',
     imageSeed: 'seed',
     imageCount: 'count',
+    imageQuality: 'quality',
     referenceMix: 'mix',
     referenceStrength: 'redraw',
   })) {
@@ -283,7 +297,9 @@ export function imageView({
       const prompt = promptWithStyle(draft, style)
       if (cloud()) return runner.text(prompt)
       const initial = readSeed()
+      const quality = turbo() ? state.quality : undefined
       const data = { prompt, ...size() }
+      if (fullSize()) data.quality = 'full'
       if (withImage) Object.assign(data, { image: mixed().toDataURL(), strength: redraw / 100 })
       busy = true
       refresh()
@@ -301,7 +317,7 @@ export function imageView({
               },
             })
           : await runner.local({ ...data, seed })
-        const recipe = { seed, style, aspect, pixel: sprite }
+        const recipe = { seed, style, aspect, pixel: sprite, quality }
         if (signal.aborted) {
           window.dispatchEvent(
             new CustomEvent('new-image', { detail: { src: image.src, title: draft, recipe } }),

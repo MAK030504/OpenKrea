@@ -123,7 +123,7 @@ Start at the [model selection screen](https://imagine-art.github.io/OpenKrea/) o
 2. Open **Start OpenKrea.command** on Mac, **Start OpenKrea.cmd** on Windows or **Start OpenKrea.sh** on Linux. In the window it opens, **Model setup** should say **Local app connected**. The session stays in memory. Only a compatible installation of Z-Image Turbo is selected automatically.
 3. If the image service is offline, follow the message in **Model setup**. **Start image service** appears when the launcher can open ComfyUI Desktop for you. Click it once. The app checks every two seconds for up to a minute. If setup takes longer, finish in ComfyUI Desktop and choose **Check again**.
 4. If you see **Get ComfyUI Desktop**, [install the separate app](https://www.comfy.org/download) and open it. On computers without automatic startup, open ComfyUI yourself. Reopen the studio if it asks you to.
-5. Choose **Download 12.2 GB** if prompted. Leave the app open during verification. Choose **Use Z-Image Turbo**, write an image prompt and press Enter. Find your result in **Files**.
+5. Choose **Download 12.2 GB** if prompted. Leave the app open during verification. Choose **Use Z-Image Turbo**, write an image prompt and press Enter. For a larger picture, open the sliders and choose **Full · 768 px** or **Full · 1024 px** under Detail. Draft uses 512 px on the long side. Find your result in **Files**.
 
 Project storage is separate for each browser origin. Export work you want to move between the web studio and local app. The app package excludes ComfyUI and model weights.
 
@@ -144,7 +144,7 @@ Project storage is separate for each browser origin. Export work you want to mov
 
    | Checkpoint | Dedicated GPU | Apple Silicon unified memory | Download | Free disk required | Render size |
    |---|---:|---:|---:|---:|---:|
-   | Z-Image Turbo · automatic | 8 GB VRAM + 16 GB system RAM | 24 GB | 12.2 GB | 14 GB | 512² |
+   | Z-Image Turbo · automatic | 8 GB VRAM + 16 GB system RAM | 24 GB | 12.2 GB | 14 GB | 512² draft, 768² or 1024² full |
    | SDXL Base 1.0 · manual | 8 GB VRAM | 24 GB | 6.94 GB | 8 GB | 1024² |
    | Stable Diffusion 1.5 · manual | 4 GB VRAM | 16 GB | 4.27 GB | 6 GB | 512² |
 

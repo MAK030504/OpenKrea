@@ -310,3 +310,54 @@ test('a full drive prevents install and offers a recovery step', async ({ page }
   await expect(page.locator('#useModel')).toHaveText('Use browser filters')
   expect(calls).toEqual([])
 })
+
+for (const width of [1440, 390]) {
+  test(
+    'Z-Image full quality is opt-in and preserves exact reference size at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      const calls = await launcher(page, {
+        unified: true,
+        memoryGB: 24,
+        models: [turbo.name],
+        recommendation: { ...turbo },
+      })
+      await page.goto('./#image?setup=auto')
+      await page.locator('#useModel').click()
+      await page.locator('#description').fill('A ceramic blue teapot')
+      await page.locator('#moreSettings').click()
+      await expect(page.locator('#imageQuality')).toHaveValue('512')
+      await page.locator('#imageQuality').selectOption('768')
+      await expect(page.locator('#outputSize')).toHaveText('768 × 768')
+      await page.locator('#imageSeed').fill('735104')
+      await page.locator('#moreSettings').click()
+      await page.locator('#submit').click()
+      await expect(page.locator('#imageHistory article')).toHaveCount(1)
+      expect(calls).toEqual([
+        expect.objectContaining({
+          width: 768,
+          height: 768,
+          provider: 'comfyui',
+          model: turbo.name,
+          quality: 'full',
+          seed: 735104,
+        }),
+      ])
+      await page.locator('#moreSettings').click()
+      await page.locator('#imageQuality').selectOption('1024')
+      await page.locator('#imageAspect').selectOption('4:5')
+      await expect(page.locator('#outputSize')).toHaveText('816 × 1024')
+      await page.locator('#pickRef').click()
+      await page.locator('#assetGrid button').first().click()
+      await expect(page.locator('#dropMix canvas')).toHaveAttribute('width', '816')
+      await page.locator('#submit').click()
+      await expect(page.locator('#imageHistory article')).toHaveCount(2)
+      expect(calls[1]).toMatchObject({ width: 816, height: 1024, quality: 'full', strength: 0.6 })
+      expect(Buffer.from(calls[1].image.split(',')[1], 'base64').readUInt32BE(16)).toBe(816)
+      await page.locator('#imageHistory article').last().getByText('Reuse prompt').click()
+      await expect(page.locator('#imageQuality')).toHaveValue('768')
+      expect(await page.locator('#desk').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+      expect(calls).toHaveLength(2)
+    },
+  )
+}
