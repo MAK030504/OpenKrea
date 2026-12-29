@@ -1,0 +1,163 @@
+.videoDirections {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.videoComposer .videoDirections {
+  margin-bottom: 8px;
+}
+.videoDirections > :empty {
+  display: none;
+}
+.videoDirections > div,
+.cueTabs,
+.cueProjects,
+.cueActive,
+.cueFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.videoDirections button,
+.directionPanel button:not(.cueTile) {
+  font-size: 12px;
+  min-height: 34px;
+  border-radius: 20px;
+  padding: 7px 11px;
+}
+.videoDirections [data-frame] img {
+  width: 32px;
+  height: 27px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.videoDirections .cueMatch,
+.videoDirections > div:nth-child(2) button,
+.directionPanel [aria-pressed=true],
+.directionPanel .cueActive button {
+  background: #233853;
+  border-color: #4688d6;
+  color: #d5e9ff;
+}
+.directionPanel[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(710px, 94vw);
+  height: min(720px, 90dvh);
+  padding: clamp(12px, 3vw, 22px);
+  gap: 10px;
+}
+.directionPanel small,
+.videoDirections small,
+.directionPanel .cueMessage,
+.directionPanel .cueActive {
+  font-size: 12px;
+  color: #c7c7d1;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.directionPanel .cueMessage:empty {
+  display: none;
+}
+.directionPanel .cueMessage {
+  color: #a9d4ff;
+}
+.directionPanel .cueResults {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  scrollbar-gutter: stable;
+}
+.cueResults > b {
+  display: block;
+  margin: 6px 0 10px;
+}
+.cueGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(155px, 100%), 1fr));
+  gap: 9px;
+  margin-bottom: 20px;
+}
+.cueGrid > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.cueGrid canvas {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 14px 14px 0 0;
+}
+.cueGrid .cueTile {
+  align-items: start;
+  flex-direction: column;
+  flex: 1;
+  justify-content: start;
+  white-space: normal;
+  border-radius: 14px;
+  padding: 12px;
+  gap: 5px;
+  text-align: left;
+}
+.cueGrid .cueTile span {
+  height: 34px;
+  width: 100%;
+  border-radius: 7px;
+}
+.cueGrid canvas + .cueTile {
+  border-radius: 0 0 14px 14px;
+}
+.directionPanel .cueGrid .cuePlay {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: #101018cb;
+  min-height: 29px;
+}
+.cueProjects {
+  margin-bottom: 12px;
+}
+.cueProjects :is(input, select) {
+  flex: 1 1 170px;
+  min-width: 0;
+  max-width: 100%;
+}
+.directionPanel article {
+  border-top: 1px solid #3e3e44;
+  padding: 12px 0;
+}
+.directionPanel article small {
+  display: block;
+  margin-bottom: 5px;
+}
+.directionPanel article p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.directionPanel article button {
+  display: inline-flex;
+  margin: 4px 6px 0 0;
+}
+.directionPanel article video {
+  width: 100%;
+  max-height: 260px;
+}
+.cueFooter {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.cueActive {
+  max-height: 94px;
+  overflow-y: auto;
+}
+@media (max-width: 490px) {
+  .cueGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .directionPanel .cueTabs button {
+    padding-inline: 8px;
+  }
+}
