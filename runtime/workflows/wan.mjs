@@ -189,15 +189,27 @@ export function createWan({
   return async (input, context) => {
     if (input.model !== wan.id) throw Error('Choose the local video model.')
     if (input.action === 'status' || input.action === 'cancel') {
-      const key = owned.get(input.id)
-      if (!key) throw Error('Reopen the clip from the same studio session.')
+      const record = owned.get(input.id)
+      if (!record) throw Error('Reopen the clip from the same studio session.')
+      const { key } = record
       if (input.action === 'cancel') {
         await cancelLocalJob(key, call, post)
         owned.delete(input.id)
         return { state: 'cancelled' }
       }
       const job = (await call(base + '/history/' + encodeURIComponent(key)))[key]
-      if (!job || job.status?.status_str === 'running') return { state: 'pending' }
+      if (!job) {
+        const queue = await call(base + '/queue')
+        const running = queue.queue_running?.some((entry) => entry[1] === key)
+        const queued = queue.queue_pending?.some((entry) => entry[1] === key)
+        // An item may move to history between these two requests. Give a
+        // missing handle a few more reads before calling it a lost job.
+        record.misses = running || queued ? 0 : record.misses + 1
+        if (record.misses >= 4)
+          return { state: 'failed', reason: 'This clip left the local queue. Check saved videos in ComfyUI before retrying.' }
+        return { state: 'pending', stage: running ? 'rendering' : queued ? 'queued' : 'checking' }
+      }
+      if (job.status?.status_str === 'running') return { state: 'pending', stage: 'rendering' }
       if (job.status?.status_str === 'error')
         return { state: 'failed', reason: 'Close other apps and retry with a shorter clip.' }
       const out = job.outputs?.['69']
@@ -205,7 +217,7 @@ export function createWan({
         .flat()
         .find((f) => f?.type === 'output' && f.filename?.endsWith('.mp4'))
       if (!file) return { state: 'failed', reason: 'No clip was returned. Check the local queue and retry.' }
-      return { state: 'completed', video: await read(file) }
+      return { state: 'completed', video: await read(file), hasSoundtrack: record.hasSoundtrack }
     }
     if (!['inspect', 'submit', 'install'].includes(input.action)) throw Error('Choose a video action.')
     let picture, audio, frames
@@ -269,7 +281,7 @@ export function createWan({
       throw Error('The video service did not accept the clip. Update ComfyUI and try again.')
     if (owned.size >= 128) owned.delete(owned.keys().next().value)
     const id = randomUUID()
-    owned.set(id, answer.prompt_id)
+    owned.set(id, { key: answer.prompt_id, hasSoundtrack: Boolean(audio), misses: 0 })
     return { id }
   }
 }

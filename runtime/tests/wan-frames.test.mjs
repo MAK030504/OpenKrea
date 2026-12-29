@@ -137,3 +137,27 @@ test('stereo sound matches every generated frame, with uploads gated before queu
   assert.match(prompt['130'].inputs.audio, /\.wav$/)
   assert(!JSON.stringify(prompt).includes('base64'))
 })
+
+test('follow actual queue state and allow completion to race the history read', async () => {
+  const queue = { queue_running: [], queue_pending: [] }
+  const run = createWan({
+    inspect: async () => ({ ready: true }),
+    call: async (url) => {
+      if (url.endsWith('/queue')) return queue
+      if (url.endsWith('/prompt')) return { prompt_id: 'local' }
+      if (url.endsWith('/history/local')) return {}
+      throw Error('Unexpected request')
+    },
+  })
+  const { id } = await run({ ...input, keyframes: undefined }, { status: async () => ({ result: {} }) })
+  const poll = () => run({ model: input.model, action: 'status', id })
+  queue.queue_pending = [[1, 'local']]
+  assert.equal((await poll()).stage, 'queued')
+  queue.queue_pending = []
+  assert.equal((await poll()).stage, 'checking')
+  queue.queue_running = [[1, 'local']]
+  assert.equal((await poll()).stage, 'rendering')
+  queue.queue_running = [[2, 'another']]
+  for (let i = 0; i < 3; i++) assert.equal((await poll()).state, 'pending')
+  assert.equal((await poll()).state, 'failed')
+})

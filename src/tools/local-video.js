@@ -3,6 +3,7 @@ import { loadImage } from './references.js'
 import { clipSound } from './clip-sound.js'
 import { mountVideoDirection } from './video-direction.js'
 import { videoContinuation } from './video-continuation.js'
+import { readMovie } from './movie-reader.js'
 
 const sizes = { '16:9': '512 × 288', '9:16': '288 × 512', '1:1': '384 × 384' }
 const jobKey = 'openkrea-local-clip'
@@ -117,6 +118,7 @@ export function localVideo(
   }
   let supportsPicture = true,
     supportsKeyframes = false,
+    requiresLock = false,
     supportsAudio = false,
     supportsControls = false,
     timer,
@@ -174,7 +176,7 @@ export function localVideo(
       }
     }
     find('time').hidden = middleTime.disabled = !draft.middle
-    find('lock').hidden = !draft.frame || !!draft.middle || !!draft.end
+    find('lock').hidden = requiresLock || !supportsKeyframes || !draft.frame || !!draft.middle || !!draft.end
     direction.changed()
   }
   async function choose(src, key = 'start') {
@@ -266,6 +268,8 @@ export function localVideo(
         throw Error('Update the local app.')
       supportsPicture = model.supportsReference !== false
       supportsKeyframes = model.supportsKeyframes === true
+      requiresLock = model.referenceMode === 'first-frame'
+      find('lock').hidden = requiresLock || !supportsKeyframes || !draft.frame || !!draft.middle || !!draft.end
       supportsAudio = model.supportsAudio === true
       supportsControls = model.supportsControls === true
       find('frames').hidden = !supportsKeyframes && !draft.middle && !draft.end
@@ -318,6 +322,8 @@ export function localVideo(
       const response = await runner.videoRequest({ action: 'status', id }, signal)
       if (!active(current) || id !== draft.id) return
       if (response.state === 'pending') {
+        if (response.stage === 'queued') note('Your clip is waiting for the local model.')
+        if (response.stage === 'checking') note('Looking for your clip in the local queue…')
         timer = setTimeout(() => poll(current), 1800)
         return
       }
@@ -333,7 +339,25 @@ export function localVideo(
       }
       const clip = await (await fetch(response.video)).blob()
       if (!active(current) || id !== draft.id) return
-      if (!clip.size) throw Error('The video is empty.')
+      note('Checking playback…')
+      try {
+        const movie = await readMovie(clip, signal)
+        try {
+          await movie.seek(Math.min(0.1, movie.duration / 2))
+          if (response.hasSoundtrack) {
+            const context = new OfflineAudioContext(2, 1, 48000)
+            const decoded = await context.decodeAudioData(await clip.arrayBuffer())
+            if (Math.abs(decoded.duration - movie.duration) > 0.2) throw Error('Audio duration differs.')
+          }
+        } finally {
+          movie.close()
+        }
+      } catch {
+        if (!active(current) || id !== draft.id) return
+        job()
+        return retry('Playback failed. Check the saved MP4 in ComfyUI or try a different browser.')
+      }
+      if (!active(current) || id !== draft.id) return
       draft.clip = clip
       draft.direction = draft.pendingDirection
       draft.name = 'OpenKrea-Wan-' + Date.now() + '.mp4'
@@ -386,7 +410,7 @@ export function localVideo(
       const audio = sound.audio()
       if (audio && !supportsAudio) return note('Choose Silent or update the local app.')
       if (audio) extras.audio = audio
-      if (supportsKeyframes && (draft.middle || draft.end || (draft.frame && draft.lock))) {
+      if (supportsKeyframes && (draft.middle || draft.end || (draft.frame && (draft.lock || requiresLock)))) {
         extras.keyframes = []
         if (draft.frame) extras.keyframes.push({ time: 0, image: draft.frame })
         if (draft.middle) extras.keyframes.push({ time: +draft.at, image: draft.middle })
