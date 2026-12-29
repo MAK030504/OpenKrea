@@ -30,10 +30,16 @@ def emit(**event):
 
 def download(folder):
     from huggingface_hub import hf_hub_download
+    from huggingface_hub._local_folder import get_local_download_paths
 
     files = (*CONFIG, *WEIGHTS)
     for index, name in enumerate(files):
-        emit(stage=f"Getting model file {index + 1} of {len(files)}…")
+        # The hub disables its terminal progress bar over pipes. The private
+        # launcher can report the current file's bytes as the download grows.
+        partial = None
+        if name in WEIGHTS:
+            partial = str(get_local_download_paths(folder, name).incomplete_path(WEIGHTS[name]))
+        emit(stage=f"Getting model file {index + 1} of {len(files)}…", partial=partial)
         path = Path(hf_hub_download(
             repo_id=REPO, revision=REVISION, filename=name, token=False, local_dir=folder,
         ))
@@ -92,7 +98,9 @@ def serve(folder):
                     pipe, steps, torch_dtype=dtype, width=width, height=height,
                     use_denoising_batch=False, cfg_type="none",
                 )
-                stream.prepare(frame["prompt"], seed=seed, generator=torch.Generator())
+                # StreamDiffusion builds its initial noise on CPU. The VAE's
+                # randn_tensor also accepts a CPU generator on MPS and CUDA.
+                stream.prepare(frame["prompt"], seed=seed, generator=torch.Generator(device="cpu"))
                 noise = stream.init_noise
                 previous = settings
             elif prompt != frame["prompt"]:

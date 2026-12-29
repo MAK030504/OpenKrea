@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { mkdir, readFile, stat, statfs, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, stat, statfs, writeFile } from 'node:fs/promises'
 import { homedir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +14,7 @@ const root = join(homedir(), '.openkrea', 'streamdiffusion', 'b623251d-v1')
 const venv = join(root, 'env')
 const python = join(venv, windows ? 'Scripts/python.exe' : 'bin/python')
 const marker = join(root, 'ready.json')
-const flags = ['-I', '-B', '-u']
+const flags = ['-I', '-B', '-u', '-X', 'utf8']
 const diskGB = mac ? 9 : 16
 const memoryGB = Math.round(totalmem() / 2 ** 30)
 
@@ -43,7 +43,7 @@ function frameInput({ prompt, width, height, seed, strength, image }) {
 }
 
 export function createStream(env = process.env) {
-  let child, job, owner, stage, idle
+  let child, job, owner, stage, partial, idle
   const childEnv = {
     HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1',
     HF_HUB_DOWNLOAD_TIMEOUT: '90', TOKENIZERS_PARALLELISM: 'false',
@@ -60,28 +60,25 @@ export function createStream(env = process.env) {
       env: offline ? { ...childEnv, HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' } : childEnv,
     })
     const state = child = { proc, receive }
-    proc.stdin.on('error', () => proc.kill())
-    proc.once('error', error => { state.error = error.code })
+    proc.stdin?.on('error', () => proc.kill())
+    proc.once('error', () => { /* close below reports failed launches, including missing Python. */ })
     state.done = new Promise(resolve => proc.once('close', code => {
       if (child === state) child = null
       state.reject?.(Error('Local redraw stopped. Close other model apps and try again.'))
       resolve(code === 0)
     }))
-    createInterface({ input: proc.stdout }).on('line', line => {
+    if (proc.stdout) createInterface({ input: proc.stdout }).on('line', line => {
       if (progress) return progress(line)
       if (!state.receive) return
       let event
       try { event = JSON.parse(line) } catch { return }
-      if (event.stage) stage = event.stage
-      else state.receive(event)
+      if (event.stage) {
+        stage = event.stage
+        partial = event.partial
+      } else state.receive(event)
     })
-    // Hugging Face reports progress on stderr. Retain only percentage values,
-    // never prompts, local paths, download URLs or pip diagnostics.
-    proc.stderr.on('data', bytes => {
-      const match = /\b(\d{1,3})%\|/.exec(bytes.toString())
-      if (match && !offline && stage?.startsWith('Getting model file'))
-        stage = stage.split(' · ')[0] + ' · ' + match[1] + '%'
-    })
+    // Drain diagnostics without retaining prompts, paths or signed download URLs.
+    proc.stderr?.resume()
     return state
   }
 
@@ -100,9 +97,19 @@ export function createStream(env = process.env) {
     const folder = join(shared ? join(shared, '..', 'diffusers') : root, 'openkrea-lcm-a85df6a8')
     await mkdir(folder, { recursive: true })
     await mkdir(root, { recursive: true })
-    const storage = await statfs(root)
-    const modelStorage = await statfs(folder)
-    if (storage.bavail * storage.bsize < (diskGB - 6) * 1e9 || modelStorage.bavail * modelStorage.bsize < 6e9)
+    const [storage, modelStorage, home, models] = await Promise.all([
+      statfs(root), statfs(folder), stat(root), stat(folder),
+    ])
+    // A failed space check also leaves an empty folder. Only credit weights
+    // already present in this revision's download folder on retries.
+    let modelSpace = 6e9
+    for (const file of await readdir(folder, { recursive: true })) {
+      if (/\.(safetensors|incomplete)$/.test(file))
+        modelSpace -= (await stat(join(folder, file))).size
+    }
+    modelSpace = Math.max(0, modelSpace)
+    const toolSpace = (diskGB - 6) * 1e9 + (home.dev === models.dev ? modelSpace : 0)
+    if (storage.bavail * storage.bsize < toolSpace || modelStorage.bavail * modelStorage.bsize < modelSpace)
       throw Error('Free space for the drawing model and its tools, then try again.')
     stage = 'Looking for Python…'
     const versions = ['3.12', '3.11', '3.10']
@@ -172,9 +179,12 @@ export function createStream(env = process.env) {
   }
 
   async function handle(input, signal) {
-    if (input.action === 'status') return {
-      ready: Boolean(await installed()), stage, memoryGB, diskGB,
-      platform: mac ? 'mac' : windows ? 'windows' : 'linux',
+    if (input.action === 'status') {
+      const path = partial
+      const size = path && await stat(path).then(file => file.size, () => null)
+      const progress = size && partial === path ? stage + ' · ' + Math.floor(size / 1e6) + ' MB' : stage
+      return { ready: Boolean(await installed()), stage: progress, memoryGB, diskGB,
+        platform: mac ? 'mac' : windows ? 'windows' : 'linux' }
     }
     if (input.action === 'close') {
       if (input.client === owner) await close()
@@ -198,7 +208,7 @@ export function createStream(env = process.env) {
         : await frame(frameInput(input), job.signal)
     } finally {
       signal.removeEventListener('abort', abort)
-      stage = job = null
+      partial = stage = job = null
     }
   }
   return { handle, close }
