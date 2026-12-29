@@ -114,7 +114,7 @@ Seven [production browser tests](../tests/hosted-nodes.spec.js) used simulated l
 
 On both desktop and phone, the original OpenKrea **New Workflow** replaced the overview with a filter chain at the same address. The **Overview** link could not return to the dashboard. **New Workflow** now opens the [freeform editor](screens/preview/graph-1440.jpg) directly from a preview of its three connected nodes. [Quick filters](screens/preview/nodes-tab-filters-390.jpg) has its own address and Back button. The [tab guide](creative-tools.md#node-editor) lists searchable views and what each address restores. In Agent, choosing a template now changes the cover photograph and brief together.
 
-The [five navigation tests](../tests/node-navigation.spec.js) compare the preview and graph pixels, check both routes back to Overview, reopen saved filters and workflows, search projects and apps, exercise browser history and verify the Agent preview. The four new screenshot rows are views of the existing Nodes tool. Motion Studio and the two Image setup views bring the [guide](local-screen-check.md) to 37 states across 31 tools. Projects remain local, and the studio has no hosted sharing or team workspace.
+The [navigation tests](../tests/node-navigation.spec.js) compare the preview and graph pixels, check both routes back to Overview, reopen saved filters and workflows, search projects and apps, exercise browser history and verify the Agent preview. The four new screenshot rows are views of the existing Nodes tool. Motion Studio and the two Image setup views bring the [guide](local-screen-check.md) to 37 states across 31 tools. Projects remain local, and the studio has no hosted sharing or team workspace.
 
 ## Motion Studio release check
 
@@ -210,3 +210,15 @@ The signed-out workspace did not expose a canvas. I compared the [Realtime guide
 At 1440 × 900 the two canvases sit above the input switcher and a single 791-pixel drawing toolbar. At 390 × 844 the preview appears above the drawing. The tools wrap to two rows within 374 pixels. The optional layer panel expands below them. Example cards identify the source and layer count. The live time next to the preview measures browser redraws only.
 
 [Browser tests](../tests/realtime.spec.js) exercise opacity, moving and reordering layers, shortcut keys, JSON restore, exact exported PNG pixels, saved images and the Animate handoff. Camera and display coverage uses synthetic streams. This review cannot establish physical camera behavior, continuous video generation or the dimensions of the private workspace.
+
+## Workflow library, 29 December
+
+Compared each selected tab side by side with its signed-out public view at 1440 × 900 and 390 × 844. The mobile implementation previously scrolled past the banner on every tab load. Desktop search occupied a separate row, pushing the cards down. Both sizes now keep the banner and active tab visible on entry. At desktop width the tabs, search, sort and filter controls share a row. Four card columns start below it. On phones the controls wrap and cards use two columns.
+
+| Public view | Local captures | Changes and scope |
+| --- | --- | --- |
+| [Apps](https://www.krea.ai/nodes?tab=apps) | [Desktop](screens/preview/nodes-tab-apps-1440.jpg) · [Phone](screens/preview/nodes-tab-apps-390.jpg) | The empty library now contains nine runnable starter forms. Cards identify starter and saved versions. Filters separate browser, pixel and ComfyUI tools. Saved versions stay on the current device. |
+| [Examples](https://www.krea.ai/nodes?tab=examples) | [Desktop](screens/preview/nodes-tab-examples-1440.jpg) · [Phone](screens/preview/nodes-tab-examples-390.jpg) | Cards now describe the transformation and identify OpenKrea as the source. The two original examples open their own input and rendered effect in Graph. They use the same search and sort controls as Projects. |
+| [Templates](https://www.krea.ai/nodes?tab=templates) | [Desktop](screens/preview/nodes-tab-templates-1440.jpg) · [Phone](screens/preview/nodes-tab-templates-390.jpg) | Added a direct link to a blank workspace before eleven runnable graphs. The default New Workflow button still opens the connected graph pictured above it. Model labels distinguish paid and local image tools. Video and audio nodes remain open. |
+
+[Navigation tests](../tests/node-navigation.spec.js) cover filter changes, ordering, a full browser starter run, saving an editable copy, app version isolation, a blank workspace reload and the connected starter at both screen sizes. These starter forms run locally. There is no hosted team directory.

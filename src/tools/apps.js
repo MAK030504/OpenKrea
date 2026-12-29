@@ -1,3 +1,4 @@
+import { ListFilter, createElement } from 'lucide'
 import { get, update } from 'idb-keyval'
 import { runProgress } from './run-progress.js'
 import {
@@ -148,6 +149,23 @@ templates.push(
     ]),
   },
 )
+// Supply fresh forms using the same portable node settings as exported apps.
+// They never enter the user's version history unless explicitly saved in Graph.
+function scope(row) {
+  if (row.entries.some((entry) => modules[entry.type].hosted)) return 'Paid images'
+  if (row.entries.some(needsComfy)) return 'ComfyUI'
+  if (row.entries.some((entry) => entry.type === 'sprite')) return 'Pixel art'
+  return 'Browser effects'
+}
+const starters = templates
+  .filter((row) => scope(row) !== 'Paid images')
+  .map((row) => ({
+    ...row,
+    starter: true,
+    id: row.name.toLowerCase().replaceAll(' ', '-'),
+    version: 1,
+  }))
+  .sort((a, b) => Number(a.entries.some(needsComfy)) - Number(b.entries.some(needsComfy)))
 // Examples open the actual pictured source, independent of the user's canvas.
 async function loadExample(row, preview, signal) {
   const photo = new Image()
@@ -186,14 +204,30 @@ export async function projectTabs(ctx, host) {
   const { db, signal, openTool, go, params } = ctx
   const names = ['Projects', 'Apps', 'Examples', 'Templates']
   const selected = names.find((name) => name.toLowerCase() === params.get('tab')) || 'Projects'
-  host.innerHTML = `<div class="nodeTabs" role="group" aria-label="Workflow library"></div>
+  host.innerHTML = `<div class="nodeLibraryTools">
+    <div class="nodeTabs" role="group" aria-label="Workflow library"></div>
     <div class="nodeSearch">
       <input type="search" aria-label="Search ${selected.toLowerCase()}" placeholder="Search ${selected.toLowerCase()}">
-      <div role="status"></div>
-    </div>
+      <select aria-label="Sort workflows">
+        <option value="recent">Last updated</option>
+        <option value="name">Name A–Z</option>
+        <option value="size">Most nodes</option>
+      </select>
+      <button type="button" aria-label="Filter workflows" aria-expanded="false" aria-controls="workflowScope"></button>
+    </div></div>
+    <div id="workflowScope" hidden></div>
+    <div role="status" class="workflowMatches"></div>
     <div class="nodeTiles"></div>`
   const tabs = host.querySelector('.nodeTabs')
   const search = host.querySelector('input')
+  const sort = host.querySelector('select')
+  const filters = host.querySelector('#workflowScope')
+  const toggle = host.querySelector('.nodeSearch button')
+  toggle.append(createElement(ListFilter))
+  toggle.onclick = () => {
+    filters.hidden = !filters.hidden
+    toggle.setAttribute('aria-expanded', String(!filters.hidden))
+  }
   const status = host.querySelector('[role=status]')
   const grid = host.querySelector('.nodeTiles')
   for (const name of names) {
@@ -205,25 +239,53 @@ export async function projectTabs(ctx, host) {
   }
   const projects = selected === 'Projects'
   const apps = selected === 'Apps'
-  const rows =
-    projects || apps
-      ? (await get(projects ? projectsKey : releaseKey, db)) || []
+  const rows = projects
+    ? (await get(projectsKey, db)) || []
+    : apps
+      ? [...((await get(releaseKey, db)) || []), ...starters]
       : selected === 'Examples'
         ? templates.slice(2, 4)
         : templates
   if (signal.aborted || !host.isConnected) return
+  const scopes = new Set(rows.map(scope))
+  if (apps) {
+    scopes.add('My apps')
+    scopes.add('Starter apps')
+  }
+  let group = 'All'
+  for (const label of ['All', ...scopes]) {
+    const filter = document.createElement('button')
+    filter.textContent = label
+    filter.setAttribute('aria-pressed', String(label === group))
+    filter.onclick = () => {
+      group = label
+      for (const option of filters.children)
+        option.setAttribute('aria-pressed', String(option === filter))
+      toggle.classList.toggle('isFiltered', group !== 'All')
+      display()
+    }
+    filters.append(filter)
+  }
+  function match(row) {
+    if (group === 'My apps') return !row.starter
+    if (group === 'Starter apps') return row.starter
+    return group === 'All' || scope(row) === group
+  }
   function display() {
     const term = search.value.trim().toLowerCase()
     grid.replaceChildren()
-    const filtered = rows.filter((row) => row.name.toLowerCase().includes(term))
-    status.textContent =
-      filtered.length === 0 && term
+    const filtered = rows.filter((row) => match(row) && row.name.toLowerCase().includes(term))
+    filtered.sort((a, b) => {
+      if (sort.value === 'name') return a.name.localeCompare(b.name)
+      if (sort.value === 'size') return b.entries.length - a.entries.length
+      return (b.at || 0) - (a.at || 0)
+    })
+    status.textContent = filtered.length
+      ? filtered.length + ' of ' + rows.length
+      : term || group !== 'All'
         ? 'No matches'
-        : rows.length
-          ? filtered.length + ' of ' + rows.length
-          : projects
-            ? 'No saved projects yet'
-            : 'Save a graph as an app to reuse it'
+        : 'No saved projects yet'
+    status.classList.toggle('searchActive', Boolean(term) || group !== 'All')
     function action(label, route, id) {
       const tile = document.createElement('button')
       tile.className = 'newWorkflowTile'
@@ -236,23 +298,46 @@ export async function projectTabs(ctx, host) {
       action('+ New graph', 'graph', 'freeform')
       action('Quick filters', 'nodes?tab=filters', 'quickFilters')
     }
-    if (apps) action('Open app library →', 'apps')
+    if (selected === 'Templates' && !term && group === 'All' && sort.value === 'recent') {
+      const blank = document.createElement('a')
+      blank.href = '#graph?blank=1'
+      blank.className = 'emptyGraph'
+      blank.innerHTML =
+        '<span aria-hidden="true">+</span><b>Blank graph</b><small>Choose your own steps</small>'
+      grid.append(blank)
+    }
     for (const row of filtered) {
       const el = document.createElement('button')
       el.innerHTML = '<img alt=""><b></b><small></small>'
       el.querySelector('img').src =
         row.entries.find((e) => e.image)?.image || row.preview || photos[row.photo ?? 5]
       el.querySelector('b').textContent = row.name
+      if (apps) {
+        const badge = document.createElement('span')
+        badge.textContent = row.starter ? 'Starter' : 'Saved'
+        el.append(badge)
+      }
       el.querySelector('small').textContent =
         row.entries.length +
         ' nodes' +
-        (row.version ? ' · v' + row.version : '') +
+        (row.version && !row.starter ? ' · v' + row.version : '') +
+        (scope(row) === 'Browser effects' ? ' · On device' : '') +
         (row.entries.some(needsComfy) ? ' · ComfyUI' : '') +
         (row.entries.some((n) => n.type === 'sprite') ? ' · Free pixel art · 36 MB' : '') +
         (row.entries.some((n) => modules[n.type].hosted) ? ' · Paid images' : '')
-      el.onclick = () => (apps ? openTool('apps', row) : openTool('graph', row))
+      el.onclick = () => {
+        if (row.starter) return go('apps?starter=' + row.id)
+        openTool(apps ? 'apps' : 'graph', row)
+      }
       grid.append(el)
       if (selected === 'Examples') {
+        const description = document.createElement('small')
+        description.textContent =
+          row.entries[1].value === 'Cyanotype'
+            ? 'Turn a portrait into a blue and white sun print.'
+            : 'Mix color with a split-ink print to give a photograph a grainy finish.'
+        el.querySelector('small').before(description)
+        el.querySelector('small:last-child').textContent = 'OpenKrea · 3 nodes'
         el.disabled = true
         loadExample(row, el.querySelector('img'), signal)
           .then((example) => {
@@ -265,11 +350,10 @@ export async function projectTabs(ctx, host) {
           })
       }
     }
+    if (apps && !term && group === 'All') action('Open app library →', 'apps')
   }
-  search.oninput = display
+  sort.onchange = search.oninput = display
   display()
-  if (params.has('tab') && matchMedia('(max-width:800px)').matches)
-    tabs.scrollIntoView({ block: 'start' })
 }
 
 export async function apps(ctx) {
@@ -287,26 +371,24 @@ export async function apps(ctx) {
     signal,
     toast,
   } = ctx
-  screen.innerHTML = `<div class="library appLibrary"><h1>Apps</h1><p>Run a saved workflow with your own pictures. App versions keep their settings when you edit the graph.</p><div class="row"><select aria-label="App version"></select><button data-edit>Edit a copy</button><button data-export>Export app</button><button data-import>Import app</button><button data-delete>Delete</button><input hidden type="file" accept=".json"></div><div class="appRun"></div></div>`
+  screen.innerHTML = `<div class="library appLibrary"><h1>Apps</h1><p>Choose a starter or run a saved workflow with your own pictures. Edit a copy to keep your changes. <a href="#nodes?tab=apps">Browse apps →</a></p><div class="row"><select aria-label="App version"></select><button data-edit>Edit a copy</button><button data-export>Export app</button><button data-import>Import app</button><button data-delete>Delete</button><input hidden type="file" accept=".json"></div><div class="appRun"></div></div>`
   const $ = (s) => screen.querySelector(s),
     picker = $('select'),
     panel = $('.appRun')
   let current
   const populate = async (id) => {
-    const rows = (await get(releaseKey, db)) || []
+    const saved = (await get(releaseKey, db)) || []
     if (signal.aborted) return
+    const chosen = starters.find((row) => row.id === ctx.params.get('starter'))
+    const rows = chosen || !saved.length ? [...saved, ...starters] : saved
     picker.replaceChildren()
-    for (const row of rows) picker.add(new Option(row.name + ' · v' + row.version, row.id))
-    for (const btn of [$('[data-edit]'), $('[data-export]'), $('[data-delete]')])
-      btn.disabled = !rows.length
-    if (!rows.length) {
-      panel.innerHTML =
-        '<div><h2>Create your first app</h2><p>Build a graph and choose Save as app. Only the nodes and settings are packaged.</p><a href="#graph" class="primary">Open graph editor →</a></div>'
-      return
-    }
-    if (id && rows.some((r) => r.id === id)) picker.value = id
+    for (const row of rows)
+      picker.add(new Option(row.name + (row.starter ? ' · Starter' : ' · v' + row.version), row.id))
+    const initial = id || chosen?.id
+    if (initial && rows.some((r) => r.id === initial)) picker.value = initial
     picker.onchange = () => {
       current = rows.find((r) => r.id === picker.value)
+      $('[data-delete]').disabled = Boolean(current.starter)
       run(current)
     }
     picker.onchange()
@@ -328,7 +410,7 @@ export async function apps(ctx) {
       'openkrea-app.json',
     )
   $('[data-delete]').onclick = async () => {
-    if (!confirm('Delete this local app version?')) return
+    if (current.starter || !confirm('Delete this local app version?')) return
     const id = current.id
     await update(releaseKey, (rows) => rows.filter((r) => r.id !== id), db)
     populate()

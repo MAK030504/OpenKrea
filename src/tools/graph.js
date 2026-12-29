@@ -26,6 +26,7 @@ export async function graph({
   signal,
   go,
   routeData,
+  params,
 }) {
   screen.innerHTML = `<div class="graphDesk"><div class="graphCanvas"></div>
    <div class="graphTools"><b>Add node</b></div>
@@ -328,6 +329,8 @@ export async function graph({
   }
   load.onclick = () => restore()
   if (routeData) await restore(routeData)
+  else if (params.get('blank') === '1')
+    note('Start with an image input or a generator. Connect steps by dragging between ports.')
   else open(starterGraph)
   if (signal.aborted) return
   const observer = new ResizeObserver(() => {
