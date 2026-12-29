@@ -102,6 +102,10 @@ function buildInput({
 }
 
 export async function runMedia(request, client) {
+  if (request.kind === 'audio') {
+    const { runAudio } = await import('./audio.mjs')
+    return runAudio(request, client, dataFile)
+  }
   const { kind, action, requestId } = request
   if (!Object.hasOwn(endpoints, kind) || typeof kind !== 'string') throw Error('Unsupported media task.')
   const endpoint = endpoints[kind]
