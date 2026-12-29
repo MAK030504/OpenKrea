@@ -210,14 +210,25 @@ let current,
   origin,
   toolOpacity = 1
 const displayOpacity = () => ($('liveOpacityValue').value = $('liveOpacity').value + '%')
+// Only a local revision ID travels in the drawing. Mesh inputs stay in this browser.
+const meshRevision = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)
+const editMesh = document.createElement('button')
+editMesh.textContent = 'Edit 3D view'
+editMesh.hidden = true
+editMesh.onclick = () => {
+  const id = selected?.getAttr('meshRevision')
+  if (meshRevision(id)) location.hash = '3d?layer=' + id
+}
+$('liveLayers').append(editMesh)
 function layers() {
+  editMesh.hidden = !meshRevision(selected?.getAttr('meshRevision'))
   if ($('liveLayers').hidden) return
   const names = { RegularPolygon: 'Triangle', Rect: 'Rectangle', Line: 'Brush' }
   const options = objects.children.map((node, index) => {
     const name =
       node.globalCompositeOperation() === 'destination-out'
         ? 'Eraser'
-        : names[node.getClassName()] || node.getClassName()
+        : node.getAttr('meshRevision') ? '3D view' : names[node.getClassName()] || node.getClassName()
     return new Option(index + 1 + ' · ' + name, index)
   })
   const list = $('layerList')
@@ -435,6 +446,7 @@ async function makeNode(item) {
           item.globalCompositeOperation === 'destination-out' ? 'destination-out' : 'source-over',
       })
     case 'Image':
+      if (meshRevision(item.meshRevision)) attrs.meshRevision = item.meshRevision
       return new Konva.Image({ ...attrs, image: await decode(item.src) })
     default:
       throw new Error('Unsupported project layer')
@@ -546,8 +558,19 @@ for (const example of examples) {
   }
   $('sampleList').append(button)
 }
-async function place(src) {
+async function place(src, revision, replaceRevision) {
   const image = await decode(src)
+  if (meshRevision(revision) && meshRevision(replaceRevision)) {
+    const linked = objects.children.find((node) => node.getAttr('meshRevision') === replaceRevision)
+    if (linked) {
+      linked.image(image)
+      linked.setAttr('meshRevision', revision)
+      setTool('select')
+      select(linked)
+      commit()
+      return
+    }
+  }
   const scale = 1024 / Math.max(image.width, image.height)
   const width = image.width * scale,
     height = image.height * scale
@@ -558,6 +581,10 @@ async function place(src) {
     width,
     height,
   })
+  if (meshRevision(revision)) {
+    node.setAttr('meshRevision', revision)
+    if ($('liveLayers').hidden) $('layersButton').click()
+  }
   objects.add(node)
   setTool('select')
   select(node)

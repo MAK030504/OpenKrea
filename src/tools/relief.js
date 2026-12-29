@@ -3,17 +3,18 @@ import { surface } from './references.js'
 
 // Shared by the browser preview and the workflow file outlet. Keep the
 // existing 128×128 cells, UVs, color space and source aspect ratio.
-export function buildRelief(image) {
-  const geometry = new THREE.PlaneGeometry(3, 3, 128, 128)
+export function buildRelief(image, cells = 128) {
+  const side = cells + 1
+  const geometry = new THREE.PlaneGeometry(3, 3, cells, cells)
   const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.73 })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.name = 'Relief'
-  const sample = surface(129, 129)
+  const sample = surface(side, side)
   const ctx = sample.getContext('2d')
-  ctx.drawImage(image, 0, 0, 129, 129)
-  const data = ctx.getImageData(0, 0, 129, 129).data
+  ctx.drawImage(image, 0, 0, side, side)
+  const data = ctx.getImageData(0, 0, side, side).data
   const heights = Float32Array.from(
-    { length: 129 * 129 },
+    { length: side * side },
     (_, i) =>
       (data[i * 4] * 0.2126 + data[i * 4 + 1] * 0.7152 + data[i * 4 + 2] * 0.0722) / 255 - 0.5,
   )
@@ -45,36 +46,39 @@ export async function exportRelief(image, format, depth = 45, mode = 'Textured')
   const model = buildRelief(image)
   try {
     model.update(depth, mode)
-    const mesh = model.mesh
-    switch (format) {
-      case 'GLB': {
-        const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js')
-        const bytes = await new GLTFExporter().parseAsync(mesh, { binary: true })
-        return new Blob([bytes], { type: 'model/gltf-binary' })
-      }
-      case 'STL': {
-        const { STLExporter } = await import('three/addons/exporters/STLExporter.js')
-        return new Blob([new STLExporter().parse(mesh, { binary: true })], { type: 'model/stl' })
-      }
-      case 'OBJ': {
-        const { OBJExporter } = await import('three/addons/exporters/OBJExporter.js')
-        return new Blob([new OBJExporter().parse(mesh)], { type: 'model/obj' })
-      }
-      case 'PLY': {
-        const { PLYExporter } = await import('three/addons/exporters/PLYExporter.js')
-        const bytes = new PLYExporter().parse(mesh, undefined, { binary: true, littleEndian: true })
-        if (!bytes) throw Error('Could not write this mesh.')
-        return new Blob([bytes], { type: 'model/ply' })
-      }
-      case 'FBX': {
-        const { FBXExporter } = await import('@comfyorg/fbx-exporter-three')
-        const bytes = await new FBXExporter().parseAsync(mesh)
-        return new Blob([bytes], { type: 'model/fbx' })
-      }
-      default:
-        throw Error('Choose a mesh format.')
-    }
+    return await exportMesh(model.mesh, format)
   } finally {
     model.dispose()
+  }
+}
+
+export async function exportMesh(mesh, format) {
+  switch (format) {
+    case 'GLB': {
+      const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js')
+      const bytes = await new GLTFExporter().parseAsync(mesh, { binary: true })
+      return new Blob([bytes], { type: 'model/gltf-binary' })
+    }
+    case 'STL': {
+      const { STLExporter } = await import('three/addons/exporters/STLExporter.js')
+      return new Blob([new STLExporter().parse(mesh, { binary: true })], { type: 'model/stl' })
+    }
+    case 'OBJ': {
+      const { OBJExporter } = await import('three/addons/exporters/OBJExporter.js')
+      return new Blob([new OBJExporter().parse(mesh)], { type: 'model/obj' })
+    }
+    case 'PLY': {
+      const { PLYExporter } = await import('three/addons/exporters/PLYExporter.js')
+      const bytes = new PLYExporter().parse(mesh, undefined, { binary: true, littleEndian: true })
+      if (!bytes) throw Error('Could not write this mesh.')
+      return new Blob([bytes], { type: 'model/ply' })
+    }
+    case 'FBX': {
+      const { FBXExporter } = await import('@comfyorg/fbx-exporter-three')
+      const bytes = await new FBXExporter().parseAsync(mesh)
+      return new Blob([bytes], { type: 'model/fbx' })
+    }
+    default:
+      throw Error('Choose a mesh format.')
   }
 }

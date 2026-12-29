@@ -261,3 +261,25 @@
     margin-bottom: 26px;
   }
 }
+.meshEntry .reliefControls {
+  & [aria-pressed='true'] { background: #f2f2f3; color: #151515; }
+  & #meshViews {
+    border: 1px solid #35353c;
+    border-radius: 14px;
+    padding: 12px;
+    & summary { cursor: pointer; }
+    & p { font-size: 13px; margin: 12px 0; }
+    & [data-view] {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      & button { padding: 9px 12px; font-size: 13px; }
+      & img { height: 48px; width: 48px; object-fit: contain; border-radius: 8px; }
+    }
+  }
+  & select { color: inherit; background: #252526; border-radius: 9px; padding: 8px; }
+  & input[type=color] { height: 32px; }
+  & :disabled { opacity: .5; cursor: default; }
+}

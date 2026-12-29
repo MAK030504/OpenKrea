@@ -2,8 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Upload } from 'lucide'
 import { entryNav } from './asset-entry.js'
-import { buildRelief, exportRelief } from './relief.js'
-import { loadImage } from './references.js'
+import { meshEditor, shapeControls, surfaceControls } from './mesh-editor.js'
 import './geometry.css'
 
 export function geometry({
@@ -12,6 +11,9 @@ export function geometry({
   $,
   src,
   assets,
+  db,
+  params,
+  place,
   upload,
   flatten,
   keep,
@@ -25,7 +27,6 @@ export function geometry({
 }) {
   if (signal.aborted) return
   const meshPage = id === 'mesh'
-  let selected = !!src
   screen.innerHTML = `<div class="assetEntry meshEntry">
     <div class="reliefLayout">
       <section>
@@ -52,12 +53,14 @@ export function geometry({
     </div>
     <section class="reliefControls">
       <div><h2>Shape the surface</h2>
+        ${shapeControls}
         <label>Depth<input id="depth" type="range" min="-100" max="100" value="45"></label>
         <label>Material<select id="material"><option>Textured</option><option>Clay</option><option>Wireframe</option></select></label>
-        <div><button id="meshRotate" aria-pressed="false">Rotate view</button><button id="resetView">Reset view</button><button id="meshStill">Save view to Files</button></div>
+        ${surfaceControls}
+        <div><button id="meshRotate" aria-pressed="false">Rotate view</button><button id="resetView">Reset view</button><button id="meshStill">Save view to Files</button><button id="meshLive">Send to Realtime</button></div>
       </div>
-      <div><h2>Export 3D relief</h2>
-        <p>This mesh is an open surface. Choose GLB for a textured model or STL, PLY and OBJ for geometry. Wireframe affects the preview only.</p>
+      <div><h2>Export <span id="meshMode">3D relief</span></h2>
+        <p>Choose GLB for a textured model with material settings, or STL, PLY and OBJ for geometry. Wireframe affects the preview only. Rotate model changes the file. Rotate view only changes the camera.</p>
         <div>${['GLB', 'OBJ', 'FBX', 'PLY', 'STL'].map((f) => '<button disabled id="' + f.toLowerCase() + '" data-export-mesh="' + f + '">Download ' + f + '</button>').join('')}</div>
         <p id="meshInfo" role="status"></p>
         <button id="trellis">Create a full mesh with TRELLIS · Paid ↗</button>
@@ -73,16 +76,15 @@ export function geometry({
   const key = new THREE.DirectionalLight(0xfffaf5, 2.1)
   key.position.set(-1, 3, 2)
   scene.add(key)
-  let renderer, controls, model, image
+  let renderer, controls
   const range = $('meshCompare')
   const original = $('meshBefore')
   const demo = holder.parentElement
-  const downloads = screen.querySelectorAll('[data-export-mesh]')
   function redraw() {
     renderer?.render(scene, camera)
   }
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
     renderer.setPixelRatio(Math.min(2, devicePixelRatio))
     holder.append(renderer.domElement)
     controls = new OrbitControls(camera, renderer.domElement)
@@ -92,7 +94,8 @@ export function geometry({
   } catch {
     renderer?.dispose()
     renderer = undefined
-    $('meshStill').disabled =
+    $('meshLive').disabled =
+      $('meshStill').disabled =
       $('resetView').disabled =
       $('meshRotate').disabled =
       range.disabled =
@@ -112,12 +115,12 @@ export function geometry({
     demo.classList.toggle('rotating', enabled)
     controls.enabled = enabled
     $('meshRotate').setAttribute('aria-pressed', enabled)
-    $('meshHandle').textContent = enabled ? 'Compare' : '3D relief ↻'
+    $('meshHandle').textContent = enabled ? 'Compare' : $('meshMode').textContent + ' ↻'
     $('meshRotate').textContent = enabled ? 'Compare original' : 'Rotate view'
     $('meshHint').textContent = enabled
       ? 'Drag the surface to rotate. Scroll or pinch to zoom.'
       : meshPage
-        ? 'The preview is a local relief. Submitting a full mesh to fal requires confirmation.'
+        ? 'This preview runs locally. TRELLIS uses only the front image and requires confirmation.'
         : 'Use the slider to compare. A prompt opens Image. After generating, choose 3D in Files.'
   }
   $('meshHandle').onclick = () => orbit(!controls.enabled)
@@ -127,62 +130,6 @@ export function geometry({
   }
   compare()
   orbit(false)
-  function update() {
-    if (!model) return
-    model.update(+$('depth').value, $('material').value)
-    redraw()
-  }
-  let sequence = 0
-  async function change(source, picked = true) {
-    const current = ++sequence
-    try {
-      const next = await loadImage(source)
-      if (signal.aborted || current !== sequence) return
-      const nextModel = buildRelief(next)
-      if (model) {
-        scene.remove(model.mesh)
-        model.dispose()
-      }
-      image = next
-      selected = picked
-      $('toMesh').oninput()
-      model = nextModel
-      scene.add(model.mesh)
-      original.src = source
-      update()
-      $('meshInfo').textContent =
-        '32,768 triangles · ' + image.width + ' × ' + image.height + ' texture'
-      for (const action of downloads) action.disabled = false
-    } catch {
-      if (!signal.aborted) toast('Could not read this picture. Choose another one.')
-    }
-  }
-  $('depth').oninput = $('material').onchange = update
-  $('meshUpload').onclick = () => upload(change)
-  $('meshPick').onclick = () => assets(change)
-  $('toMesh').oninput = () => {
-    $('meshSubmit').textContent = $('toMesh').value.trim()
-      ? 'Open in Image'
-      : meshPage && selected
-        ? 'Review TRELLIS · Paid'
-        : 'Upload an image'
-  }
-  $('meshSubmit').onclick = () => {
-    const prompt = $('toMesh').value.trim()
-    if (prompt) sendPrompt(prompt)
-    else if (meshPage && selected) $('trellis').click()
-    else upload(change)
-  }
-  $('trellis').onclick = () => {
-    if (image) openAsset('mesh', image.src)
-  }
-  $('resetView').onclick = () => {
-    camera.position.set(0.75, -1.8, 5.65)
-    controls?.target.set(0, 0, 0)
-    controls?.update()
-    redraw()
-  }
-  $('resetView').onclick()
   const observer = new ResizeObserver(() => {
     if (!renderer || !holder.clientHeight) return
     camera.aspect = holder.clientWidth / holder.clientHeight
@@ -191,38 +138,18 @@ export function geometry({
     redraw()
   })
   observer.observe(holder)
-  $('meshStill').onclick = () => {
-    redraw()
-    keep(renderer.domElement.toDataURL(), '3D relief')
-    go('files')
-  }
-  for (const action of downloads)
-    action.onclick = async () => {
-      action.disabled = true
-      try {
-        const format = action.dataset.exportMesh
-        const file = await exportRelief(
-          image,
-          format,
-          +$('depth').value,
-          $('material').value === 'Clay' ? 'Clay' : 'Textured',
-        )
-        if (!signal.aborted) save(file, 'relief.' + format.toLowerCase())
-      } catch (e) {
-        if (!signal.aborted) toast(e.message)
-      } finally {
-        action.disabled = false
-      }
-    }
   signal.addEventListener(
     'abort',
     () => {
       observer.disconnect()
-      model?.dispose()
       controls?.dispose()
       renderer?.dispose()
     },
     { once: true },
   )
-  return change(src || flatten().toDataURL(), !!src)
+  return meshEditor({
+    $, screen, db, params, signal, camera, controls, scene, renderer, redraw, orbit, compare,
+    assets, upload, save, keep, go, place, toast, openAsset, sendPrompt,
+    src: { front: src || flatten().toDataURL(), picked: !!src, paid: meshPage },
+  })
 }
