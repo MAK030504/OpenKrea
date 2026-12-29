@@ -78,12 +78,14 @@ async function viewer() {
         add(label, 'small', 'Up to 8 MB per picture, 11 MB total.' + (field.initial ? ' Leave empty to use the example.' : ''))
         const preview = add(label, 'img')
         preview.alt = 'Selected picture'
-        preview.hidden = true
+        preview.hidden = !field.sample
+        if (field.sample) preview.src = field.sample
         let prior
         control.onchange = () => {
           if (prior) URL.revokeObjectURL(prior)
-          preview.hidden = !control.files.length
-          if (!preview.hidden) preview.src = prior = URL.createObjectURL(control.files[0])
+          preview.hidden = !control.files.length && !field.sample
+          if (control.files.length) preview.src = prior = URL.createObjectURL(control.files[0])
+          else if (field.sample) preview.src = field.sample
         }
         control.required = !field.initial
       } else {

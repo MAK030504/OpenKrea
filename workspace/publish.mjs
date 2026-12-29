@@ -3,6 +3,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
 import { HTTPException } from 'hono/http-exception'
+import { photos } from '../src/photos.js'
 import { portableGraph } from '../src/tools/pipeline.js'
 import { formSchema, validateField } from '../src/tools/app-schema.js'
 import { embed } from './publish-embed.mjs'
@@ -14,6 +15,14 @@ const allowed = new Set([
 const digest = token => createHash('sha256').update(token).digest('hex')
 const fail = (status, message) => { throw new HTTPException(status, { message }) }
 const denied = () => fail(404, 'This form is private or the link has expired. Ask the publisher for access.')
+
+async function read(c) {
+  if (c.req.header('content-type')?.split(';')[0] !== 'application/json')
+    fail(415, 'Send form data as JSON.')
+  const data = await c.req.json().catch(() => null)
+  if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, 'Check the form and try again.')
+  return data
+}
 
 function snapshot(data) {
   const { name, version, projectId, id } = data
@@ -53,6 +62,7 @@ function description(row) {
       ...(f.kind === 'output' ? {} : {
         required: f.required, initial: f.initial, min: f.min, max: f.max,
         choices: f.kind === 'image' ? undefined : f.choices,
+        sample: f.kind === 'image' && f.initial ? photos[Number(f.initial)].slice(1) : undefined,
       }),
     })),
   }
@@ -124,7 +134,12 @@ export function installPublish(app, db, auth) {
       version INTEGER NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL,
       access TEXT NOT NULL DEFAULT 'private', grantHash TEXT,
       UNIQUE(workspace, owner, project, version)
-    )
+    );
+    CREATE TRIGGER IF NOT EXISTS private_after_member_removal
+    AFTER DELETE ON members BEGIN
+      UPDATE published_apps SET access='private',grantHash=NULL
+      WHERE workspace=OLD.workspace AND owner=OLD.userId;
+    END;
   `)
   const live = `FROM published_apps p
     JOIN members m ON m.userId=p.owner AND m.workspace=p.workspace
@@ -179,7 +194,7 @@ export function installPublish(app, db, auth) {
   })
 
   app.post('/publish', async c => {
-    const data = await c.req.json()
+    const data = await read(c)
     const me = auth.session(c)
     const { project, name, version, body } = snapshot(data)
     const id = randomUUID()
@@ -192,7 +207,7 @@ export function installPublish(app, db, auth) {
   })
 
   app.post('/publish/access/:id', async c => {
-    const { access } = await c.req.json()
+    const { access } = await read(c)
     const me = auth.session(c)
     if (!['private', 'workspace', 'link'].includes(access)) fail(400, 'Choose who can run this form.')
     const token = access === 'link' ? randomBytes(32).toString('base64url') : undefined
@@ -203,7 +218,8 @@ export function installPublish(app, db, auth) {
     return c.json({ access, token })
   })
 
-  app.post('/publish/remove/:id', c => {
+  app.post('/publish/remove/:id', async c => {
+    await read(c)
     const me = auth.session(c)
     const result = db.prepare('DELETE FROM published_apps WHERE id=? AND workspace=? AND owner=?')
       .run(c.req.param('id'), me.workspace, me.userId)
@@ -213,7 +229,7 @@ export function installPublish(app, db, auth) {
 
   app.get('/publish/embed/:id', embed)
   app.post('/publish/run/:id', async c => {
-    const { token, action, fields } = await c.req.json()
+    const { token, action, fields } = await read(c)
     const id = c.req.param('id')
     const current = () => token === undefined ? auth.session(c) : null
     if (action === 'form') return c.json(description(authorize(current(), id, token)))

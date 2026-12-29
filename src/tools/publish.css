@@ -1,0 +1,49 @@
+.publishPanel, .publishPanel .publishedList, .publishPanel .publishBox, .publishPanel label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.publishPanel {
+  max-width: 840px;
+  overflow-wrap: anywhere;
+}
+.publishPanel :is(h2, h3, h4, p) {
+  margin: 0;
+}
+.publishPanel :is(p, small) {
+  color: #bcc3d2;
+  line-height: 1.5;
+}
+.publishPanel [role=status] {
+  color: #a4cfef;
+}
+.publishPanel .publishBox {
+  border: 1px solid #40434e;
+  border-radius: 18px;
+  padding: clamp(12px, 3vw, 22px);
+  background: #21242b;
+  color: #f7f8fa;
+}
+.publishPanel .publishBox div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.publishPanel .publishBox :is(input, select) {
+  flex: 1 1 180px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 9px;
+  padding: 11px 12px;
+  background: #16191f;
+  border: 1px solid #494d58;
+  color: inherit;
+}
+.publishPanel .publishBox a {
+  color: #bed9ff;
+  width: fit-content;
+}
+.publishPanel summary { cursor: pointer; }
+.publishPanel details > :is(div, p) { margin-top: 10px; }
