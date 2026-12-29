@@ -55,8 +55,23 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     target,
     uploading
   const activeImages = () => files.filter((item) => item.src && !item.deletedAt)
+  // A retry may retain a blend of two sources. Purging either must discard
+  // those private pixels, including on results that arrive after the purge.
+  function retainInputs(context, available) {
+    if (!context?.referenceMix || context.refs.every((ref) => !ref.id || available(ref.id)))
+      return context
+    const { referenceMix, ...links } = context
+    return links
+  }
   async function storeFiles(next, changes = []) {
     const prior = files
+    if (next.length < prior.length) {
+      const ids = new Set(next.map((item) => item.id))
+      next = next.map((item) => {
+        const inputs = retainInputs(item.generationContext, (id) => ids.has(id))
+        return inputs === item.generationContext ? item : { ...item, generationContext: inputs }
+      })
+    }
     files = next
     try {
       await setMany([['data', next], ...changes], db)
@@ -69,7 +84,10 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     set('data', files, db).catch(() => toast('Storage full. Download your work before leaving.'))
   function keep(src, title, kind = 'image', recipe, generationContext, provenance) {
     const item = { src, title, kind, id: crypto.randomUUID(), recipe, created: Date.now() }
-    if (generationContext) item.generationContext = generationContext
+    if (generationContext)
+      item.generationContext = retainInputs(generationContext, (id) =>
+        files.some((file) => file.id === id),
+      )
     if (provenance) item.provenance = provenance
     files.unshift(item)
     write()

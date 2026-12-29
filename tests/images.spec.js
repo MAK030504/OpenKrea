@@ -772,3 +772,76 @@ test('opening storage and receiving a background result preserve live composer c
     await page.evaluate(() => window.originalPicker === document.querySelector('#pickModel')),
   ).toBe(true)
 })
+
+test('retry preserves exact crop bytes and purging a linked source clears private crops', async ({
+  page,
+}) => {
+  await page.goto('./#image')
+  const calls = await installMock(page)
+  await pair(page)
+  const rows = page.locator('#imageHistory article')
+  await page.locator('#description').fill('Source')
+  await page.locator('#submit').click()
+  await expect(rows).toHaveCount(1)
+  await rows.first().locator('[data-act=image]').click()
+  await expect(page.locator('#dropMix canvas')).toBeVisible()
+  await page.locator('#description').fill('Variation')
+  await page.locator('#submit').click()
+  await expect(rows).toHaveCount(2)
+  await page.reload()
+  await pair(page)
+  // Reproduces a rounding difference in a second rasterization. A faithful
+  // retry reuses the submitted image even when fresh canvas bytes would differ.
+  await page.evaluate(() => {
+    const encode = HTMLCanvasElement.prototype.toDataURL
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      if (this.width === 1024 && this.height === 1024) {
+        const ctx = this.getContext('2d')
+        if (ctx) {
+          ctx.fillStyle = 'red'
+          ctx.fillRect(0, 0, 1, 1)
+        }
+      }
+      return encode.apply(this, args)
+    }
+  })
+  await rows.first().getByText('Retry').click()
+  await expect(rows).toHaveCount(3)
+  expect(calls[1].image).toMatch(/^data:image\/png;base64,/)
+  expect(calls[2]).toEqual(calls[1])
+  const savedCrops = () =>
+    page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('openkrea-library')
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+      try {
+        const files = await new Promise((resolve, reject) => {
+          const req = db.transaction('items').objectStore('items').get('data')
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => reject(req.error)
+        })
+        return files.flatMap((file) => file.generationContext?.referenceMix?.png || [])
+      } finally {
+        db.close()
+      }
+    })
+  await expect.poll(savedCrops).toEqual([calls[1].image, calls[1].image])
+  // The mock produces identical green files. Both retries must remain linked to
+  // the actual source, even though a newer result happens to have the same PNG.
+  page.once('dialog', (d) => d.accept())
+  await rows.last().locator('[data-act=delete]').click()
+  await expect(rows).toHaveCount(2)
+  await page.goto('./#files')
+  await page.locator('[data-mode=trash]').click()
+  await page.getByLabel('Select Source', { exact: true }).check()
+  page.once('dialog', (d) => d.accept())
+  await page.locator('#purgeFiles').click()
+  await expect(page.locator('#filesList article')).toHaveCount(0)
+  expect(await savedCrops()).toEqual([])
+  await page.goto('./#image')
+  await rows.first().getByText('Retry').click()
+  await expect(page.locator('#toast')).toContainText('Restore the reference in Files')
+  expect(calls).toHaveLength(3)
+})

@@ -175,7 +175,7 @@ export function imageView({
         (refs.length && (+state.mix !== recipe.mix || +state.redraw !== recipe.redraw))
       )
         return toast('Settings changed. Review the draft before generating.')
-      $('submit').click()
+      if (!$('submit').disabled) await submit(item)
     } catch (error) {
       toast(error.message)
     }
@@ -362,8 +362,9 @@ export function imageView({
   }
   window.addEventListener('enginechange', refresh, { signal })
   window.addEventListener('image-history-change', sessions.draw, { signal })
-  $('submit').onclick = async () => {
-    if (busy) return
+  $('submit').onclick = () => submit()
+  async function submit(previous) {
+    if (busy || signal.aborted) return
     const withImage = !!state.refs.length
     if (!local() && withImage) return runner.pair('comfyui')
     const sprite = pixel()
@@ -377,6 +378,8 @@ export function imageView({
       busy = true
       refresh()
       const group = await sessions.begin()
+      if (signal.aborted) return
+      if (previous) retryInputs(previous, runner, listFiles())
       const model = modelChoice(runner)
       if (cloud())
         return runner.text(prompt, {
@@ -387,14 +390,29 @@ export function imageView({
           model,
           referenceCount: 0,
         })
-      const generationContext = privateInputs(runner, state.refs, listFiles())
+      // Keep the original IDs even when multiple files have identical pixels.
+      const generationContext = previous?.generationContext
+        ? { ...previous.generationContext }
+        : privateInputs(runner, state.refs, listFiles())
       const referenceCount = state.refs.length
       const mix = withImage ? +state.mix : undefined
       const initial = readSeed()
       const quality = turbo() ? state.quality : undefined
       const data = { prompt, ...size() }
       if (fullSize()) data.quality = 'full'
-      if (withImage) Object.assign(data, { image: mixed().toDataURL(), strength: redraw / 100 })
+      if (withImage) {
+        // Decoding and resampling the same references can round colors differently
+        // after reload. Retry uses the original submitted bytes after link checks.
+        const cached = previous?.generationContext?.referenceMix
+        data.image =
+          cached?.width === data.width &&
+          cached.height === data.height &&
+          cached.png?.startsWith('data:image/png;base64,')
+            ? cached.png
+            : mixed().toDataURL()
+        data.strength = redraw / 100
+        generationContext.referenceMix = { width: data.width, height: data.height, png: data.image }
+      }
       for (let i = 0; i < +count; i++) {
         const seed = (initial + i) % 2147483648
         $('job').textContent = 'Generating ' + (i + 1) + ' of ' + count + ' · Seed ' + seed

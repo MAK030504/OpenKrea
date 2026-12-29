@@ -20,8 +20,8 @@ export function modelChoice(runner) {
   return runner.mode() === 'comfyui' ? localName(runner.checkpoint()) : hosted[runner.mode()]
 }
 
-// Link existing files by ID. Only unsaved canvas pixels need a snapshot. This
-// record stays in the browser with the generated file and is excluded from ZIPs.
+// Link existing files by ID. Unsaved canvases need a snapshot. The submitted
+// crop is added to this private record for exact retries and excluded from ZIPs.
 export function privateInputs(runner, urls, files) {
   const refs = urls.map((src) => {
     const file = files.find((item) => item.src === src)
