@@ -20,7 +20,7 @@ export function frameSize(width, height, scale, ratio) {
   return { width: even(w * factor), height: even(h * factor) }
 }
 
-function render(source, settings, canvas, time = source.currentTime) {
+function render(source, settings, canvas, time = source?.currentTime || 0) {
   const { width, height } = canvas,
     // Keep enhancement on the same backend before and after repeated readbacks.
     ctx = canvas.getContext('2d', { willReadFrequently: settings.detail !== undefined })
@@ -28,22 +28,26 @@ function render(source, settings, canvas, time = source.currentTime) {
   ctx.filter = settings.filter
   ctx.imageSmoothingQuality = 'high'
 
-  const sourceW = source.videoWidth ?? source.width
-  const sourceH = source.videoHeight ?? source.height
-  const w = Math.min(sourceW, (sourceH * width) / height)
-  const h = (w * height) / width
-  ctx.drawImage(
-    source,
-    (sourceW - w) / 2,
-    (sourceH - h) / 2,
-    w,
-    h,
-    0,
-    0,
-    width,
-    height,
-  )
-
+  if (!source) {
+    ctx.fillStyle = '#000'
+    ctx.fillRect(0, 0, width, height)
+  } else {
+    const sourceW = source.videoWidth ?? source.width
+    const sourceH = source.videoHeight ?? source.height
+    const w = Math.min(sourceW, (sourceH * width) / height)
+    const h = (w * height) / width
+    ctx.drawImage(
+      source,
+      (sourceW - w) / 2,
+      (sourceH - h) / 2,
+      w,
+      h,
+      0,
+      0,
+      width,
+      height,
+    )
+  }
   ctx.restore()
   if (settings.detail) videoDetail(canvas, settings.detail, time, settings.frameRate)
   if (settings.title) {
@@ -90,9 +94,12 @@ export async function convertMovie(file, settings, progress, signal, detail = ()
   }
 }
 
-export function movie(ctx) {
+export async function movie(ctx) {
   const { screen, id, db, signal, save, toast, sourceVideo, openTool } = ctx
   const enhance = id === 'video-enhancer'
+  const [{ videoTimeline }, { moviePlayback }] = enhance ? [{}, {}] :
+    await Promise.all([import('./video-timeline.js'), import('./movie-playback.js')])
+  if (signal.aborted) return
   screen.innerHTML = `<div class="movieDesk"><div class="movieWelcome"></div>
  <div class="movieTop"><a href="#video">← Video</a><strong>${enhance ? 'Video Enhancer' : 'Video Editor'}</strong><span></span><button data-draft>Save draft</button><a href="#lipsync">Lip sync ↗</a><a href="#recast">Recast ↗</a></div>
  <div class="movieMain">
@@ -101,10 +108,11 @@ export function movie(ctx) {
  <video hidden playsinline></video><canvas hidden></canvas>
  <div class="movieCompare"><label><input type="checkbox" data-compare> Compare</label><span hidden>Original <input aria-label="Compare position" type="range" min="0" max="100" value="50"> Edited</span></div>
  <div class="movieTransport" hidden><button data-play>Play</button><button data-prev aria-label="Back one frame">‹</button><button data-next aria-label="Forward one frame">›</button><input type="range" min="0" max="1" step=".01" value="0" aria-label="Playhead"><output></output><button data-still>Save frame</button><button data-edit-frame>Edit frame</button><button data-sequence>Start sequence</button></div>
- <div class="movieTimeline" hidden><button data-in>Set in</button><div><i></i></div><button data-out>Set out</button></div>
+ <div class="movieTimeline" hidden><button data-in>Set in</button>${enhance ? '<div><i></i></div>' : '<button data-append>Append video</button><input data-add-file hidden type="file" accept="video/*" aria-label="Append video file">'}<button data-out>Set out</button></div>
+ ${enhance ? '' : '<div class="movieTracks" aria-label="Video timeline"></div>'}
  </div>
  <section class="movieProps">
- <h2>Clip</h2><div class="movieSources"><button data-replace>Choose video</button><button data-assets>Files &amp; draft</button></div>
+ <h2>${enhance ? 'Clip' : 'Whole movie'}</h2><div class="movieSources"><button data-replace>Choose video</button><button data-assets>Files &amp; draft</button></div>
  <select aria-label="Saved video"><option value="">Saved videos</option></select>
  <fieldset disabled><div class="movieHistory"><button>Undo</button><button>Redo</button><button>Reset</button></div>
  <div><label>Start (s)<input name="start" type="number" step=".01" min="0" value="0"></label><label>End (s)<input name="end" type="number" step=".01" min="0"></label></div>
@@ -158,13 +166,46 @@ export function movie(ctx) {
       projects.feedback(text)
     }
   }
+  let tracks, playback
+  const currentTime = () => playback ? playback.time : video.currentTime
+  const currentFrame = () => playback ? playback.source : video
   const projects = movieProjects(ctx, {
     upload: () => input.click(),
-    redraw: () => invalidate(),
+    redraw: () => playback ? updateCut(false) : invalidate(),
+    cut: !enhance && (() => tracks?.cut()),
+    restoreCut: !enhance && ((cut) => tracks.restore(cut)),
+    refreshCut: () => tracks?.refresh(),
     load,
-    snapshot: () => ({ file, time: video.currentTime }),
+    snapshot: () => ({ file, time: currentTime(), timeline: tracks?.snapshot() }),
     note,
   })
+  if (!enhance) {
+    playback = moviePlayback({ signal, render, note, changed: draw, options })
+    tracks = videoTimeline($('.movieTracks'), {
+      signal, seek, stop, note, edited: () => updateCut(true),
+      history: projects.history, undo: projects.undo, redo: projects.redo,
+    })
+    const append = $('[data-add-file]')
+    $('[data-append]').onclick = () => append.click()
+    append.onchange = () => {
+      load(append.files[0], undefined, true)
+      append.value = ''
+    }
+  }
+  function updateCut(remember) {
+    const duration = tracks.duration
+    const end = field('end')
+    if (remember && (+end.value >= seconds - .001 || duration > seconds))
+      end.value = duration.toFixed(3)
+    if (+field('start').value >= duration) field('start').value = '0'
+    seconds = duration
+    playhead.max = seconds
+    if (remember) projects.remember()
+    clearResult()
+    playback.seek(currentTime())
+    note(seconds ? 'Drag clips to move them. Drag an edge to trim. Tracks higher up appear in front.' :
+      'Append a video or undo to restore a clip.')
+  }
   const refresh = async () => {
     const clips = ((await get(shelf, db)) || []).filter((clip) => !clip.deletedAt)
     if (signal.aborted) return
@@ -186,6 +227,7 @@ export function movie(ctx) {
     const value = (n) => field(n).value
     return {
       ...frameSize(video.videoWidth, video.videoHeight, +value('scale'), value('ratio')),
+      ...(tracks && { clips: tracks.clips }),
       start: +value('start'),
       end: +value('end'),
       format: value('format'),
@@ -228,13 +270,17 @@ export function movie(ctx) {
     resultURL = result = null
   }
   function draw() {
-    if (signal.aborted || !file || video.readyState < 2) return
+    if (signal.aborted || !file || (!playback && video.readyState < 2)) return
+    if (playback) {
+      tracks.tick(playback.time)
+      $('[data-play]').textContent = playback.playing ? 'Pause' : 'Play'
+    }
     const settings = options()
     if (canvas.width !== settings.width || canvas.height !== settings.height) {
       canvas.width = settings.width
       canvas.height = settings.height
     }
-    render(video, settings, canvas)
+    render(currentFrame(), settings, canvas)
     if ($('[data-compare]').checked) {
       const ctx = canvas.getContext('2d')
       const x = Math.round((canvas.width * +$('.movieCompare [type=range]').value) / 100)
@@ -242,19 +288,21 @@ export function movie(ctx) {
       ctx.beginPath()
       ctx.rect(0, 0, x, canvas.height)
       ctx.clip()
-      render(video, { ...settings, title: '', filter: 'none', detail: undefined }, canvas)
+      render(currentFrame(), { ...settings, title: '', filter: 'none', detail: undefined }, canvas)
       ctx.restore()
       ctx.fillStyle = 'white'
       ctx.fillRect(x, 0, 2, canvas.height)
     }
     $('[data-size]').textContent = canvas.width + ' × ' + canvas.height + ' · 2160 px maximum edge'
-    playhead.value = video.currentTime
+    playhead.value = currentTime()
     const precision = settings.speed / settings.frameRate < 0.01 ? 3 : 2
-    $('output').textContent = video.currentTime.toFixed(precision) + ' / ' + seconds.toFixed(precision) + ' s'
+    $('output').textContent = currentTime().toFixed(precision) + ' / ' + seconds.toFixed(precision) + ' s'
+    if (playback) return
     $('.movieTimeline i').style.left = (settings.start * 100) / seconds + '%'
     $('.movieTimeline i').style.width = ((settings.end - settings.start) * 100) / seconds + '%'
   }
   function stop() {
+    if (playback) return playback.stop()
     video.pause()
     cancelAnimationFrame(animation)
     $('[data-play]').textContent = 'Play'
@@ -277,7 +325,7 @@ export function movie(ctx) {
     }
     animation = requestAnimationFrame(loop)
   }
-  async function load(blob, draft) {
+  async function load(blob, draft, append = false) {
     if (!blob || rendering) return
     const turn = ++opened
     stop()
@@ -296,15 +344,36 @@ export function movie(ctx) {
         next.close()
         return
       }
+      if (tracks) {
+        const key = crypto.randomUUID()
+        const files = draft?.timeline?.files || new Map(append ? tracks.files : [])
+        if (!draft?.timeline) files.set(key, { blob, duration: next.duration })
+        try {
+          await playback.load(files)
+        } catch (error) {
+          next.close()
+          throw error
+        }
+        if (signal.aborted || turn !== opened) {
+          next.close()
+          return
+        }
+        if (append && file) {
+          next.close()
+          tracks.append(files, key)
+          return
+        }
+        tracks.open(files, draft?.timeline)
+      }
       video.onseeked = null
       reader?.close()
       reader = next
       reader.video.hidden = true
       video.replaceWith(reader.video)
       video = reader.video
-      video.onseeked = draw
+      video.onseeked = playback ? null : draw
       file = blob
-      seconds = reader.duration
+      seconds = tracks ? tracks.duration : reader.duration
       field('start').value = 0
       field('end').value = seconds.toFixed(3)
       playhead.max = seconds
@@ -315,8 +384,10 @@ export function movie(ctx) {
       clearResult()
       $('fieldset').disabled = false
       $('[data-draft]').disabled = $('[data-play]').disabled = false
-      draw()
-      note('Ready · Select up to 90 seconds per render.')
+      if (playback) await playback.seek(draft?.time || 0)
+      else draw()
+      note(playback ? 'Ready · Append a video or drag a clip edge to trim. Render up to 90 seconds.' :
+        'Ready · Select up to 90 seconds per render.')
     } catch (e) {
       if (turn === opened) note(e.message)
     }
@@ -327,6 +398,10 @@ export function movie(ctx) {
   }
   $('[data-replace]').onclick = () => input.click()
   $('[data-play]').onclick = async () => {
+    if (playback) {
+      player.pause()
+      return playback.playing ? stop() : playback.play()
+    }
     if (!video.paused) return stop()
     const { start, end } = options()
     if (end <= start) return note('End must be after start.')
@@ -342,14 +417,15 @@ export function movie(ctx) {
     }
   }
   function seek(time) {
+    if (playback) return playback.seek(time)
     stop()
     video.currentTime = Math.min(seconds, Math.max(0, time))
   }
   playhead.oninput = () => seek(+playhead.value)
   const step = () => options().speed / options().frameRate
-  $('[data-prev]').onclick = () => seek(video.currentTime - step())
-  $('[data-next]').onclick = () => seek(video.currentTime + step())
-  $('.movieTimeline div').onclick = (e) => {
+  $('[data-prev]').onclick = () => seek(currentTime() - step())
+  $('[data-next]').onclick = () => seek(currentTime() + step())
+  if (enhance) $('.movieTimeline div').onclick = (e) => {
     const rect = e.currentTarget.getBoundingClientRect()
     seek(((e.clientX - rect.left) * seconds) / rect.width)
   }
@@ -367,12 +443,12 @@ export function movie(ctx) {
     invalidate()
   }
   $('[data-in]').onclick = () => {
-    field('start').value = video.currentTime.toFixed(2)
+    field('start').value = currentTime().toFixed(2)
     projects.remember()
     invalidate()
   }
   $('[data-out]').onclick = () => {
-    field('end').value = video.currentTime.toFixed(2)
+    field('end').value = currentTime().toFixed(2)
     projects.remember()
     invalidate()
   }
@@ -384,7 +460,7 @@ export function movie(ctx) {
       width: settings.width,
       height: settings.height,
     })
-    return render(video, settings, out).toDataURL()
+    return render(currentFrame(), settings, out).toDataURL()
   }
   $('[data-sequence]').onclick = () => openTool('video', { frames: [still()] })
   $('[data-edit-frame]').onclick = () => ctx.openAsset('edit', still())
@@ -392,7 +468,7 @@ export function movie(ctx) {
     const control = event.currentTarget
     control.disabled = true
     try {
-      await savePicture(ctx, still(), 'Video frame · ' + video.currentTime.toFixed(2) + 's')
+      await savePicture(ctx, still(), 'Video frame · ' + currentTime().toFixed(2) + 's')
       if (!signal.aborted) toast('Frame saved to Files.')
     } catch (e) {
       toast(e.message)
@@ -417,13 +493,10 @@ export function movie(ctx) {
     $('[data-cancel]').hidden = false
     note('Preparing render…')
     try {
-      result = await convertMovie(
-        file,
-        settings,
-        (n) => note('Rendering · ' + Math.round(n * 100) + '%'),
-        rendering.signal,
-        note,
-      )
+      const progress = (n) => note('Rendering · ' + Math.round(n * 100) + '%')
+      result = playback
+        ? await playback.export(settings, progress, rendering.signal)
+        : await convertMovie(file, settings, progress, rendering.signal, note)
       if (signal.aborted) return
       latest =
         'OpenKrea-' +

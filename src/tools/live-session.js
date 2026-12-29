@@ -1,6 +1,6 @@
 // One Odyssey stream keeps the scene between direction changes. Each interaction
 // waits for its acknowledgement because the SDK has a single pending resolver.
-export async function startSession({ signal, request, prompt, portrait, image, status, end, Client }) {
+export async function startSession({ signal, request, prompt, portrait, image, status, end, warn, Client }) {
   const credentials = await request(true, signal)
   signal.throwIfAborted()
   if (!credentials.sessionToken)
@@ -15,13 +15,30 @@ export async function startSession({ signal, request, prompt, portrait, image, s
   const finish = (message) => {
     if (!signal.aborted) end(message)
   }
-  signal.addEventListener('abort', () => {
-    if (started) client.endStream().catch(() => {})
-    client.disconnect()
-  }, { once: true })
+  let closed
+  async function close() {
+    let timer
+    try {
+      // Keep the connection open for the provider's acknowledgement. If it
+      // never arrives, release local resources and flag the uncertain charge.
+      if (started) await Promise.race([
+        client.endStream(),
+        new Promise((_, reject) => { timer = setTimeout(reject, 5000) }),
+      ])
+    } catch {
+      warn?.('Odyssey did not confirm the stop. Check your account before starting another session.')
+    } finally {
+      clearTimeout(timer)
+      client.disconnect()
+    }
+  }
+  signal.addEventListener('abort', () => { closed = close() }, { once: true })
   const stream = await client.connectWithCredentials(credentials, {
     onDisconnected: () => finish('The connection closed.'),
-    onStreamEnded: () => finish('The stream ended.'),
+    onStreamEnded: () => {
+      started = false
+      finish('The stream ended.')
+    },
     onStreamError: () => finish('Generation stopped. Check your plan and connection.'),
     onError: (_, fatal) => {
       if (fatal) finish('The connection failed. Check your plan and connection.')
@@ -37,6 +54,7 @@ export async function startSession({ signal, request, prompt, portrait, image, s
   started = true
   return {
     stream,
+    get closed() { return closed },
     async direct(text) {
       signal.throwIfAborted()
       if (!text.trim() || sending) throw Error('Wait for the current direction.')

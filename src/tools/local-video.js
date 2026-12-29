@@ -26,7 +26,7 @@ async function referenceFrame(src) {
 // Keep only a runner-issued job handle across reloads. Reference images and
 // prompt drafts remain in memory and are only sent on an explicit Generate.
 export function localVideo(
-  { $, runner, signal, state, assets, upload, save, openVideo, db, screen, routeData },
+  { $, runner, signal, state, assets, upload, save, openTool, openVideo, db, screen, routeData },
   { menu, prompt },
 ) {
   const modelButton = document.createElement('button')
@@ -132,7 +132,7 @@ export function localVideo(
     prompt, menu, db, signal, dialog, state, note, assets, upload, getFrames, choose, setPicture,
     updateForm, open, draft, supportsPicture: () => supportsPicture, supportsKeyframes: () => supportsKeyframes,
   })
-  videoContinuation({ $, runner, signal, state, save, openVideo, db, screen }, {
+  videoContinuation({ $, runner, signal, state, save, openTool, openVideo, db, screen, toast: note }, {
     menu, prompt, result, draft, dialog, supportsKeyframes: () => supportsKeyframes,
     chooseStart: async (src) => {
       setPicture(undefined, 'middle')
@@ -457,7 +457,7 @@ export function localVideo(
     }
   }
   find('save').onclick = async () => {
-    const item = { id: crypto.randomUUID(), name: draft.name, blob: draft.clip, direction: draft.direction }
+    const item = { id: crypto.randomUUID(), name: draft.name, blob: draft.clip, direction: draft.direction, created: Date.now() }
     find('save').disabled = true
     try {
       await update('video-library-v1', (items = []) => [item, ...items], db)

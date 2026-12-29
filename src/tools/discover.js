@@ -1,4 +1,4 @@
-import { modelIndex } from './model-catalog.js'
+import { imagineModels, modelIndex } from './model-catalog.js'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bot, Search } from 'lucide'
 import { hostedImages } from './hosted-images.js'
 import { photos } from '../photos.js'
@@ -24,6 +24,14 @@ export const catalog = [
     'comfyui',
     'v1-5-pruned-emaonly.safetensors',
   ],
+  [
+    hostedImages.imagineart.model,
+    'image',
+    hostedImages.imagineart.name,
+    'Text to image',
+    2,
+    'imagineart',
+  ],
   [hostedImages.fal.model, 'image', hostedImages.fal.name, 'Text to image', 10, 'fal'],
   [
     hostedImages.replicate.model,
@@ -32,14 +40,6 @@ export const catalog = [
     'Text to image',
     15,
     'replicate',
-  ],
-  [
-    hostedImages.imagineart.model,
-    'image',
-    hostedImages.imagineart.name,
-    'Text to image',
-    2,
-    'imagineart',
   ],
   ['Wan 2.2 · 14B', 'film', 'fal', 'Text to video', 4],
   ['Wan 2.2 · 5B', 'animate', 'fal', 'Animate a photo', 6],
@@ -180,13 +180,15 @@ export function discover({ screen, $, ico, openTool, state, assets, signal }) {
   const toolbar = document.createElement('div')
   toolbar.className = 'modelSearch'
   toolbar.innerHTML = `<label>${ico(Search)}<input type="search" aria-label="Model or provider" placeholder="Model or provider"></label>
-    <select aria-label="Model provider"><option value="">All providers</option><option>Browser</option><option>ComfyUI</option><option>fal</option><option>Replicate</option><option>ImagineArt</option></select>
+    <select aria-label="Model provider"><option value="">All providers</option><option>Browser</option><option>ComfyUI</option><option>ImagineArt</option><option>fal</option><option>Replicate</option></select>
     <select aria-label="Output type"><option value="">All outputs</option><option value="image">Images</option><option value="video">Video</option><option value="speech">Speech</option><option value="mesh">3D</option></select>
     <select aria-label="Model cost"><option value="">All costs</option><option value="local">No provider fee</option><option value="paid">Paid with key</option></select>
-    <a href="#home?catalog=all">All models ↗</a>`
+    <a href="#home?catalog=all">All models ↗</a>
+    <a href="#imagineart?kind=image" data-imagine>ImagineArt models · Paid key</a>
+    <a href="#rates?kind=image" data-rates>Compare rates ↗</a>`
   shelves.append(toolbar)
   const videos = shelf('Generate and edit clips', 'clip tools')
-  const images = shelf('Turn words into pictures', 'picture tools')
+  const images = shelf('Create and edit pictures', 'picture tools')
   const rest = shelf('More models', 'other models')
   const empty = document.createElement('p')
   empty.textContent = 'No matching models. Try another name or provider.'
@@ -199,6 +201,25 @@ export function discover({ screen, $, ico, openTool, state, assets, signal }) {
     ['Wan 2.1 VACE', 'video', 'ComfyUI', 'Text or reference to video', 4],
   ]
   const search = modelIndex([...catalog, ...extra])
+  let expanded, loading
+  const notice = document.createElement('small')
+  notice.hidden = true
+  toolbar.after(notice)
+  async function expand() {
+    try {
+      const choices = await imagineModels()
+      if (signal.aborted) return
+      const local = catalog.filter(([, , host]) => ['ComfyUI', 'Browser'].includes(host))
+      const other = catalog.filter(entry => !local.includes(entry) && entry[2] !== 'ImagineArt')
+      expanded = modelIndex([...local, ...extra, ...choices, ...other])
+      filter()
+    } catch {
+      if (!signal.aborted) {
+        notice.textContent = 'The complete model list could not open. Use ImagineArt models to refresh it.'
+        filter()
+      }
+    }
+  }
   if (complete) {
     toolbar.querySelector('a').href = '#home'
     toolbar.querySelector('a').textContent = 'Home'
@@ -211,9 +232,20 @@ export function discover({ screen, $, ico, openTool, state, assets, signal }) {
   }
   function filter() {
     const term = input.value.trim().toLowerCase()
+    const task = output.value || 'image'
+    const imagine = toolbar.querySelector('[data-imagine]')
+    const rates = toolbar.querySelector('[data-rates]')
+    rates.hidden = !['image', 'video'].includes(task) || cost.value === 'local'
+    imagine.hidden = rates.hidden || (provider.value && provider.value !== 'ImagineArt')
+    imagine.href = '#imagineart?kind=' + task
+    rates.href = '#rates?kind=' + task
     for (const group of [videos, images, rest]) group.replaceChildren()
     const all = complete || term || output.value || cost.value
-    for (const { entry, info, local } of search({
+    const full = !imagine.hidden && (all || provider.value === 'ImagineArt')
+    notice.hidden = !full || !notice.textContent
+    if (full && !loading) loading = expand()
+    const matches = full && expanded ? expanded : search
+    for (const { entry, info, local, kind } of matches({
       term, host: provider.value, kind: output.value, cost: cost.value,
     })) {
       if (!all && extra.includes(entry)) continue
@@ -222,20 +254,24 @@ export function discover({ screen, $, ico, openTool, state, assets, signal }) {
       card.className = 'modelTile'
       const requirements = host === 'ComfyUI' ? 'Local app required · No provider fee'
         : local ? 'No provider fee' : 'Paid · Key required'
-      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host} · ${requirements}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
+      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo % photos.length]}"><small></small><b></b><span>${ico(ArrowUpRight)}</span>`
+      card.querySelector('small').textContent = host + ' · ' + requirements
+      card.querySelector('b').textContent = model
+      card.querySelector('span').prepend(caption + ' ')
       const spec = document.createElement('small')
       spec.textContent = info
       card.append(spec)
       card.onclick = () => {
+        if (route === 'imagineart') return openTool(route, { kind: checkpoint.task, model: engine })
         if (route === 'video') return openTool('video', { localClip: true })
         if (route === 'enhancer') return assets((image) => openTool('enhancer', { image, mode: 'rdn' }))
         if (['speech','remove'].includes(route) && host === 'fal') location.hash = route + '?provider=fal'
         else openTool(route, { engine, checkpoint, compose: true })
       }
       const list =
-        route === 'image'
+        route === 'image' || (route === 'imagineart' && kind === 'image')
           ? images
-          : ['film', 'animate', 'recast', 'lipsync', 'motion-transfer', 'video'].includes(route)
+          : kind === 'video'
             ? videos
             : rest
       list.append(card)

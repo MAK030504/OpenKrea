@@ -134,7 +134,7 @@ export async function showSource(ctx, item, current, panel, open, draw) {
   for (const { label, source, example, canvas, reason } of sourceLinks(item, allFiles())) {
     if (source) action(label + ' · ' + source.title, () => open(source))
     else if (example || canvas)
-      action(label + ' · ' + (example?.title || 'Saved canvas'), () => openAsset('image', example?.src || canvas))
+      action(label + ' · ' + (example ? 'Example · ' + example.title : 'Saved canvas'), () => openAsset('image', example?.src || canvas))
     else details.append(node('p', label + ' · ' + reason))
   }
   let jobs = []

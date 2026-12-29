@@ -13,9 +13,11 @@ export const TimeRuler = shadow_view(use => (timeline: GoldElement) => {
 
 	use.mount(() => {
 		const set_time_codes = () => setTimeCodes(generate_time_codes(use.context.state.zoom))
-		watch.track(() => use.context.state.zoom, (zoom) => setTimeCodes(generate_time_codes(zoom)))
+		const dispose = watch.track(() => use.context.state.zoom, (zoom) => setTimeCodes(generate_time_codes(zoom)))
 		timeline.addEventListener("scroll", set_time_codes)
-		return () => timeline.removeEventListener("scroll",set_time_codes)
+		const resize = new ResizeObserver(set_time_codes)
+		resize.observe(timeline)
+		return () => { dispose(); resize.disconnect(); timeline.removeEventListener("scroll", set_time_codes) }
 	})
 
 	function convert_ms_to_timecode(milliseconds: number) {
@@ -136,16 +138,15 @@ export const TimeRuler = shadow_view(use => (timeline: GoldElement) => {
 		const zoom = use.context.state.zoom
 		const milliseconds = x * Math.pow(2, -zoom)
 		use.context.actions.set_timecode(milliseconds, {omit: true})
-		use.context.controllers.timeline.playheadDragHandler.onPlayheadMove.publish({x})
 	}
 
 	return html`
 		<div
 			@pointerenter=${() => setIndicator(true)}
 			@pointerleave=${() => setIndicator(false)}
-			@pointermove=${(e: PointerEvent) => setIndicatorX(e.clientX - timeline.getBoundingClientRect().left + timeline.scrollLeft)}
-			@pointerdown=${(e: PointerEvent) => setIndicatorX(e.clientX - timeline.getBoundingClientRect().left + timeline.scrollLeft)}
-			@pointerup=${(e: MouseEvent) => translate_to_timecode_and_set(e.clientX - timeline.getBoundingClientRect().left + timeline.scrollLeft)}
+			@pointermove=${(e: PointerEvent) => setIndicatorX(e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left)}
+			@pointerdown=${(e: PointerEvent) => setIndicatorX(e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left)}
+			@pointerup=${(e: MouseEvent) => translate_to_timecode_and_set(e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left)}
 			class=time-ruler
 		>
 			<div style="transform: translateX(${indicatorX}px); display: ${indicator ? "block" : "none"};" class="indicator"></div>

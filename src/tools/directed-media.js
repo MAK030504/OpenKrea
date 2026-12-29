@@ -3,6 +3,7 @@ import { sceneHistory } from './scene-history.js'
 import { directedJobs } from './directed-jobs.js'
 import { transferFields, bindTransfer } from './video-transfer.js'
 import { watchTeamAccess } from './teams-access.js'
+import { imagineChoice } from './video-provider.js'
 import { resolveStyle } from './style-access.js'
 import exampleSpeech from '../../docs/runs/speech/output.wav?url'
 import './directed-media.css'
@@ -51,7 +52,7 @@ export async function directedMedia(ctx) {
         <button type="button" data-example>${lip ? 'Try sample speech' : 'Use example directions'}</button>
       </div>
       ${picture ? pictureFields() : transferFields(id)}
-      <small>Drafts stay in this browser. Rendering uses your paid fal account. Review the files and settings before uploading.</small>
+      <small>Drafts stay in this browser. The request below uses your paid fal account. Review the files and settings before uploading.</small>
       <div class="row"><button type="button" id="pairMedia">Set up fal</button>
         <button type="submit" class="primary">Review paid request →</button></div>
     </form><output data-note role="status"></output>
@@ -60,6 +61,18 @@ export async function directedMedia(ctx) {
   const form = find('form')
   const field = name => form.elements.namedItem(name)
   const note = find('[data-note]')
+  if (lip) {
+    const choice = imagineChoice(ctx, 'avatar', 'ImagineArt · Talking portrait', () => {
+      const mode = field('speechMode').value
+      return {
+        source: mode === 'lipsync' ? undefined : field('photo').files[0],
+        audio: mode === 'portrait-script' ? undefined : field('audio').files[0],
+      }
+    })
+    const hint = document.createElement('small')
+    hint.textContent = 'ImagineArt uses a portrait and a recording. Choose them here or on the next screen. Sending needs an ImagineArt key. For a video or script, use fal below.'
+    find('.transferFields').before(choice, hint)
+  }
   const transfer = picture ? null : bindTransfer({ ...ctx, form })
   const submit = directedJobs(ctx, find('#mediaJobs'), transfer)
   const fail = error => { if (!signal.aborted) note.textContent = error.message || 'Try another file.' }
@@ -107,13 +120,21 @@ export async function directedMedia(ctx) {
     for (const [key, input] of fields()) {
       if (rights(input)) continue
       if (input.type === 'file') files[key] = input.files[0]
-      else if (key === 'path' && workspaceStyle) values.path = ''
+      else if (key === 'path' && (workspaceStyle || field('trained').value)) values.path = ''
       else values[key] = input.type === 'checkbox' ? input.checked : input.value
     }
     return {
       values, files, workspaceStyle, people: form.querySelectorAll('[data-reference]').length,
       details: [...form.querySelectorAll('details')].map(el => el.open),
     }
+  }
+  // Preserve the training receipt through draft reloads. A missing receipt
+  // must not silently downgrade a trained style into an unverified custom link.
+  function selectTraining(requestId) {
+    const job = jobs.find(item => item.requestId === requestId)
+    field('trained').value = job?.requestId || ''
+    field('path').value = job?.url || ''
+    if (!job) throw Error('Reopen the completed training job or choose another FLUX style.')
   }
   function restore(saved, current) {
     restoring = true
@@ -130,6 +151,7 @@ export async function directedMedia(ctx) {
         }
       }
       if (current) field('path').value = current.weights
+      else if (picture && !workspaceStyle && saved.values.trained) selectTraining(saved.values.trained)
       form.querySelectorAll('details').forEach((el, i) => { el.open = !!saved.details?.[i] })
       draw()
     } finally { restoring = false }
@@ -137,7 +159,7 @@ export async function directedMedia(ctx) {
   form.inert = true
   if (picture) {
     jobs = (await get('jobs-train', db).catch(() => []) || [])
-      .filter(job => job.url && (!job.kind || job.kind === 'train'))
+      .filter(job => job.requestId && job.url && (!job.kind || job.kind === 'train'))
     if (signal.aborted) return
     jobs.forEach(job => field('trained').add(new Option(job.trigger || job.title || job.requestId, job.requestId)))
     field('trained').onchange = () => {
@@ -155,9 +177,12 @@ export async function directedMedia(ctx) {
     }
     if (routeData?.weights) {
       field('path').value = routeData.weights
-      if (!workspaceStyle)
-        field('trained').value = jobs.find(job => job.url === routeData.weights &&
-          (!routeData.styleJob || job.requestId === routeData.styleJob))?.requestId || ''
+      if (!workspaceStyle) {
+        const trainer = routeData.styleJob || routeData.trainer || jobs.find(job => job.url === routeData.weights)?.requestId
+        if (trainer) {
+          try { selectTraining(trainer) } catch (error) { fail(error) }
+        }
+      }
     }
     field('description').value = routeData?.prompt || (routeData?.trigger ? routeData.trigger + ' ' : '')
     field('path').oninvalid = () => { find('[data-link]').open = true }
@@ -218,6 +243,7 @@ export async function directedMedia(ctx) {
       throw Error('Select a trained FLUX style or add its fal.media link in Advanced.')
     }
     const job = jobs.find(item => item.requestId === field('trained').value && item.url === path)
+    if (field('trained').value && !job) throw Error('Choose the trained style again before reviewing this request.')
     const payload = {
       kind: id, path, trainer: workspaceStyle ? undefined : job?.requestId, scale: +field('scale').value / 100, prompt,
       shape: field('shape').value, format: field('format').value,

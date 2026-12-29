@@ -31,7 +31,7 @@ export class effectTrimHandler {
 			const start = this.initial_start + pointer_position
 			if(start <= effect!.end - 1000/state.timebase) {
 				if(this.effect!.kind === "video" || this.effect!.kind === "audio") {
-					if(start >= 1000/state.timebase) {
+					if(start >= 0 && start_at >= 0) {
 						this.#start_at = start_at
 						this.#start = start
 						this.onDragOver.publish({start_at_position: start_at, start, end: effect!.end, effectId: this.effect!.id})
@@ -85,6 +85,9 @@ export class effectTrimHandler {
 		this.initial_start_position = effect.start_at_position
 		this.initial_start = effect.start
 		this.initial_end = effect.end
+		this.#start = effect.start
+		this.#start_at = effect.start_at_position
+		this.#end = effect.end
 		this.side = side
 		this.effect = effect
 		this.grabbed = true

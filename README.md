@@ -46,6 +46,29 @@ That release calls **Workflows** the **Node Editor**, **Starters** the **Templat
 
 The website, development server and launcher use separate browser storage. Reopen the same browser profile and local address for your files. Export projects before moving between them.
 
+## Models and rates
+
+ImagineArt makes OpenKrea. [Compare all model rates and calculate a project total](https://imagine-art.github.io/OpenKrea/#rates) or [choose a free local model](https://imagine-art.github.io/OpenKrea/#image?setup=manual). The calculator uses [PriceToken](https://github.com/affromero/pricetoken/tree/566667d79a892f1b622889bda217d6c48a7eb12d/packages/sdk) offline with [public prices and source links](rates/rates.json). Providers set the final charge.
+
+<!-- openkrea-rates -->
+Ten lowest ImagineArt rates for one 1K image on 2026-12-29, in US dollars. A dash means no matching public quote was found.
+
+| Model | ImagineArt · Official | Other providers at 1K |
+| --- | ---: | --- |
+| GPT Image 2.5 Flare | $0.012 | — |
+| GPT Image 2.5 Sunburst | $0.012 | — |
+| Seedream 5.0 Flash | $0.018 | — |
+| Seedream 5.5 | $0.018 | fal $0.03 |
+| Grok Imagine 2.0 | $0.021 | — |
+| Nano Banana 2.1 | $0.024 | fal $0.0396 |
+| GPT Image 2.6 Flare | $0.042 | — |
+| GPT Image 2.6 Sunburst | $0.042 | — |
+| Nano Banana 3 | $0.045 | — |
+| GPT Image 2 | $0.048 | — |
+<!-- /openkrea-rates -->
+
+The [weekly refresh](.github/workflows/rates.yml) checks the [ImagineArt API](https://www.imagine.art/api/pricing) and [public provider comparisons](https://platform.imagine.art/pricing). A change opens a pull request for review. The schedule runs once the workflow is on the default branch and GitHub Actions has permission to create pull requests.
+
 ## Verified on a Mac with 24 GB of unified memory
 
 These results came from the production web build and the local launcher run from source on an Apple Silicon Mac. They do not establish performance on other hardware or validate every packaged archive. Times cover a single run from pressing the action button to seeing the result. They exclude setup, playback and saving.

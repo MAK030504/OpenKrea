@@ -3,7 +3,7 @@ import { get, setMany, delMany } from 'idb-keyval'
 import { photos } from '../photos.js'
 import { studioShortcuts } from './studio-shortcuts.js'
 
-export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
+export function movieProjects(ctx, { upload, load, snapshot, note, redraw, cut, restoreCut, refreshCut }) {
   const { screen, id, signal, ico, badge, label, db } = ctx
   const enhance = id === 'video-enhancer'
   const title = label(id)
@@ -13,7 +13,7 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
     <div class="modelbar"><button data-tools><span>Source</span> Local video ${ico(ChevronDown)}</button></div>
     <div class="landing"><div class="intro enhance-photo">
       <img alt="" src="${photos[enhance ? 0 : 3]}"><h1>${badge(id)}${title}</h1>
-      <p>${enhance ? 'Clean up noisy footage, smooth motion and slow down a clip.' : 'Trim, crop and adjust color while the video stays on this device.'}</p>
+      <p>${enhance ? 'Clean up noisy footage, smooth motion and slow down a clip.' : 'Join videos, split clips and adjust the picture on this device.'}</p>
       <div class="row"><button data-upload>${ico(Plus)} Upload</button><button data-assets>${ico(Film)} Select asset</button></div>
       <small data-feedback aria-live="polite">MP4, MOV or WebM · Up to 250 MB</small>
       <div class="relatedTools"><button data-resume hidden>Open saved draft</button>
@@ -35,10 +35,11 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
   const draft = screen.querySelector('[data-draft]')
   const fields = [...screen.querySelectorAll('.movieProps fieldset [name]')]
   const values = () =>
-    Object.fromEntries(
+    ({ ...(cut && { cut: cut() }), ...Object.fromEntries(
       fields.map((el) => [el.name, el.type === 'checkbox' ? el.checked : el.value]),
-    )
+    ) })
   function apply(data) {
+    if (restoreCut && Object.hasOwn(data, 'cut')) restoreCut(data.cut)
     for (const field of fields) {
       if (!Object.hasOwn(data, field.name)) continue
       const value = data[field.name]
@@ -58,6 +59,7 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
   function controls() {
     undo.disabled = !previous.length
     redo.disabled = !next.length
+    refreshCut?.()
   }
   function remember(target) {
     if (!target || editing !== target || target.type === 'checkbox' || target.tagName === 'SELECT') {
@@ -96,10 +98,12 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
     welcome.hidden = true
     apply({
       ...defaults,
+      ...(cut && { cut: cut() }),
       start: fields.find((f) => f.name === 'start').value,
       end: fields.find((f) => f.name === 'end').value,
     })
     initial = values()
+    if (cut) initial.cut = undefined
     if (item) apply(item.fields || {})
     previous.length = next.length = 0
     // Merge new controls into older drafts so undo never leaves a setting behind.
@@ -202,11 +206,14 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
     (event) => {
       event.preventDefault()
       event.stopPropagation()
-      load(event.dataTransfer.files[0])
+      load(event.dataTransfer.files[0], undefined, !enhance && !welcome.hidden)
     },
     { signal },
   )
   return {
+    history: { past: previous, future: next },
+    undo: () => undo.click(),
+    redo: () => redo.click(),
     clips(items) {
       const list = modal.querySelector('section')
       list.replaceChildren()
@@ -219,6 +226,15 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
           load(item.blob)
         }
         list.append(button)
+        if (!enhance) {
+          const append = document.createElement('button')
+          append.textContent = 'Append ' + item.name
+          append.onclick = () => {
+            close()
+            load(item.blob, undefined, true)
+          }
+          list.append(append)
+        }
       }
     },
     show: begin,

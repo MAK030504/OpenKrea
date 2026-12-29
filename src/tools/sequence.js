@@ -1,5 +1,7 @@
 import { get, set, update } from 'idb-keyval'
+import { photos } from '../photos.js'
 import { loadImage } from './references.js'
+import { savePicture } from './file-import.js'
 import { cameras, shot, drawSequence, dimensions, encodeSequence, locate } from './shot-render.js'
 import { sequenceAudio } from './sequence-audio.js'
 import { sequenceElements, shotDirections } from './sequence-elements.js'
@@ -10,22 +12,13 @@ import { sceneHistory } from './scene-history.js'
 import './sequence.css'
 const project = 'video-sequence-v1'
 const options = (items) => items.map((item) => '<option>' + item + '</option>').join('')
-export async function sequence({
-  screen,
-  signal,
-  db,
-  openTool,
-  openVideo,
-  upload,
-  assets,
-  keep,
-  save,
-  toast,
-  state,
-  routeData,
-}) {
+export async function sequence(context) {
+  const { screen, signal, db, openTool, openVideo, upload, assets, save, toast, state, routeData } = context
   const data = routeData.restore
-    ? await get(project, db)
+    ? await get(project, db).catch(() => {
+        if (!signal.aborted) toast('Could not read the saved sequence. Check browser storage and try again.')
+        return null
+      })
     : routeData.resume
       ? state.sequence
       : {
@@ -44,7 +37,7 @@ export async function sequence({
         }
   if (signal.aborted) return
   if (!data?.shots?.length) {
-    toast('Save a sequence first.')
+    if (data !== null) toast('Save a sequence first.')
     return openTool('video')
   }
   const { shots } = data
@@ -153,7 +146,10 @@ export async function sequence({
     data,
     signal,
     stop,
-    change,
+    change: () => {
+      change()
+      record()
+    },
     note,
     save,
     seek: (value) => {
@@ -256,6 +252,7 @@ export async function sequence({
     shots.forEach((s, index) => {
       const b = document.createElement('button')
       b.innerHTML = '<img alt=""><span>' + (index + 1) + ' · ' + s.seconds + ' s</span>'
+      if (photos.includes(s.src)) b.lastElementChild.append(' · Example')
       b.firstElementChild.src = s.src
       b.onclick = () => { selectShot(index); history.cursor() }
       strip.append(b)
@@ -348,7 +345,7 @@ export async function sequence({
   }
   btn('earlier').onclick = () => move(-1)
   btn('later').onclick = () => move(1)
-  function pick(method, replace = false, annotation) {
+  function pick(method, replace = false) {
     const target = current()
     stop()
     method(async (src) => {
@@ -359,8 +356,7 @@ export async function sequence({
         if (replace) {
           if (current() !== target) return
           target.src = src
-          target.annotation = annotation
-          if (annotation) keep(src, 'Annotated frame')
+          target.annotation = undefined
         } else if (shots.length < 16) shots.push(shot(src))
         refresh(replace ? selected : shots.length - 1)
         record()
@@ -372,9 +368,21 @@ export async function sequence({
   for (const mode of ['annotate', 'blank']) {
     btn(mode).onclick = () => {
       stop()
+      const target = current()
       annotateFrame({
-        screen, shot: current(), blank: mode === 'blank' || !!current().annotation?.blank, signal, toast,
-        confirm: (src, marks) => pick((fn) => fn(src), true, marks),
+        screen, shot: target, blank: mode === 'blank' || !!target.annotation?.blank, signal, toast,
+        async confirm(src, marks) {
+          const image = await loadImage(src)
+          if (signal.aborted) return
+          if (target !== current()) throw Error('The shot changed. Cancel and open the frame again.')
+          await savePicture(context, src, 'Annotated frame')
+          if (signal.aborted) return
+          images.set(src, image)
+          target.src = src
+          target.annotation = marks
+          refresh(selected)
+          record()
+        },
       }).catch(() => toast('Could not open the original. Try a different frame.'))
     }
   }
@@ -418,9 +426,14 @@ export async function sequence({
       note('Storage full. Make a smaller project.')
     }
   }
-  btn('still').onclick = () => {
-    keep(canvas.toDataURL(), 'Sequence frame')
-    note('Frame saved in Files.')
+  btn('still').onclick = async () => {
+    stop()
+    try {
+      await savePicture(context, canvas, 'Sequence frame')
+      note('Frame saved in Files.')
+    } catch (error) {
+      note(error.message)
+    }
   }
   btn('wan').onclick = () => {
     const s = current()
@@ -496,7 +509,7 @@ export async function sequence({
     const item = result
     btn('keep').disabled = true
     try {
-      await update('video-library-v1', (list = []) => [item, ...list], db)
+      await update('video-library-v1', (list = []) => [{ ...item, created: Date.now() }, ...list], db)
       if (result === item) note('Saved in Files → Videos.')
     } catch {
       if (!signal.aborted) btn('keep').disabled = false
@@ -524,12 +537,13 @@ export async function sequence({
     undo: btn('undo'),
     redo: btn('redo'),
     read: () => ({
-      ...data, tracks: undefined,
+      ...data, tracks: [...data.tracks],
       shots: shots.map((s) => ({ ...s, camera: [...s.camera] })),
     }),
     restore(saved) {
-      const { name: title, ratio, edge, format } = saved
-      Object.assign(data, { name: title, ratio, edge, format })
+      const { name: title, ratio, edge, format, tracks, includeAudio } = saved
+      Object.assign(data, { name: title, ratio, edge, format, includeAudio })
+      data.tracks.splice(0, data.tracks.length, ...tracks)
       name.value = title
       toolbar.querySelectorAll('select').forEach((el, i) => (el.value = [ratio, edge, format][i]))
       shots.splice(0, shots.length, ...saved.shots.map((s) => ({ ...s, camera: [...s.camera] })))

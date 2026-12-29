@@ -258,10 +258,12 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
             '</button><div id="secondary" ' +
             (registry.ids.slice(7).includes(route) ? '' : 'hidden') +
             '>' +
-            registry.ids.slice(7).map(nav).join('') +
+            registry.ids.slice(7).filter(id => !['rates', 'imagineart'].includes(id)).map(nav).join('') +
             '</div>') +
       '<div class="sideBottom">' +
       (route === 'files' ? '<a href="#workspace?tab=teams">Team workspace</a><a href="#app">My devices</a>' : '') +
+      link('imagineart', 'ImagineArt') +
+      link('rates', 'Models and rates') +
       link('apps', 'Apps') +
       link('files', 'Files') +
       link('realtime', 'Realtime canvas') +

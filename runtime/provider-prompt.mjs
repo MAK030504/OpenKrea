@@ -1,6 +1,6 @@
 // Only the explicitly chosen desktop launcher loads the terminal prompt.
 // Keep values in the API instance. Never pass them to the browser or a child process.
-const providers = { fal: 'fal', replicate: 'Replicate', imagineart: 'ImagineArt', odyssey: 'Odyssey · Live video' }
+const providers = { imagineart: 'ImagineArt', fal: 'fal', replicate: 'Replicate', odyssey: 'Odyssey · Live video' }
 function valid(value) {
   return typeof value === 'string' && /^[\x21-\x7e]{1,4096}$/.test(value.trim()) && !/[\r\n]/.test(value)
 }

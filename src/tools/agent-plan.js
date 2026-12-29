@@ -233,6 +233,8 @@ export async function planPanel(ui) {
     say('Review the selected tools. Progress will appear beside each step.')
     panel.scrollIntoView({ block: 'nearest' })
   }), true)
-  const previous = await get(resultKey, db)
+  const previous = await get(resultKey, db).catch(() => {
+    if (!signal.aborted && !dispose) say('Could not open the last result. Check browser storage and reopen Plan.')
+  })
   if (!signal.aborted && previous && !dispose) dispose = resultPanel(ui, saved, previous, resultKey)
 }

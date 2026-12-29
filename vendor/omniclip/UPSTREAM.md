@@ -18,3 +18,7 @@ local.patch connects edit actions to the local store and removes room and
 compositor hooks. media.patch supplies browser-owned file URLs and native
 decoding. The sole app adapter is src/tools/video-timeline.js. OpenKrea supplies
 the clip inspector, WebCodecs renderer and Files storage.
+
+Apply controls.patch last. It keeps trimming and ruler positions in sync with the
+embedded scroll area, releases ruler listeners, respects locks, labels track
+switches and uses the host typeface and import command.

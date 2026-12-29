@@ -1,4 +1,5 @@
 export const meshHistoryLimit = 32
+export const meshLayerId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id) ? id : null
 
 // Keep one copy of each picture shared by multiple edits. The same archive
 // serves both saved projects and editable layers sent to Realtime.

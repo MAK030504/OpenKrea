@@ -30,10 +30,10 @@ function thumb(src, title) {
 export async function community(ctx) {
   const { $, screen, filesReady, db, signal, params, allFiles, listFiles, storeFiles, openAsset, save } = ctx
   await filesReady
-  const history = await revisions(db)
+  const history = await revisions(db).catch(() => null)
   if (signal.aborted) return
   const share = allFiles().find((f) => f.id === params.get('share') && !f.deletedAt)
-  const board = history.boards.find((b) => b.id === params.get('board'))
+  const board = history?.boards.find((b) => b.id === params.get('board'))
   const file = listFiles().find((f) => f.id === params.get('picture'))
   const local = [...listFiles(), ...examples]
   const tiles = board ? board.items.map((id) => local.find((row) => row.id === id)) : [file]
@@ -93,6 +93,11 @@ export async function community(ctx) {
   const handle = $('galleryHandle')
   const host = $('galleryOrigin')
   const pages = $('galleryPages')
+  const interactive = [$('gallerySetup'), account, $('galleryProfile'), review, controls, grid, pages]
+  function busy(value) {
+    for (const section of interactive) section.inert = value
+    $('stopCommunity').hidden = !value
+  }
   let task, artist, results = [], mode = params.has('sent') ? 'sent' : 'posts'
   function stop() {
     task?.abort()
@@ -107,11 +112,11 @@ export async function community(ctx) {
       task = new AbortController()
       const job = task.signal
       const stopButton = $('stopCommunity')
-      stopButton.hidden = false
+      busy(true)
       status.textContent = label
       stopButton.onclick = () => {
         stop()
-        stopButton.hidden = true
+        busy(false)
         status.textContent = 'Stopped. Refresh before retrying an upload in case it finished.'
       }
       try {
@@ -135,7 +140,7 @@ export async function community(ctx) {
       } finally {
         if (!job.aborted) {
           task = null
-          stopButton.hidden = true
+          busy(false)
         }
       }
     }
@@ -174,6 +179,8 @@ export async function community(ctx) {
     }
   }
   async function copyPost(row, job) {
+    if (row.category === 'board' && !history)
+      throw Error('Could not open your boards. Allow browser storage and reopen Community.')
     const incoming = []
     for (const i of row.pictures.keys()) {
       status.textContent = 'Saving picture ' + (i + 1) + ' of ' + row.pictures.length
@@ -184,9 +191,9 @@ export async function community(ctx) {
       history.boards.unshift({ id, name: row.title.slice(0, 60), items: incoming.map((item) => item.id) })
       try {
         await storeFiles([...incoming, ...allFiles()], history.changes(id))
-      } catch (error) {
+      } catch {
         history.boards.shift()
-        throw error
+        throw Error('Could not save this board. Free browser storage and try again.')
       }
       if (!job.aborted) location.hash = 'moodboards'
     } else {
@@ -305,6 +312,10 @@ export async function community(ctx) {
   }
   function reviewShare() {
     review.replaceChildren()
+    if (params.has('board') && !board)
+      return review.append(el('p', 'Could not open this board. Check browser storage and reopen the board to share it.'))
+    if ((params.has('share') && !share) || (params.has('picture') && !file))
+      return review.append(el('p', 'This file is unavailable. Check Trash in Files or choose a different file.'))
     if (share) {
       const recipient = document.createElement('input')
       recipient.placeholder = 'Recipient’s public name'
@@ -446,11 +457,16 @@ export async function community(ctx) {
     const ranked = await semanticSearch(rows, { query }, job, (message) => (status.textContent = message))
     job.throwIfAborted()
     renderPosts(ranked.map((result) => result.post))
-    status.textContent = 'Best matches on this page first. Search again to reset.'
+    status.textContent = 'Best matches on this page first. ' +
+      (ranked.length < rows.length ? 'Some covers could not be read. ' : '') + 'Search again to reset.'
   })
-  try { host.value = client?.origin || localStorage.getItem(addressKey) || '' } catch {}
+  try { host.value = client?.origin || localStorage.getItem(addressKey) || '' } catch {
+    status.textContent = 'Could not load the gallery address. Enter it above to connect.'
+  }
   if (!client && host.value) {
-    try { client = communityClient(host.value) } catch {}
+    try { client = communityClient(host.value) } catch {
+      status.textContent = 'Check the saved gallery address above and reconnect.'
+    }
   }
   renderAccount()
   if (client) await run('Loading gallery…', (job) => list(job, 1, client.member() ? mode : 'posts'))()

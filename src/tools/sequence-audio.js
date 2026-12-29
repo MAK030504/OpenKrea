@@ -75,6 +75,7 @@ export function sequenceAudio({
   }
   const included = () => enabled.checked && tracks.some(Boolean)
   function sync(seconds) {
+    enabled.checked = data.includeAudio !== false
     const count = tracks.filter(Boolean).length
     summary.textContent = count
       ? '· ' + count + ' of 2 tracks' + (enabled.checked ? '' : ' · Muted')

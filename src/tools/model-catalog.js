@@ -44,9 +44,11 @@ export function recordTime(id, ms) {
 
 export function modelIndex(catalog) {
   const items = catalog.map(entry => {
-    const [name, route, host, caption, , engine, file] = entry
+    const [name, route, host, caption, , engine, details] = entry
     const local = host === 'ComfyUI' || host === 'Browser'
-    const id = localModels.find(m => m.file === file)?.id ||
+    if (route === 'imagineart')
+      return { name, host, caption, kind: details.kind, local, info: details.info, identifier: engine, entry }
+    const id = localModels.find(m => m.file === details)?.id ||
       (route === 'speech' && local ? 'speech-local' : route === 'image' ? engine : route)
     const kind = ['film', 'animate', 'recast', 'motion-transfer', 'lipsync', 'video'].includes(route)
       ? 'video' : ['mesh', 'speech'].includes(route) ? route : 'image'
@@ -54,7 +56,7 @@ export function modelIndex(catalog) {
     return { name, host, caption, kind, local, info, entry }
   })
   const index = new Fuse(items, {
-    keys: ['name', 'caption', 'host', 'info', 'kind'], threshold: 0.26, ignoreLocation: true,
+    keys: ['name', 'caption', 'host', 'info', 'kind', 'identifier'], threshold: 0.26, ignoreLocation: true,
   })
   return ({ term = '', host, kind, cost } = {}) => {
     const matches = term.trim() ? index.search(term.trim()).map(r => r.item) : items
@@ -63,12 +65,49 @@ export function modelIndex(catalog) {
   }
 }
 
+// Reuse the same published tiers and deprecated-model filter as the rates
+// screen. Loading the full model list is optional for the home page.
+export async function imagineModels() {
+  const [{ default: snapshot }, { priceCards, kindNames, dollars }] = await Promise.all([
+    import('../../rates/rates.json', { with: { type: 'json' } }),
+    import('../../rates/catalog.mjs'),
+  ])
+  const rows = []
+  for (const model of priceCards(snapshot)) {
+    const offer = model.offers.find(item => item.official)
+    if (!offer) continue
+    const task = model.kind === 'enhance' ? 'upscale' : model.kind === 'upscale' ? 'video-upscale' : model.kind
+    const info = [model.maker, (offer.approximate ? 'About ' : '') + dollars(offer.usd) + ' per ' + offer.unit,
+      offer.condition, offer.date]
+      .filter(Boolean).join(' · ')
+    rows.push([model.name || model.id, 'imagineart', 'ImagineArt', kindNames[model.kind],
+      rows.length, model.id, { kind: model.type, info, task }])
+  }
+  return rows
+}
+
 export function estimate(rate, count) {
   if (typeof rate !== 'string' || !/^\d{1,5}(\.\d{1,6})?$/.test(rate) ||
     !Number.isInteger(count) || count < 1 || count > 1000 || +rate <= 0) return null
   return new Intl.NumberFormat('en-US', {
     style: 'currency', currency: 'USD', maximumFractionDigits: 6,
   }).format(+rate * count)
+}
+
+// The original text-only route and hosted nodes both use ImagineArt 1.5.
+// Load the rates file only when someone chooses that paid model.
+let published, loading
+export function imagineImageRate() {
+  return loading ??= import('../../rates/rates.json', { with: { type: 'json' } })
+    .then(({ default: snapshot }) => {
+      const model = snapshot.models.find(item => item.id === 'imagineart-1.5')
+      const offer = model?.providers.find(item => item.provider === 'ImagineArt' &&
+        item.unit === 'image' && !item.mode && !item.resolution)
+      if (offer?.date && estimate(String(offer.usd), 1))
+        published = { rate: String(offer.usd), date: offer.date }
+      return published
+    })
+    .catch(() => undefined)
 }
 
 // A provider's subscription or a negotiated rate cannot be inferred from a key.
@@ -83,8 +122,11 @@ export function planReview(box, provider) {
     try { rate.value = sessionStorage.getItem('rate/' + provider) || '' } catch {}
   }
   function update() {
-    const total = estimate(rate.value, count.valueAsNumber)
-    output.textContent = total ? 'Your estimate for ' + count.value + ' · ' + total :
+    const listed = provider === 'imagineart' && !rate.value && published
+    rate.placeholder = listed ? listed.rate : ''
+    const total = estimate(listed ? listed.rate : rate.value, count.valueAsNumber)
+    const basis = listed ? 'ImagineArt price on ' + listed.date : 'Your estimate'
+    output.textContent = total ? basis + ' for ' + count.value + ' · ' + total :
       'Enter your provider’s price per image and a whole number of images.'
     try {
       if (estimate(rate.value, 1)) sessionStorage.setItem('rate/' + provider, rate.value)
@@ -93,10 +135,16 @@ export function planReview(box, provider) {
   }
   rate.oninput = count.oninput = update
   update()
+  if (provider === 'imagineart' && !published) imagineImageRate().then(() => {
+    if (box.dataset.provider === provider) update()
+  })
 }
 export function imageCharge(provider) {
   let rate
   try { rate = estimate(sessionStorage.getItem('rate/' + provider), 1) } catch {}
+  if (provider === 'imagineart' && !rate && published)
+    return 'ImagineArt 1.5 · ' + estimate(published.rate, 1) + ' per image on ' + published.date +
+      '. Your provider sets the final price.'
   return rate ? 'Your estimate for one image is ' + rate + '. Your provider sets the final price.' :
     'One image request. Check your plan for the price.'
 }

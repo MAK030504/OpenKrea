@@ -6,7 +6,7 @@ import { buildRelief, exportMesh } from './relief.js'
 import { buildHull } from './mesh-hull.js'
 import { loadImage, surface } from './references.js'
 import { editHistory } from './edit-history.js'
-import { archiveMesh, meshHistoryLimit, reopenMesh } from './mesh-editor.js'
+import { archiveMesh, meshHistoryLimit, meshLayerId, reopenMesh } from './mesh-editor.js'
 import { savePicture } from './file-import.js'
 import { studioShortcuts } from './studio-shortcuts.js'
 import { openScan } from './scan-editor.js'
@@ -366,11 +366,14 @@ export async function openMeshStudio({
   }, { once: true })
 
   const defaults = { ...origin, ...fields(), ...src, views: false }
-  async function restore(value, paid) {
+  async function restore(value, paid, layer = value.layerId) {
     const stack = reopenMesh(value, { ...defaults, paid })
     if (!await show(stack.states[stack.index], false) || signal.aborted) return false
     stack.states[stack.index] = doc
     history.resume(stack)
+    // A saved project replaces the original layer link. Older saves have none.
+    layerId = meshLayerId(layer)
+    $('meshLive').textContent = layerId ? 'Update Realtime layer' : 'Send to Realtime'
     buttons()
     return true
   }
@@ -379,11 +382,11 @@ export async function openMeshStudio({
     const saved = await keys(db)
     if (signal.aborted) return
     $('meshOpen').hidden = !saved.includes(projectKey)
-    const key = params.get('layer')
-    if (key && /^[a-f0-9-]{36}$/.test(key)) {
+    const key = meshLayerId(params.get('layer'))
+    if (key) {
       const linkedDoc = await get(linked(key), db)
-      if (linkedDoc && await restore(linkedDoc, false)) layerId = key
-      else if (!signal.aborted) toast('Could not reopen this layer. Choose its source picture again.')
+      if ((!linkedDoc || !await restore(linkedDoc, false, key)) && !signal.aborted)
+        toast('Could not reopen this layer. Choose its source picture again.')
     }
   } catch {
     if (!signal.aborted) toast('Saved projects are unavailable. You can still download your work.')
@@ -417,7 +420,7 @@ export async function openMeshStudio({
     clearTimeout(cameraTimer)
     host.inert = true
     try {
-      await set(projectKey, project(), db)
+      await set(projectKey, { ...project(), layerId }, db)
       if (!signal.aborted) {
         $('meshOpen').hidden = $('meshSaved').hidden = false
         $('meshSaved').textContent = 'Edits saved in this browser.'
@@ -538,7 +541,6 @@ export async function openMeshStudio({
   }
   $('meshStill').onclick = () => capture('file')
   $('meshPng').onclick = () => capture('png')
-  if (layerId) $('meshLive').textContent = 'Update Realtime layer'
   $('meshLive').onclick = () => capture('live')
 
   function exportCamera() {

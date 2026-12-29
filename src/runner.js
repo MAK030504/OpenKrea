@@ -107,7 +107,12 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
+    if (res.ok && path === 'media' && data?.provider === 'imagineart' && data.binary === true &&
+      data.action === 'result' && !res.headers.get('content-type')?.includes('application/json'))
+      return res.blob()
     const json = await res.json()
+    if (res.ok && path === 'media' && data?.provider === 'imagineart' &&
+      data.action === 'status' && json.status === 'FAILED') return json
     if (!res.ok || (json.error && path !== 'status'))
       throw Error(json.error || 'Runner request failed')
     return json
@@ -192,7 +197,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       const next = await request('status')
       if (session !== token) return
       const priorOffer = guide.offerDetails().rec
+      const changed = !status || JSON.stringify(status.providers) !== JSON.stringify(next.providers)
       status = next
+      if (changed) window.dispatchEvent(new Event('enginechange'))
       guide.sessionReady()
       if (status.comfy || ['install', 'manual', 'restart'].includes(status.desktop)) {
         openingUntil = 0
@@ -218,6 +225,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       if (active !== 'browser') apply('browser')
       token = ''
       status = null
+      window.dispatchEvent(new Event('enginechange'))
       display()
       guide.feedback(
         'Could not connect. Reopen the local app or check your connection in Advanced.',
@@ -347,6 +355,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     openingUntil = 0
     token = ''
     status = null
+    window.dispatchEvent(new Event('enginechange'))
     installation = undefined
     installedId = undefined
     display()
@@ -365,6 +374,15 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     guide.open(provider, file)
   }
   $('engine').onclick = $('connect').onclick = () => openSettings()
+  async function imaginePrice(prompt, signal) {
+    const { quote, usd } = await import('../rates/imagineart-rates.mjs')
+    const catalog = await request('media', { provider: 'imagineart', action: 'catalog' }, signal)
+    const model = catalog.models.find(model => model.id === 'imagineart-1.5')
+    if (!model || (model.deprecated_at && Date.parse(model.deprecated_at) <= Date.now()))
+      throw Error('This model is unavailable. Choose a current model in ImagineArt.')
+    const total = quote(catalog, model, { prompt })
+    return { total, label: model.name + ' · ' + usd(total.usd) + ' for one image (' + total.credits + ' credits).' }
+  }
   let reviewed
   function clearReview() {
     reviewed = undefined
@@ -387,7 +405,20 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       'Your prompt will be sent to ' +
       names[active] +
       ' using your provider account. The canvas stays local. ' + imageCharge(active)
+    $('confirm').disabled = active === 'imagineart'
     $('bill').showModal()
+    if (active === 'imagineart') {
+      const snapshot = reviewed
+      $('charge').textContent = 'Checking the current price with your runner…'
+      imaginePrice(prompt).then(({ total, label }) => {
+        if (reviewed !== snapshot) return
+        snapshot.quote = total
+        $('charge').textContent = label + ' Only your prompt will be sent to ImagineArt.'
+        $('confirm').disabled = false
+      }).catch(error => {
+        if (reviewed === snapshot) $('charge').textContent = error.message + ' Close and review again.'
+      })
+    }
     if (active === 'fal' && status?.graphPricing) {
       const snapshot = reviewed
       request('media', { workflow: true, action: 'rate', kind: 'schnell', endpoint: 'fal-ai/flux/schnell' })
@@ -408,14 +439,14 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       approved.prompt !== $('prompt').value.trim()
     )
       return toast('The request changed. Review your prompt and provider again.')
-    generate(approved.recipe)
+    generate(approved.recipe, approved.quote)
   }
-  async function generate(recipe) {
+  async function generate(recipe, quote) {
     if (pending) return
     const version = sourceVersion
     const capture = !$('capture').hidden
     const automatic = $('auto').checked
-    const data = { provider: active, prompt: $('prompt').value.trim() }
+    const data = { provider: active, prompt: $('prompt').value.trim(), quote }
     const local = localRedraw()
     const stream = active === 'stream'
     if (local) {
@@ -514,9 +545,10 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       throw Error('Review the hosted prompt.')
     if (pending) throw Error('Wait for the current job to finish.')
     const session = token
+    const imagine = provider === 'imagineart' ? await imaginePrice(prompt, signal) : null
     const price = provider === 'fal' && status.graphPricing
       ? rateLabel(await request('media', { workflow: true, action: 'rate', kind: 'schnell', endpoint: 'fal-ai/flux/schnell' }, signal))
-      : undefined
+      : imagine?.label
     await reviewHosted({ provider, prompt, id, index, count, signal, price })
     signal.throwIfAborted()
     if (session !== token || !redraw.hostedReady(provider) || pending)
@@ -524,7 +556,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     pending = true
     $('engine').disabled = $('connect').disabled = $('generate').disabled = true
     try {
-      const result = await request('generate', { provider, prompt })
+      const result = await request('generate', { provider, prompt, quote: imagine?.total })
       const image = await decode(result.image)
       // Keep the paid original available even if the user navigated away mid-request.
       window.dispatchEvent(

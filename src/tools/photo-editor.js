@@ -1,6 +1,7 @@
 import { studioShortcuts } from './studio-shortcuts.js'
 import { savePicture } from './file-import.js'
 import { photoLayers } from './photo-layers.js'
+import { imagineShortcut } from './hosted-images.js'
 import { get, set } from 'idb-keyval'
 import { palette } from './color-samples.js'
 import { surface, loadImage, openImageGuides } from './references.js'
@@ -29,6 +30,7 @@ export async function photoEditor(context) {
   } = context
   const project = routeData?.project
   const original = project?.source || src || photos[5]
+  const example = project?.example ?? (!src && photos.includes(original))
   const image = await loadImage(original)
   let img = image
   let stored = await get(storage, db).catch(() => {
@@ -100,6 +102,10 @@ export async function photoEditor(context) {
     canvas = $('result'),
     before = $('before'),
     status = $('editStatus')
+  const imagine = imagineShortcut({ openTool, toast, signal }, 'edit', 'Edit with ImagineArt', () => output(() => ({
+    source: canvas, prompt: $('editPrompt').value.trim(),
+  })))
+  screen.querySelector('.photoPanel > .row').after(imagine.row)
   const fields = [...screen.querySelectorAll('[data-edit]')]
   const values = () =>
     Object.fromEntries(fields.map((el) => [el.id, el.type === 'range' ? +el.value : el.value]))
@@ -139,9 +145,10 @@ export async function photoEditor(context) {
     ]
     revisions = await Promise.all(
       saved.map(async ({ fields, layer, swatches }) => {
-        if (layer && !images.has(layer)) images.set(layer, loadImage(layer))
+        const source = layer?.src ?? layer
+        if (source && !images.has(source)) images.set(source, loadImage(source))
         const controls = { ...initial, ...fields }
-        return { fields: controls, layer: await images.get(layer), key: frameKey(controls), swatches: swatches || palette(image) }
+        return { fields: controls, layer: await images.get(source), key: frameKey(controls), swatches: swatches || palette(image) }
       }),
     )
     if (signal.aborted) return
@@ -230,23 +237,26 @@ export async function photoEditor(context) {
     if (geometry !== lastKey) {
       lastKey = geometry
       frame = framePicture(img, p)
-      if (key !== geometry) layer = undefined
       before.width = frame.canvas.width
       before.height = frame.canvas.height
       before.getContext('2d').drawImage(frame.canvas, 0, 0)
     }
-    if (layer) fillFrame(frame, layers, layer)
-    colorPreview(layer ? layers : frame.canvas, canvas, p)
+    // Moving a crop slider back to its starting point should bring the
+    // redraw back too. Only a committed framing change drops the layer.
+    const showLayer = layer && key === geometry
+    if (showLayer) fillFrame(frame, layers, layer)
+    colorPreview(showLayer ? layers : frame.canvas, canvas, p)
     for (const field of fields)
       if (field.type === 'range') field.nextElementSibling.value = field.value
     $('resolutionInfo').textContent =
-      (!src && !project ? 'Example · ' : '') + canvas.width + ' × ' + canvas.height
+      (example ? 'Example · ' : '') + canvas.width + ' × ' + canvas.height
     redrawLabel()
     historyButtons()
   }
   function revise() {
     if (active) return
     preview()
+    if (key !== lastKey) layer = undefined
     const next = snapshot(),
       previous = revisions[index]
     if (
@@ -413,7 +423,7 @@ export async function photoEditor(context) {
       await editor.commit(fromFrame)
       readLayers()
       revise()
-      await action()
+      return await action()
     } catch (error) {
       if (signal.aborted) return
       status.textContent = error.message || 'Could not finish the picture. Try a smaller image.'
@@ -430,13 +440,20 @@ export async function photoEditor(context) {
     return output(async () => {
       const { document, view, saved } = await editor.snapshot()
       signal.throwIfAborted()
+      // IndexedDB preserves shared object references. Store a redraw once
+      // even when several consecutive adjustments use the same full image.
+      const images = new Map()
       const latest = {
         source: original,
+        example,
         document,
         view,
         stage: editingLayers ? 'layers' : 'finish',
         index,
-        revisions: revisions.map(({ fields, swatches, layer }) => ({ fields, swatches, layer: layer?.src })),
+        revisions: revisions.map(({ fields, swatches, layer }) => {
+          if (layer && !images.has(layer.src)) images.set(layer.src, { src: layer.src })
+          return { fields, swatches, layer: images.get(layer?.src) }
+        }),
         compare: $('compare').value,
         selected,
         panels: Array.from(screen.querySelectorAll('.photoPanel details[open]'), (panel) => panel.id),

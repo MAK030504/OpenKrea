@@ -155,7 +155,8 @@ export async function videoTraining(job, client) {
     return { status: 'Cancellation requested' }
   }
   if (action !== 'status') throw Error('Invalid video action.')
-  const { status, queue_position } = await client.queue.status(endpoint, { requestId })
+  const { status, error, queue_position } = await client.queue.status(endpoint, { requestId })
+  if (error || status === 'FAILED') return { status: 'FAILED' }
   if (status !== 'COMPLETED') return { status, position: queue_position }
   const { data } = await client.queue.result(endpoint, { requestId })
   return { status, url: resultUrl(train ? data.lora_file : data.video) }

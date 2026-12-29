@@ -125,7 +125,8 @@ function controls({ field, getFrames, signal, db, onEnter, local }) {
       if (matches.length) return note('Enter adds the highlighted picture name. Arrows change the selection.')
       resolveVideoPrompt(field.value, frames)
       note(attached.length
-        ? (composer ? 'Pictures stay with Local video. ' : '') + 'Type @ or tap a picture name to refer to its subject.'
+        ? (composer ? 'ImagineArt can use start and end pictures. Middle pictures require Local video. ' : '') +
+          'Type @ or tap a picture name to refer to its subject.'
         : '')
     } catch (error) {
       note(error.message)

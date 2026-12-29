@@ -139,10 +139,39 @@ function schedule() {
     paintPreview(start)
   })
 }
+// FileReader, image decoding and history replay can outlast the click that
+// started them. Keep exports from picking up the old canvas in between.
+let importing
+function queueImport(start) {
+  // Place photos in the order chosen, even when the first is slow to decode.
+  const previous = importing || pending?.ready
+  const work = previous ? previous.then(start, start) : start()
+  importing = work
+  historyButtons()
+  const finish = () => {
+    if (importing !== work) return
+    importing = undefined
+    historyButtons()
+  }
+  work.then(finish, finish)
+  return work
+}
+async function readyToExport() {
+  try {
+    while (importing || pending) await (importing || pending.ready)
+    return true
+  } catch {
+    return false // The import handler reports the unreadable file.
+  }
+}
 // A user can save or send a preview before the next animation frame fires.
 // Flush pending canvas changes before any of these actions reads the pixels.
 for (const id of ['saveLive', 'enhanceLive', 'animateLive', 'toCanvas', 'freeze'])
-  $(id).addEventListener('click', () => {
+  $(id).addEventListener('click', (event) => {
+    if ((importing || pending) && (id !== 'freeze' || event.isTrusted)) {
+      event.stopImmediatePropagation()
+      return toast('Wait for the picture to load, then try again.')
+    }
     if (!previewFrame) return
     cancelAnimationFrame(previewFrame)
     previewFrame = 0
@@ -577,8 +606,8 @@ function saveWorkspace() {
 }
 function historyButtons() {
   const at = pending?.at ?? cursor
-  $('undo').disabled = at <= 0
-  $('redo').disabled = at >= history.length - 1
+  $('undo').disabled = !!importing || at <= 0
+  $('redo').disabled = !!importing || at >= history.length - 1
 }
 function persist() {
   pending = undefined
@@ -598,7 +627,7 @@ function commit() {
   persist()
   schedule()
 }
-async function restore(doc, at, workspace) {
+async function restore(doc, at, workspace, imported = false) {
   if (!doc) return
   const version = ++restoring
   const images = await drawingImages(doc.nodes)
@@ -611,6 +640,11 @@ async function restore(doc, at, workspace) {
   } catch (error) {
     for (const node of nodes) node.destroy()
     throw error
+  }
+  if (imported) {
+    // Leave the active source and frozen preview intact on a failed import.
+    $('drawSource').click()
+    if (paused) $('freeze').click()
   }
   select(null)
   const settings = doc.settings
@@ -705,10 +739,10 @@ function travel(step) {
 }
 $('undo').onclick = () => travel(-1)
 $('redo').onclick = () => travel(1)
-$('clear').onclick = () => restore({ ...describe(), nodes: [] })
+$('clear').onclick = () => queueImport(() => restore({ ...describe(), nodes: [] }))
 $('blank').onclick = () => {
   $('projectDialog').close()
-  restore({ paper: '#ffffff', nodes: [], look: 'Original' })
+  queueImport(() => restore({ paper: '#ffffff', nodes: [], look: 'Original' }))
 }
 for (const example of examples) {
   const button = document.createElement('button'),
@@ -739,11 +773,14 @@ for (const example of examples) {
       $('strength').value = example.strength
       $('strength').dispatchEvent(new Event('input'))
     }
-    restore(example)
+    queueImport(() => restore(example))
   }
   $('sampleList').append(button)
 }
-async function place(src, revision, replaceRevision) {
+function place(src, revision, replaceRevision) {
+  return queueImport(() => addLayer(src, revision, replaceRevision))
+}
+async function addLayer(src, revision, replaceRevision) {
   const image = await decode(src)
   if (meshRevision(revision) && meshRevision(replaceRevision)) {
     const linked = objects.children.find((node) => node.getAttr('meshRevision') === replaceRevision)
@@ -782,13 +819,19 @@ $('toCanvas').onclick = () => {
   place(frame)
 }
 $('add').onclick = () => $('imageFile').click()
-async function addImage(file) {
+function addImage(file) {
   if (!file) return
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 25 * 1024 ** 2)
     return toast('Choose a PNG, JPEG or WebP below 25 MB.')
-  const reader = new FileReader()
-  reader.onload = () => place(reader.result).catch(() => toast('Unable to open image.'))
-  reader.readAsDataURL(file)
+  queueImport(async () => {
+    const source = await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+    await addLayer(source)
+  }).catch(() => toast('Unable to open image.'))
 }
 $('imageFile').onchange = (e) => {
   addImage(e.target.files[0])
@@ -849,7 +892,7 @@ function save(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
 $('saveProject').onclick = async () => {
-  while (pending) await pending.ready
+  if (!await readyToExport()) return
   save(new Blob([JSON.stringify(describe())], { type: 'application/json' }), 'project.json')
   $('projectDialog').close()
 }
@@ -860,19 +903,20 @@ $('projectFile').onchange = async (e) => {
   e.target.value = ''
   $('projectDialog').close()
   try {
-    const doc = JSON.parse(await file.text())
-    if (
-      doc.format !== 'openkrea-1' ||
-      !Array.isArray(doc.nodes) ||
-      !/^#[0-9a-f]{6}$/i.test(doc.paper)
-    )
-      throw Error()
-    $('drawSource').click()
-    if (paused) $('freeze').click()
-    await restore(doc)
+    await queueImport(() => openDrawing(file))
   } catch {
     toast('Unable to open this project file.')
   }
+}
+async function openDrawing(file) {
+  const doc = JSON.parse(await file.text())
+  if (
+    doc.format !== 'openkrea-1' ||
+    !Array.isArray(doc.nodes) ||
+    !/^#[0-9a-f]{6}$/i.test(doc.paper)
+  )
+    throw Error()
+  await restore(doc, undefined, undefined, true)
 }
 function exportSize(edge) {
   if ($('target').value === 'source') return { width: edge, height: edge }
@@ -896,7 +940,7 @@ $('target').onchange = () => {
 $('resolution').onchange = () => saveWorkspace()
 $('download').addEventListener('click', exportLabels)
 $('savePng').onclick = async () => {
-  while (pending) await pending.ready
+  if (!await readyToExport()) return
   const size = +$('resolution').value,
     target = $('target').value
   const result = document.createElement('canvas')

@@ -10,6 +10,7 @@ import { graphLayout } from './graph-layout.js'
 import { graphHistory } from './graph-history.js'
 import { graphSharing } from './graph-share.js'
 import { graphProject, graphSession } from './graph-project.js'
+import { savePicture } from './file-import.js'
 import { studioShortcuts } from './studio-shortcuts.js'
 import { archiveProject, draftEntries, draftForm, readProject } from './graph-history-file.js'
 import { runProgress } from './run-progress.js'
@@ -45,6 +46,7 @@ export async function graph({
   openVideo,
   storeFiles,
   allFiles,
+  filesReady,
   params,
 }) {
   const access = new AbortController()
@@ -157,6 +159,27 @@ export async function graph({
     clearTimeout(previewTimer)
     preview?.abort()
     invalidateActions()
+  }
+  // Only the selected output and its ancestors have to be complete for an
+  // export. Validate their current inputs, even if an old preview is visible.
+  // This path may reuse a reviewed result but never starts a model request.
+  async function imageResult(id) {
+    if (running || importing || signal.aborted) return
+    try {
+      ready()
+      const cards = new Map(snapshot().map(entry => [entry.id, entry]))
+      const required = new Set([id])
+      for (const key of required) {
+        for (const [parent] of cards.get(key).parents) if (parent) required.add(parent)
+      }
+      const [canvas] = await renderGraph({
+        entries: [...required].map(key => cards.get(key)),
+        sources: new Map(sources), runner, cache: new Map(cache), signal, note,
+      })
+      return canvas
+    } catch (error) {
+      if (!signal.aborted) note(error.message)
+    }
   }
   signal.addEventListener('abort', () => clearTimeout(previewTimer), { once: true })
   mount.addEventListener('input', (event) => {
@@ -397,20 +420,14 @@ export async function graph({
     if (type === 'output') {
       const keepImage = el.querySelector('.drawflow_content_node > button')
       keepImage.onclick = async () => {
-        if (!(await execute()) || signal.aborted || !el.isConnected) return
         keepImage.disabled = true
         try {
-          const item = {
-            id: crypto.randomUUID(),
-            src: cache.get(id).canvas.toDataURL(),
-            title: 'Graph output',
-            kind: 'image',
-            created: Date.now(),
-          }
-          await storeFiles([item, ...allFiles()])
+          const canvas = await imageResult(id)
+          if (!canvas || signal.aborted || !el.isConnected) return
+          await savePicture({ filesReady, storeFiles, allFiles }, canvas, 'Graph output')
           if (!signal.aborted) go('files')
-        } catch {
-          note('Could not save the image. Free storage or download the PNG.')
+        } catch (error) {
+          note(error.message)
         } finally {
           keepImage.disabled = false
         }
@@ -418,8 +435,9 @@ export async function graph({
       const png = document.createElement('button')
       png.textContent = 'Download PNG'
       png.onclick = async () => {
-        if (!(await execute()) || signal.aborted) return
-        cache.get(id).canvas.toBlob(blob => download(blob, 'workflow-' + id + '.png'))
+        const canvas = await imageResult(id)
+        if (!canvas || signal.aborted || !el.isConnected) return
+        canvas.toBlob(blob => download(blob, 'workflow-' + id + '.png'))
       }
       keepImage.after(png)
     }
@@ -510,11 +528,18 @@ export async function graph({
   mediaPicker.setAttribute('aria-label', 'Media nodes')
   mediaPicker.innerHTML = `<div class="row"><b>Media steps</b><button>Close</button></div>
     <p>Connect matching colors, then choose Run graph.</p>
+    <div class="row"><strong>Paid · ImagineArt key</strong>
+      <a href="#rates?kind=image&q=imagineart-1.5" target="_blank" rel="noopener noreferrer">Rates ↗</a></div>
+    <button data-imagine>+ ImagineArt 1.5</button>
     <div class="row"><strong>Paid · Requires a fal key</strong><button data-provider>Model setup</button></div>
     <section data-paid aria-label="Paid steps"></section>
     <p>On this device · First use may download 124 MB for Speech, 367 MB for Local writer or 4.6 MB for Find subject. Set up Wan in Video.</p>
     <section data-local aria-label="On this device"></section>`
   mediaPicker.querySelector('button').onclick = () => mediaPicker.close()
+  mediaPicker.querySelector('[data-imagine]').onclick = () => {
+    mediaPicker.close()
+    create('hosted')
+  }
   mediaPicker.querySelector('[data-provider]').onclick = () => {
     mediaPicker.close()
     runner.pair('fal')

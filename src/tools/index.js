@@ -1,5 +1,7 @@
 import {
   Home,
+  ReceiptText,
+  Sparkles,
   PanelsTopLeft,
   Image as Picture,
   Video,
@@ -417,6 +419,21 @@ export const builtinTools = {
     mount: async (context) => {
       const module = await import('./motion-studio.js')
       if (!context.signal.aborted) return module.motionStudio(context)
+    },
+  },
+  imagineart: {
+    contract: 1, version: '1.0.0', label: 'ImagineArt', icon: Sparkles, color: '#8866ed',
+    acceptsAsset: true,
+    async mount(ctx) {
+      const { imagineart } = await import('./imagineart.js')
+      if (!ctx.signal.aborted) return imagineart(ctx)
+    },
+  },
+  rates: {
+    contract: 1, version: '1.0.0', label: 'Models and rates', icon: ReceiptText, color: '#20735e',
+    async mount(ctx) {
+      const { rates } = await import('./rates.js')
+      if (!ctx.signal.aborted) return rates(ctx)
     },
   },
   workspace: {

@@ -53,7 +53,13 @@ export async function showHistory(ctx, shelf) {
       open.querySelector('span').textContent = title + ' · ' + width + ' × ' + height
       open.title = new Date(date).toLocaleString()
       open.onclick = async () => {
-        const project = await get(record(id), db).catch(() => null)
+        let project
+        try {
+          project = await get(record(id), db)
+        } catch {
+          if (!signal.aborted) toast('Could not read this edit. Check browser storage and try again.')
+          return
+        }
         if (signal.aborted) return
         if (!project) return toast('This edit is missing. Try another version.')
         openTool('enhancer', { image: project.source, project, id })

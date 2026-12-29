@@ -1,4 +1,5 @@
 import { revisions } from './board-revisions.js'
+import { savePicture } from './file-import.js'
 import { semanticSearch, confirmSearch } from './gallery-clip.js'
 import { examples } from './gallery.js'
 import { palette } from './color-samples.js'
@@ -51,14 +52,18 @@ export async function moodboards(context) {
     filesReady,
     toast,
     save,
-    keep,
     state,
     routeData,
   } = context
   await filesReady
-  const history = await revisions(db)
-  const boards = history.boards
+  const history = await revisions(db).catch(() => null)
   if (signal.aborted) return
+  if (!history) {
+    screen.innerHTML = '<div class="boardStudio"><h2>Photo boards</h2><p role="alert">Could not load your boards. Allow browser storage and try again.</p><button>Try again</button></div>'
+    screen.querySelector('button').onclick = () => moodboards(context)
+    return
+  }
+  const boards = history.boards
   const gallery = [...listFiles(), ...examples]
   const find = (id) => gallery.find((item) => item.id === id)
   let board = boards.find((row) => row.id === (history.activeId || state.id)) || boards[0]
@@ -157,6 +162,7 @@ export async function moodboards(context) {
     try {
       await history.save(board?.id, edit)
       if (current === write) storage.textContent = 'Saved in this browser'
+      return current === write && !signal.aborted
     } catch {
       if (current === write) storage.textContent = 'Could not save board. Download a copy.'
     }
@@ -212,7 +218,11 @@ export async function moodboards(context) {
     if (editing && rows.length > 16) status.textContent += ' · Video uses the first 16 images.'
     $('postBoard').disabled = !rows.length || rows.length > 16 || board?.items.length !== rows.length
     if (editing && board && rows.length > 16) status.textContent += ' · Share up to 16 pictures per online board.'
-    $('addMatches').disabled = !rows.length
+    const remaining = 250 - (board?.items.length || 0)
+    const additions = rows.filter(row => !board?.items.includes(row.id))
+    $('addMatches').disabled = !additions.length || !remaining
+    $('addMatches').textContent = !remaining ? 'Board full' : additions.length > remaining
+      ? 'Add first ' + remaining + ' new images' : 'Add visible images'
     $('addMatches').onclick = () => {
       if (!board) create()
       const ids = new Set(board.items)
@@ -231,6 +241,9 @@ export async function moodboards(context) {
       item.innerHTML = '<img loading="lazy" alt=""><strong></strong><div class="row"></div>'
       item.firstChild.src = row.src
       item.querySelector('strong').textContent = row.title
+      const origin = document.createElement('small')
+      origin.textContent = examples.includes(row) ? 'Example' : 'Files'
+      item.querySelector('strong').before(origin)
       const button = (text, onClick, disabled = false) => {
         const action = document.createElement('button')
         action.textContent = text
@@ -239,7 +252,7 @@ export async function moodboards(context) {
         item.lastElementChild.append(action)
       }
       const added = board?.items.includes(row.id)
-      button(editing ? 'Remove' : added ? 'Added ✓' : '+ Add', () => {
+      button(editing ? 'Remove' : added ? 'Remove from board' : '+ Add', () => {
         if (!board) create()
         const ids = board.items
         if (added) board.items = ids.filter((id) => id !== row.id)
@@ -285,7 +298,10 @@ export async function moodboards(context) {
   }
   $('undoBoard').onclick = () => restore(true)
   $('redoBoard').onclick = () => restore(false)
-  $('postBoard').onclick = () => { location.hash = 'feed?board=' + encodeURIComponent(board.id) }
+  $('postBoard').onclick = async () => {
+    // The gallery reads this board from storage. Never show a stale selection for sharing.
+    if (await persist(false)) location.hash = 'feed?board=' + encodeURIComponent(board.id)
+  }
   $('browseGallery').onclick = $('boardAdd').onclick = () => tab(false)
   $('browseBoards').onclick = () => tab(true)
   $('newBoard').onclick = () => {
@@ -336,6 +352,7 @@ export async function moodboards(context) {
       if (job.aborted) return
       results = ranked
       method = input.query ? 'Best matches for “' + input.query + '” first' : 'Similar subjects first'
+      if (ranked.length < gallery.length) method += ' · Could not read ' + (gallery.length - ranked.length) + ' pictures'
       search.value = ''
       draw()
     } catch (error) {
@@ -423,7 +440,12 @@ export async function moodboards(context) {
       const existing = action !== 'save' && listFiles().find(file =>
         file.generationContext?.board?.id === boardId && file.title === name &&
         file.src === image && JSON.stringify(file.generationContext.refs) === JSON.stringify(refs))
-      const file = existing || keep(image, name, 'image', undefined, { refs, board: { id: boardId, name } })
+      const file = existing || await savePicture(context, image, name, undefined, {
+        refs, board: { id: boardId, name },
+      }).catch(error => {
+        if (!signal.aborted) toast(error.message)
+      })
+      if (!file || signal.aborted) return
       if (!existing) {
         gallery.unshift(file)
         if (action === 'save') toast('Saved board to Files.')

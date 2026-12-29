@@ -30,9 +30,9 @@ export const TrackSidebar = shadow_view(use => (index: number, trackId: string) 
 		<div class="switches" style=${if_text_on_track_styles()}>
 			<div class="items">
 				<span class=index>${use.context.state.tracks.length - 1 - index}</span>
-				<button ?data-active=${!isVisible} @click=${() => use.context.actions.toggle_track_visibility(trackId)}>${isVisible ? eyeSvg : eyeSlashSvg}</button>
-				<button ?data-active=${isLocked} @click=${() => use.context.actions.toggle_track_locked(trackId)}>${isLocked ? lockSvg : lockOpenSvg}</button>
-				<button ?data-active=${isMuted} @click=${() => use.context.actions.toggle_track_muted(trackId)}>${isMuted ? volumeSlashSvg : volumeSvg}</button>
+				<button title="Toggle picture" aria-pressed=${!isVisible} ?data-active=${!isVisible} @click=${() => use.context.actions.toggle_track_visibility(trackId)}>${isVisible ? eyeSvg : eyeSlashSvg}</button>
+				<button title="Lock or unlock" aria-pressed=${isLocked} ?data-active=${isLocked} @click=${() => use.context.actions.toggle_track_locked(trackId)}>${isLocked ? lockSvg : lockOpenSvg}</button>
+				<button title="Mute or unmute" aria-pressed=${isMuted} ?data-active=${isMuted} @click=${() => use.context.actions.toggle_track_muted(trackId)}>${isMuted ? volumeSlashSvg : volumeSvg}</button>
 			</div>
 		</div>
 	`

@@ -3,6 +3,7 @@ import { looks } from '../art.js'
 import { option } from './controls.js'
 import { processNode } from './pipeline.js'
 import { loadImage, surface } from './references.js'
+import { saveView } from './save-view.js'
 import './quick-filters.css'
 
 const step = (value) => ({ value, mix: 72 })
@@ -19,22 +20,30 @@ function readSteps(saved) {
   })
 }
 
-export async function quickFilters({
-  db,
-  $,
-  signal,
-  screen,
-  flatten,
-  toast,
-  go,
-  assets,
-  keep,
-  openTool,
-}) {
-  let steps = readSteps(await get('workflow', db))
+export async function quickFilters(context) {
+  const { db, $, signal, screen, flatten, toast, go, assets, openTool } = context
+  let saved
+  try {
+    saved = await get('workflow', db)
+  } catch {
+    if (!signal.aborted) toast('Could not load saved filters. Check browser storage and reopen Quick filters.')
+  }
   if (signal.aborted) return
+  let steps = readSteps(saved?.steps || saved)
   const source = flatten()
-  let output
+  function replace(img) {
+    const painter = source.getContext('2d')
+    painter.clearRect(0, 0, source.width, source.height)
+    painter.drawImage(img, 0, 0, source.width, source.height)
+  }
+  if (saved?.image) {
+    try {
+      replace(await loadImage(saved.image))
+    } catch {
+      if (!signal.aborted) toast('Could not reopen the saved picture. Showing the current canvas. Choose Input to replace it.')
+    }
+    if (signal.aborted) return
+  }
   const entries = () => [
     { id: 1, type: 'input', x: 35, y: 90, parents: [] },
     ...steps.map((s, i) => ({
@@ -54,13 +63,18 @@ export async function quickFilters({
     },
   ]
   function render() {
-    output = source
+    let output = source
     for (const [i, s] of steps.entries()) {
       output = processNode({ type: 'print', ...s }, [output])
       const preview = $('filter' + i)
-      preview.getContext('2d').drawImage(output, 0, 0, preview.width, preview.height)
+      const painter = preview.getContext('2d')
+      painter.clearRect(0, 0, preview.width, preview.height)
+      painter.drawImage(output, 0, 0, preview.width, preview.height)
     }
-    $('nodeResult').querySelector('canvas').getContext('2d').drawImage(output, 0, 0)
+    const result = $('nodeResult').querySelector('canvas')
+    const painter = result.getContext('2d')
+    painter.clearRect(0, 0, result.width, result.height)
+    painter.drawImage(output, 0, 0)
   }
   function reorder(index, move) {
     const [item] = steps.splice(index, 1)
@@ -100,15 +114,14 @@ export async function quickFilters({
         try {
           const img = await loadImage(src)
           if (signal.aborted) return
-          const context = source.getContext('2d')
-          context.clearRect(0, 0, source.width, source.height)
-          context.drawImage(img, 0, 0, 1024, 1024)
+          replace(img)
           render()
         } catch {
           toast('Choose a different image and try again.')
         }
       })
-    $('nodeResult').append(surface(1024, 1024))
+    const result = surface(source.width, source.height)
+    $('nodeResult').append(result)
     steps.forEach((s, i) => {
       const menu = $('step' + i)
       menu.value = s.value
@@ -138,7 +151,7 @@ export async function quickFilters({
     }
     $('storeSteps').onclick = async () => {
       try {
-        await set('workflow', steps, db)
+        await set('workflow', { steps, image: source.toDataURL() }, db)
         toast('Workflow saved.')
       } catch {
         toast('Storage full. Save your output before leaving.')
@@ -153,10 +166,7 @@ export async function quickFilters({
       graph[0].image = source.toDataURL()
       openTool('graph', { name: 'Quick filters', entries: graph })
     }
-    $('saveOutput').onclick = () => {
-      keep(output.toDataURL(), 'Workflow')
-      go('files')
-    }
+    saveView(context, $('saveOutput'), result, 'Workflow')
     render()
   }
   layout()

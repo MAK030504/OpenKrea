@@ -1,0 +1,125 @@
+.ratesDesk {
+  width: min(100%, 1070px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 54px);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.ratesDesk :is(h1,h2,h3) {
+  letter-spacing: -.025em;
+  font-weight: 560;
+  margin: 0;
+}
+.ratesDesk h1 {
+  font-size: clamp(30px, 4vw, 44px);
+  letter-spacing: -.045em;
+}
+.ratesDesk h2 {
+  font-size: 18px;
+  margin: 28px 0 12px;
+}
+.ratesDesk h3 { font-size: 16px; }
+.ratesDesk p { color: #bcbec6; font-size: 14px; margin: 6px 0; }
+.ratesDesk > p:first-of-type { font-size: 16px; }
+#desk .ratesDesk a {
+  color: #abd4ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  display: inline-block;
+  padding-block: 4px;
+}
+#desk .ratesDesk a:hover { color: white; }
+.ratesCalculator,
+.ratesFilters {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(200px, auto);
+  align-items: end;
+}
+.ratesCalculator {
+  padding: clamp(14px, 2vw, 22px);
+  margin: 24px 0;
+  border-radius: 16px;
+  border: 1px solid #33415c;
+  background: #171f2c;
+}
+.ratesCalculator button { white-space: normal; }
+.ratesDesk :is(input,select,button) { width: 100%; min-width: 0; min-height: 42px; }
+.ratesDesk .ratesFreshness { font-size: 13px; }
+.ratesFreshness button { display: inline-flex; width: auto; margin: 4px; }
+.ratesDesk .ratesReference {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, auto) minmax(76px, 100px);
+  justify-content: start;
+}
+.ratesCalculator label:first-child:has(+ [hidden]) { grid-column: span 2; }
+.ratesDesk label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  color: #d6d8df;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ratesDesk :is(input,select) { font-size: 14px; color: #fafafa; background: #19191b; }
+.ratesSummary {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: #b2cff9;
+}
+.ratesDesk .ratesSortNote { font-size: 13px; margin-top: 14px; }
+.ratesList article {
+  margin-bottom: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 0 18px;
+  background: #18181b;
+}
+.ratesTitle, .ratesProvider {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ratesTitle { justify-content: space-between; padding: 14px 0; }
+.ratesOffer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(108px, auto);
+  padding-block: 14px;
+  column-gap: 14px;
+  border-top: 1px solid var(--edge);
+  align-items: center;
+}
+.ratesTitle span,
+.ratesOffer > div:not(.ratesProvider) span {
+  display: block;
+  color: #b4b5bd;
+  margin-top: 2px;
+  font-size: 12px;
+}
+.ratesTotal { text-align: right; }
+.ratesProvider span {
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 520;
+}
+.ratesCheapest { color: #95ebc7; background: #18382d; }
+.ratesOfficial { color: #bdd7ff; background: #203253; }
+.ratesList p { font-size: 13px; margin: 0 0 14px; }
+.ratesList .ratesLocal { color: #b3e6d5; }
+.ratesFoot {
+  margin-top: 28px;
+  padding-bottom: 28px;
+  border-top: 1px solid var(--edge);
+}
+.ratesSources a { margin-inline-end: 8px; }
+@container (max-width: 590px) {
+  .ratesCalculator, .ratesFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ratesCalculator button, .ratesFilters label:first-child, .ratesProvider { grid-column: 1 / -1; }
+  .ratesOffer { grid-template-columns: minmax(0, 1fr) minmax(90px, auto); row-gap: 6px; }
+  .ratesList article { padding: 0 14px; }
+  .ratesDesk :is(input,select) { font-size: 16px; padding-inline: 8px; }
+}

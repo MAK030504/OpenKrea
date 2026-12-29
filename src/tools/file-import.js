@@ -5,6 +5,9 @@ import { zipSync, strToU8 } from 'fflate'
 const queue = 'pending-imports-v1'
 const canEdit = /^(image\/(jpeg|webp|png))$/
 const unavailable = 'File missing from this browser. Choose the original again.'
+export class MissingFile extends Error {
+  constructor() { super(unavailable) }
+}
 const dataURL = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -15,18 +18,19 @@ const dataURL = (file) =>
 export async function payload(row, db) {
   if (row.blobKey) {
     const file = await get(row.blobKey, db)
-    if (!(file instanceof Blob)) throw Error(unavailable)
+    if (!(file instanceof Blob)) throw new MissingFile()
     return file
   }
-  if (!/^data:image\/(png|jpeg|webp);base64,/i.test(row.src)) throw Error(unavailable)
+  if (!/^data:image\/(png|jpeg|webp);base64,/i.test(row.src)) throw new MissingFile()
   return (await fetch(row.src)).blob()
 }
 
 // Keep the rendered pixels in Files only after the storage transaction succeeds.
-export async function savePicture(ctx, canvas, title, collection) {
+export async function savePicture(ctx, canvas, title, collection, generationContext) {
   const src = typeof canvas === 'string' ? canvas : canvas.toDataURL()
   if (!/^data:image\/(png|jpeg|webp);base64,.+/i.test(src)) throw Error('Could not save the image. Try a smaller picture.')
   const item = { src, title, collection, kind: 'image', id: crypto.randomUUID(), created: Date.now() }
+  if (generationContext) item.generationContext = generationContext
   await ctx.filesReady
   try {
     await ctx.storeFiles([item, ...ctx.allFiles()])

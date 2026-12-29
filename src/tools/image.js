@@ -1,5 +1,6 @@
 import { get, keys, set } from 'idb-keyval'
 import { editHistory } from './edit-history.js'
+import { imagineShortcut } from './hosted-images.js'
 import { studioShortcuts } from './studio-shortcuts.js'
 import { recordTime } from './model-catalog.js'
 import { localModels } from './model-choice.js'
@@ -133,6 +134,16 @@ export function imageView(context) {
         : dimensions(state.aspect, 1024)
   const mixed = () =>
     blendReferences(images, pixel() ? dimensions(state.aspect, 1024) : size(), state.mix)
+  const imagine = imagineShortcut({ openTool, toast, signal }, 'image', 'Create with ImagineArt', () => {
+    const text = description.value.trim()
+    return {
+      prompt: text && !pixel() ? promptWithStyle(text, state.style) : text,
+      source: state.refs.length === 2 ? mixed() : state.refs[0],
+      ratio: $('imageAspect').value,
+    }
+  })
+  imagine.button.id = 'imagineImage'
+  description.before(imagine.row)
   function readSeed() {
     if (!$('imageSeed').checkValidity()) throw Error('Choose an integer from 0 to 2147483647.')
     return state.seed === '' ? randomSeed() : +state.seed
@@ -242,7 +253,7 @@ export function imageView(context) {
     const typing = (state.draft || '') !== history.current()?.draft
     undo.disabled = busy || (!typing && !history.hasUndo())
     redo.disabled = busy || typing || !history.hasRedo()
-    open.disabled = busy
+    open.disabled = busy || store.disabled
   }
   function remember() {
     const last = history.current()
@@ -283,32 +294,49 @@ export function imageView(context) {
     const model = modelChoice(runner)
     const options = !!state.options
     store.disabled = true
+    updateHistory()
     try {
       await filesReady
-      // Reuse Files identifiers, and store each unfiled canvas only once.
-      const images = [], ids = []
-      const steps = states.map(item => ({ ...item, refs: item.refs.map((src, i) => {
-        const id = item.referenceIds?.[i]
-        const index = images.findIndex((value, j) => value === src && ids[j] === id)
-        if (index !== -1) return index
-        ids.push(id)
-        return images.push(src) - 1
-      }) }))
-      const { refs } = privateInputs(runner, images, listFiles(), ids)
-      if (refs.some(ref => !ref.id && !ref.snapshot && !ref.sample))
-        throw Error('Save the reference to Files and choose it again.')
+      // A deleted reference in an old undo step must not block saving a
+      // replacement picture. Never copy the deleted pixels into the draft.
+      const files = listFiles()
+      const steps = [], refs = []
+      let cursor
+      for (const [i, item] of states.entries()) {
+        let links
+        try {
+          links = privateInputs(runner, item.refs, files, item.referenceIds).refs
+          if (links.some(ref => !ref.id && !ref.snapshot && !ref.sample))
+            throw Error('Save the reference to Files and choose it again.')
+        } catch (error) {
+          if (i === index) throw error
+          continue
+        }
+        if (i === index) cursor = steps.length
+        const indices = links.map(ref => {
+          const at = refs.findIndex(other => other.id === ref.id &&
+            other.snapshot === ref.snapshot && other.sample === ref.sample)
+          return at === -1 ? refs.push(ref) - 1 : at
+        })
+        steps.push({ ...item, refs: indices })
+      }
       await set(draftKey, {
-        index, model, options, refs,
+        index: cursor, model, options, refs,
         states: steps,
       }, db)
       if (!signal.aborted) {
         open.hidden = false
-        toast('Image draft saved in this browser.')
+        const current = states[index]
+        const changed = history.current() !== current || current.draft !== (state.draft || '') ||
+          options !== !!state.options || model !== modelChoice(runner)
+        toast((changed ? 'Earlier draft saved. Save again to keep your latest changes.' : 'Image draft saved in this browser.') +
+          (steps.length < states.length ? ' Edits with missing references were skipped.' : ''))
       }
     } catch (error) {
       if (!signal.aborted) toast(error.name === 'Error' ? error.message : 'Could not save. Free some browser storage.')
     } finally {
       store.disabled = false
+      if (!signal.aborted) updateHistory()
     }
   }
   open.onclick = async () => {
@@ -368,6 +396,9 @@ export function imageView(context) {
   function refresh() {
     updateHistory()
     const hasRefs = !!state.refs.length
+    imagine.configure(hasRefs ? 'edit' : 'image', !hasRefs ? 'Create with ImagineArt'
+      : state.refs.length === 2 ? 'Edit mix with ImagineArt' : 'Edit original with ImagineArt')
+    imagine.button.disabled = busy || runnerBusy || (hasRefs && !ready)
     const provider = runner.mode()
     $('currentModel').textContent = pixel()
       ? 'Mini Pixel Art'
@@ -401,7 +432,7 @@ export function imageView(context) {
         ? 'Remove image prompts or switch models. Mini Pixel Art uses text only.'
         : '16 × 16 · First 12 English words · Free in your browser · Up to 36 MB'
       : hasRefs && !local()
-        ? 'Choose a local model or Colab for image prompts. For a paid request, open Style & regions and review the pictures first.'
+        ? 'Redraw with a local model or Colab. For paid edits, use an ImagineArt key or review your pictures in Style & regions.'
         : cloud()
           ? 'Text only · One paid request per confirmation'
           : local()

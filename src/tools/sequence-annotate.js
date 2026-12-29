@@ -19,7 +19,8 @@ export async function annotateFrame({ screen, shot, blank, signal, confirm, toas
     <input type="range" aria-label="Line width" min="1" max="24" value="5">
     <input hidden aria-label="Mark text" maxlength="120" placeholder="Type then tap to place">
     <button data-step-back>Undo mark</button><button data-step-next>Redo mark</button></div>
-    <div data-paper></div>
+    <div data-paper></div><small role="status"></small>
+    <a hidden download="annotated-frame.png">Download frame</a>
     <div class="seqTools"><button data-discard>Cancel</button>
       <button class="primary" data-apply-marks>Use copy and save to Files</button></div>`
   screen.querySelector('.sequence').append(dialog)
@@ -94,14 +95,32 @@ export async function annotateFrame({ screen, shot, blank, signal, confirm, toas
     drawing = null
   })
   sync()
-  apply.onclick = () => {
+  const status = $('[role=status]')
+  const download = $('a[download]')
+  layer.on('draw', () => {
+    if (!download.hidden) {
+      download.hidden = true
+      download.removeAttribute('href')
+    }
+  })
+  dialog.oncancel = event => { if (dialog.inert) event.preventDefault() }
+  apply.onclick = async () => {
+    dialog.inert = true
+    status.textContent = 'Saving frame…'
+    let src
     try {
-      const src = stage.toDataURL({ pixelRatio: 1 / scale, width: width * scale, height: height * scale })
-      if (src === 'data:,') throw Error()
-      confirm(src, { source, blank, shapes: marks.getChildren().map((s) => s.toJSON()) })
+      src = stage.toDataURL({ pixelRatio: 1 / scale, width: width * scale, height: height * scale })
+      if (src === 'data:,') throw Error('Could not save this frame. Try a smaller image.')
+      await confirm(src, { source, blank, shapes: marks.getChildren().map((s) => s.toJSON()) })
       dialog.close()
-    } catch {
-      toast('Could not save this frame. Try a smaller image.')
+    } catch (error) {
+      status.textContent = error.message || 'Could not save this frame. Try a smaller image.'
+      if (src?.startsWith('data:image/png')) {
+        download.href = src
+        download.hidden = false
+      }
+    } finally {
+      dialog.inert = false
     }
   }
   $('[data-discard]').onclick = () => dialog.close()
