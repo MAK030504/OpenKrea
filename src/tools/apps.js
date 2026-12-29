@@ -1,4 +1,4 @@
-import { ListFilter, createElement } from 'lucide'
+import { ListFilter, createElement, ArrowLeft, ImageDown, Images } from 'lucide'
 import { get, update } from 'idb-keyval'
 import { portableForm } from './app-schema.js'
 import { appInputs } from './app-fields.js'
@@ -375,11 +375,12 @@ export async function apps(ctx) {
     signal,
     toast,
   } = ctx
-  screen.innerHTML = `<div class="library appLibrary"><h1>Apps</h1><p>Choose a starter or run a saved workflow with your own pictures. Edit a copy to keep your changes. <a href="#nodes?tab=apps">Browse apps →</a></p><div class="row"><select aria-label="App version"></select><button data-sort>Sort apps · Newest</button><button data-edit>Edit a copy</button><button data-export>Export app</button><button data-import>Import app</button><button data-delete>Delete</button><input hidden type="file" accept=".json"></div><p class="appLocked"></p><div class="appRun"></div><section data-app-history></section></div>`
+  screen.innerHTML = `<div class="library appLibrary"><a class="appBack" href="#nodes?tab=apps">Browse apps</a><h1>Apps</h1><div class="row"><select aria-label="App version"></select><button data-sort>Sort apps · Newest</button><button data-edit>Edit a copy</button><button data-export>Export app</button><button data-import>Import app</button><button data-delete>Delete</button><input hidden type="file" accept=".json"></div><p class="appLocked"></p><div class="appRun"></div><section data-app-history></section></div>`
   const $ = (s) => screen.querySelector(s),
     picker = $('[aria-label="App version"]'),
     sort = $('[data-sort]'),
     panel = $('.appRun')
+  $('.appBack').prepend(createElement(ArrowLeft))
   let current,
     sortIndex = 0
   const populate = async (id) => {
@@ -472,9 +473,12 @@ export async function apps(ctx) {
       result = $('.appOutput')
     const progress = runProgress(panel, signal, () => button.click())
     panel.prepend(panel.querySelector('.runProgress'))
+    $('.appLibrary h1').textContent = row.name
     $('.appLocked').textContent =
       (row.starter ? 'Starter' : 'Locked version ' + row.version) +
-      ' · Run settings apply only to this copy. Edit a copy to change the workflow.'
+      ' · ' +
+      scope(row) +
+      ' · Edit a copy to change the workflow.'
     const history = appHistory({
       id: row.id,
       version: row.version,
@@ -507,6 +511,15 @@ export async function apps(ctx) {
         const [pick, add] = group.querySelectorAll('button')
         pick.onclick = () => assets(select)
         add.onclick = () => upload(select)
+        if (row.starter && photos[row.photo]) {
+          const sample = document.createElement('button')
+          sample.className = 'appSample'
+          sample.textContent = 'Use example'
+          sample.style.backgroundImage =
+            'linear-gradient(0deg,#0d192b99,transparent),url(' + photos[row.photo] + ')'
+          sample.onclick = () => select(photos[row.photo])
+          img.before(sample)
+        }
         button.before(group)
       }
       for (const n of row.entries.filter(isGenerator)) {
@@ -553,6 +566,14 @@ export async function apps(ctx) {
     } else if (row.entries.some(needsComfy))
       result.textContent =
         'Run app sends the displayed prompts and connected images to local ComfyUI. Edits apply to this run only.'
+    const intro = document.createElement('div')
+    intro.className = 'appPreview'
+    const heading = document.createElement('h2')
+    heading.textContent = 'Results'
+    const empty = document.createElement('p')
+    empty.textContent = result.textContent
+    intro.append(createElement(Images), heading, empty)
+    result.replaceChildren(intro)
     const outputs =
       custom?.outputs ||
       row.entries
@@ -572,6 +593,10 @@ export async function apps(ctx) {
       actions.innerHTML =
         '<button>Save to Files</button><button>Enhance</button><button>Use in Image</button>'
       const [store, enhance, image] = actions.children
+      const download = document.createElement('button')
+      download.append(createElement(ImageDown), 'Download PNG')
+      download.onclick = () => canvas.toBlob((blob) => save(blob, 'app-output-' + id + '.png'))
+      actions.append(download)
       store.onclick = () => {
         keep(canvas.toDataURL(), row.name + ' · v' + row.version)
         toast('Saved in Files.')

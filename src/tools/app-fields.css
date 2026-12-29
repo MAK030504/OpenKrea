@@ -60,3 +60,140 @@
 .appHistory [data-outcome='Done'] {
   color: #9adfc2;
 }
+
+#screens .appLibrary {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 32px 36px 72px;
+}
+.appLibrary .appBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #babcbe;
+  font-size: 13px;
+}
+.appLibrary .appBack svg,
+.appRendered .row svg {
+  width: 16px;
+  height: 16px;
+}
+.appLibrary h1 {
+  font-size: 30px;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+  margin: 18px 0 10px;
+}
+#screens .appLibrary > .row {
+  margin: 14px 0;
+  gap: 6px;
+}
+#screens .appLibrary > .row :is(button, select) {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 12px;
+}
+#screens .appLibrary > .row select {
+  min-width: 215px;
+  max-width: min(420px, 100%);
+}
+.appLibrary .appLocked {
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.5;
+}
+.appLibrary .appRun {
+  margin-top: 18px;
+  grid-template-columns: minmax(235px, 330px) minmax(0, 1fr);
+}
+.appLibrary .appSample {
+  margin-top: 10px;
+  width: 100%;
+  aspect-ratio: 2.15;
+  border: 1px solid #ffffff24;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  text-shadow: 0 2px 5px #182232;
+  font-weight: 540;
+  color: white;
+}
+.appLibrary .appSample:has(+ img:not([hidden])) {
+  display: none;
+}
+.appLibrary .appInputs .row {
+  margin-bottom: 0;
+}
+.appLibrary .appOutput:has(.appPreview) {
+  align-content: center;
+  background:
+    radial-gradient(#2d2e30 1px, transparent 1px) 0 0/15px 15px,
+    #19191a;
+  min-height: 210px;
+}
+.appPreview {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  width: min(360px, 100%);
+  margin: auto;
+}
+.appPreview > svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 1.25;
+  color: #b8b9be;
+}
+.appPreview p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #b8b8bd;
+  margin: 0;
+}
+.appRendered .row button:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 960px) {
+  #screens .appLibrary {
+    padding: 18px 16px 42px;
+  }
+  .appLibrary h1 {
+    font-size: 24px;
+    margin: 12px 0 8px;
+  }
+  #screens .appLibrary > .row select {
+    flex: 1;
+    min-width: 170px;
+  }
+  #screens .appLibrary > .row button {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  .appLibrary .appRun {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .appLibrary .appRun > div {
+    padding: 16px;
+    gap: 12px;
+  }
+  .appLibrary .appPreview {
+    gap: 6px;
+  }
+  .appLibrary .appPreview > svg {
+    display: none;
+  }
+  .appLibrary .appOutput:has(.appPreview) {
+    min-height: 114px;
+  }
+  .appLibrary .appSample {
+    aspect-ratio: 3.6;
+  }
+}

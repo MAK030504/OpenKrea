@@ -169,3 +169,33 @@ test('deleted versions stay retired, sorting and malformed imports leave the dra
   await button(page, 'Run app').click()
   await expect(page.locator('.appOutput canvas')).toHaveCount(1)
 })
+
+for (const width of [1440, 390]) {
+  test('Apps starter layout, example to PNG and return at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('./#apps')
+    await expect(page.locator('.appLibrary h1')).toHaveText('Cool blue print')
+    await expect(page.locator('.appOutput h2')).toHaveText('Results')
+    await expect(button(page, 'Run app')).toBeInViewport()
+    await expect(button(page, 'Use example')).toBeInViewport()
+    const a = await page.locator('.appInputs').boundingBox()
+    const b = await page.locator('.appOutput').boundingBox()
+    if (width === 390) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height)
+    else expect(b.x).toBeGreaterThanOrEqual(a.x + a.width)
+    await button(page, 'Use example').click()
+    await expect(page.locator('.appInputs img')).toBeVisible()
+    await button(page, 'Run app').click()
+    await expect(page.locator('.appOutput canvas')).toBeVisible()
+    const incoming = page.waitForEvent('download')
+    await button(page, 'Download PNG').click()
+    const bytes = await readFile(await (await incoming).path())
+    expect(bytes.readUInt32BE(16)).toBe(1024)
+    expect(bytes.readUInt32BE(20)).toBe(1024)
+    const data = await page
+      .locator('.appOutput canvas')
+      .evaluate((c) => c.toDataURL().split(',')[1])
+    expect(bytes.equals(Buffer.from(data, 'base64'))).toBe(true)
+    await page.getByRole('link', { name: 'Browse apps' }).click()
+    await expect(page).toHaveURL(/#nodes\?tab=apps$/)
+  })
+}
