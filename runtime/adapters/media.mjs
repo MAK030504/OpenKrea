@@ -1,3 +1,4 @@
+import { graphQueue, oneSubmission } from './graph-fal.mjs'
 // Only these reviewed operations can be submitted. Keep endpoint IDs and provider credentials server-side.
 export const endpoints = {
   recast: 'fal-ai/kling-video/o1/video-to-video/edit',
@@ -136,6 +137,8 @@ export default {
   async run(input, env) {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
     const { createFalClient } = await import('@fal-ai/client')
-    return runMedia(input, createFalClient({ credentials: env.FAL_KEY, retry: { maxRetries: 0 } }))
+    const client = createFalClient({ credentials: env.FAL_KEY, fetch: oneSubmission(), retry: { maxRetries: 0 } })
+    if (input.workflow === true) return graphQueue(client)(input, env)
+    return runMedia(input, client)
   },
 }

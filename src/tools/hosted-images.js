@@ -13,9 +13,18 @@ export function hostedLabel(provider) {
   return name + ' · ' + model
 }
 
-export async function reviewHosted({ provider, prompt, id, index, count, signal }) {
+export function rateLabel(price, seconds) {
+  const { rate, unit, currency } = price
+  const units = /^images?$|^requests?$/i.test(unit) ? 1
+    : !seconds ? undefined : /^(video )?seconds?$/i.test(unit) ? seconds
+    : /^(video )?minutes?$/i.test(unit) ? seconds / 60 : undefined
+  return currency + ' ' + rate + ' per ' + unit +
+    (units ? ' · Estimated ' + currency + ' ' + (rate * units).toFixed(4) : '') +
+    '. Final usage may vary.'
+}
+export async function reviewHosted({ provider, prompt, id, index, count, signal, endpoint, price, attachments }) {
   signal.throwIfAborted()
-  const label = hostedLabel(provider)
+  const label = endpoint || hostedLabel(provider)
   const dialog = document.createElement('dialog')
   dialog.className = 'hostedReview'
   dialog.setAttribute('aria-labelledby', 'hostedHeading')
@@ -29,9 +38,27 @@ export async function reviewHosted({ provider, prompt, id, index, count, signal 
     <div class="row"><button value="cancel" autofocus>Cancel</button><button value="send" class="primary">Send paid request</button></div>
     </form>`
   dialog.querySelector('small').textContent =
-    'Node #' + id + ' · Paid request ' + index + ' of ' + count
+    'Node #' + id + (endpoint ? ' · Paid fal request' : ' · Paid request ' + index + ' of ' + count)
   dialog.querySelector('strong').textContent = label
   dialog.querySelector('pre').textContent = prompt
+  if (price) dialog.querySelectorAll('p')[1].textContent = price
+  if (attachments) {
+    dialog.querySelector('p').textContent = 'These connected inputs will be uploaded to fal.'
+    for (const [kind, value] of Object.entries(attachments)) {
+      if (kind === 'prompt') continue
+      const media = document.createElement(kind === 'image' ? 'img' : kind)
+      media.src = value
+      media.controls = true
+      media.style.cssText = 'width:100%;max-height:150px;object-fit:contain'
+      dialog.querySelector('pre').before(media)
+    }
+    const label = document.createElement('label')
+    label.innerHTML = '<input type="checkbox"> I have permission to use and upload all media, likenesses and voices.'
+    const submit = dialog.querySelector('[value=send]')
+    submit.disabled = true
+    label.firstChild.onchange = () => { submit.disabled = !label.firstChild.checked }
+    dialog.querySelector('.row').before(label)
+  }
   document.body.append(dialog)
   const stop = () => dialog.close('cancel')
   try {

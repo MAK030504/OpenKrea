@@ -16,8 +16,34 @@ const sizes = [
   '1024 × 1024',
 ]
 const select = (title, choices) => ({ choices, fields: option('', title, choices) })
+export const paidNames = {
+  'fal-ai/flux-pro/kontext': 'Kontext Pro',
+  'fal-ai/flux-kontext/dev': 'Kontext Dev',
+  'fal-ai/sync-lipsync/v2': 'Lip sync 2',
+  'fal-ai/kling-video/v3/standard/motion-control': 'Kling 3 Standard',
+  'fal-ai/kling-video/v3/pro/motion-control': 'Kling 3 Pro',
+}
+function paidModel(choices) {
+  return {
+    choices, paid: true, run: true,
+    fields: '<label>Model<select>' + choices.map(id =>
+      '<option value="' + id + '">' + paidNames[id] + '</option>').join('') + '</select></label>',
+  }
+}
 const outlet = (label, kind) => ({ label, inputs: 1, ports: [kind], output: null, fields: '' })
 export const mediaNodes = {
+  reference: {
+    label: 'Reference edit', inputs: 2, ports: ['image', 'text'],
+    ...paidModel(['fal-ai/flux-pro/kontext', 'fal-ai/flux-kontext/dev']),
+  },
+  lipSync: {
+    label: 'Lip sync', inputs: 2, ports: ['video', 'audio'], output: 'video',
+    ...paidModel(['fal-ai/sync-lipsync/v2']),
+  },
+  transfer: {
+    label: 'Motion transfer', inputs: 2, ports: ['image', 'video'], output: 'video',
+    ...paidModel(['fal-ai/kling-video/v3/standard/motion-control', 'fal-ai/kling-video/v3/pro/motion-control']),
+  },
   relief: {
     ...outlet('3D relief', 'image'),
     ...select('Format', ['GLB', 'STL', 'OBJ', 'PLY', 'FBX']),
@@ -160,6 +186,9 @@ export const mediaNodes = {
   audioOut: outlet('Audio output', 'audio'),
   videoOut: outlet('Video output', 'video'),
 }
+mediaNodes.reference.fields += '<small>Paid · Requires a fal key · Image and edit instructions</small>'
+mediaNodes.transfer.fields += '<small>Paid · Requires a fal key · Portrait and motion clip, 3–30 s</small>'
+mediaNodes.lipSync.fields += '<small>Paid · Requires a fal key · Clip and voice recording</small>'
 mediaNodes.relief.fields += '<small>Open surface · 32,768 triangles</small>'
 mediaNodes.overlay.fields += '<small>Base first, overlay second</small>'
 mediaNodes.mask.fields += '<small>Image first, mask second</small>'

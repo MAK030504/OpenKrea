@@ -160,6 +160,7 @@ templates.push(
 // Supply fresh forms using the same portable node settings as exported apps.
 // They never enter the user's version history unless explicitly saved in Graph.
 function scope(row) {
+  if (row.entries.some((entry) => modules[entry.type].paid)) return 'Paid media'
   if (row.entries.some((entry) => modules[entry.type].hosted)) return 'Paid images'
   if (row.entries.some(needsComfy)) return 'ComfyUI'
   if (row.entries.some((entry) => entry.type === 'sprite')) return 'Pixel art'
@@ -329,6 +330,7 @@ export async function projectTabs(ctx, host) {
         row.entries.length +
         ' nodes' +
         (row.version && !row.starter ? ' · v' + row.version : '') +
+        (scope(row) === 'Paid media' ? ' · Paid media' : '') +
         (scope(row) === 'Browser effects' ? ' · On device' : '') +
         (row.entries.some(needsComfy) ? ' · ComfyUI' : '') +
         (row.entries.some((n) => n.type === 'sprite') ? ' · Free pixel art · 36 MB' : '') +
@@ -601,6 +603,12 @@ export async function apps(ctx) {
       ]
         .filter(Boolean)
         .join(' ')
+      button.before(warning)
+    }
+    if (row.entries.some(n => modules[n.type].paid)) {
+      const warning = document.createElement('p')
+      warning.className = 'providerWarning'
+      warning.textContent = 'Paid fal steps send connected media only after you review the rate and confirm permission.'
       button.before(warning)
     }
     const paid = row.entries.filter((n) => modules[n.type].hosted).length

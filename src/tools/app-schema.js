@@ -1,3 +1,4 @@
+import { paidNames } from './graph-media.js'
 import { looks } from '../art.js'
 import { photos } from '../photos.js'
 import { hostedImages, hostedLabel } from './hosted-images.js'
@@ -152,7 +153,7 @@ export function formControl(field, label) {
             : 'Example ' + (+choice + 1)
           : field.key === 'provider'
             ? hostedLabel(choice)
-            : choice
+            : modules[field.type].paid ? paidNames[choice] : choice
       control.add(new Option(text, choice))
     }
   } else if (field.kind === 'text') {

@@ -351,8 +351,13 @@ export async function renderGraph({
   const paid = sorted.filter(
     (n) => n.type === 'hosted' && cache.get(n.id)?.key !== cacheKey(n, checkpoint),
   )
+  const paidMedia = sorted.some(n => modules[n.type].paid)
+  if (allowGeneration && paidMedia && !runner.hostedReady('fal')) {
+    runner.pair('fal')
+    throw Error('Connect fal and run again.')
+  }
   // Check every required backend before asking to pay for any individual node.
-  if (allowGeneration && paid.length) {
+  if (allowGeneration && (paid.length || paidMedia)) {
     const missing = paid.find((n) => !runner.hostedReady(n.provider))
     if (missing) {
       runner.pair(missing.provider)
@@ -380,7 +385,7 @@ export async function renderGraph({
       report('Failed')
       // A cancelled review or failed paid request stops before any later charge.
       // Other independent local branches can finish safely.
-      if (!allowGeneration || paid.length || (needsComfy(n) && runner.mode() !== 'comfyui'))
+      if (!allowGeneration || paidMedia || paid.length || (needsComfy(n) && runner.mode() !== 'comfyui'))
         throw error
       firstFailure ??= error
       unavailable.add(n.id)
@@ -461,7 +466,9 @@ export async function renderGraph({
     }
     if (modules[n.type].run && !allowGeneration)
       throw Error('Run graph to start ' + modules[n.type].label + '.')
-    const value = Object.hasOwn(mediaNodes, n.type)
+    const value = modules[n.type].paid
+      ? await (await import('./graph-queue.js')).paidStep({ n, inputs, runner, signal, note, cache })
+      : Object.hasOwn(mediaNodes, n.type)
       ? await mediaStep({ n, inputs, source, runner, signal, note })
       : processNode(n, inputs, generated || source)
     signal.throwIfAborted()

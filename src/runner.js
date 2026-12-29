@@ -1,6 +1,6 @@
 import { automaticModel, launcherSession, localEdge, localName } from './tools/model-choice.js'
 import { modelGuide } from './tools/model-guide.js'
-import { hostedImages, reviewHosted } from './tools/hosted-images.js'
+import { hostedImages, reviewHosted, rateLabel } from './tools/hosted-images.js'
 import { dimensions } from './tools/references.js'
 import { liveQueue, liveSize } from './tools/live-redraw.js'
 import { liveFrame } from './tools/live-frame.js'
@@ -461,7 +461,10 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       throw Error('Review the hosted prompt.')
     if (pending) throw Error('Wait for the current job to finish.')
     const session = token
-    await reviewHosted({ provider, prompt, id, index, count, signal })
+    const price = provider === 'fal' && status.graphPricing
+      ? rateLabel(await request('media', { workflow: true, action: 'rate', kind: 'schnell', endpoint: 'fal-ai/flux/schnell' }, signal))
+      : undefined
+    await reviewHosted({ provider, prompt, id, index, count, signal, price })
     signal.throwIfAborted()
     if (session !== token || !redraw.hostedReady(provider) || pending)
       throw Error('The runner changed. Review your settings and run again.')
@@ -489,6 +492,14 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     return input
       ? request('local-video', { ...input, model: 'wan-t2v' }, signal)
       : request('status', undefined, signal)
+  }
+  redraw.graphSession = () => {
+    const session = token
+    return async (data) => {
+      if (!session || session !== token || !redraw.hostedReady('fal'))
+        throw Error('The runner changed. Reconnect fal and review the job.')
+      return request('media', data)
+    }
   }
   redraw.media = (input) => request('media', input)
   redraw.agent = (input, signal) => request('agent', input, signal)
