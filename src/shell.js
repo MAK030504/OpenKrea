@@ -6,8 +6,6 @@ import {
   PanelLeft,
   Menu,
   Video,
-  Bot,
-  Smile,
   Sparkle,
   Workflow,
   Blend,
@@ -70,11 +68,11 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   const rail = [
     ['home', Home],
     ['video', Video],
-    ['image', Smile],
-    ['realtime', Sparkle],
+    ['image', registry.resolve('image').icon],
+    ['realtime', registry.resolve('realtime').icon],
     ['nodes', Workflow],
     ['train', Blend],
-    ['agent', Bot],
+    ['agent', Sparkle],
     ['files', Folder],
   ]
   $('rail').innerHTML =
@@ -272,8 +270,12 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         }
       }
     }
-    for (const a of document.querySelectorAll('nav a,aside a'))
-      a.classList.toggle('active', a.dataset.tool === route)
+    for (const a of document.querySelectorAll('nav a,aside a')) {
+      const current = a.dataset.tool === route
+      a.classList.toggle('active', current)
+      if (current) a.setAttribute('aria-current', 'page')
+      else a.removeAttribute('aria-current')
+    }
   }
   function openTool(id, routeData) {
     target = { id, routeData }

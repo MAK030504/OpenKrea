@@ -1,0 +1,71 @@
+import { test, expect } from '@playwright/test'
+
+// CSS pixel landmarks from the signed-out desktop and phone layout comparison.
+// The content, artwork, fonts and tools belong to the local studio.
+const sizes = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]
+async function landmark(page, selector, expected) {
+  const element = page.locator(selector).first()
+  await expect(element).toBeVisible()
+  const bounds = await element.boundingBox()
+  for (const [key, value] of Object.entries(expected)) {
+    expect(
+      Math.abs(bounds[key] - value),
+      selector + ' ' + key + ' measured ' + bounds[key] + ' expected ' + value,
+    ).toBeLessThanOrEqual(2)
+  }
+}
+for (const viewport of sizes) {
+  const phone = viewport.width === 390
+  test('Home layout and transitions at ' + viewport.width, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./#home')
+    await page.evaluate(() => document.fonts.ready)
+    const panel = phone
+      ? { x: 16, y: 152, width: 358, height: 384 }
+      : { x: 388, y: 104, width: 996, height: 585 }
+    await landmark(page, '#hero', panel)
+    await landmark(
+      page,
+      '#hero > a',
+      phone
+        ? { x: 37, y: 467, width: 316, height: 48 }
+        : { x: 797, y: 601, width: 178, height: 48 },
+    )
+    if (phone) {
+      await landmark(page, '#rail', { x: 16, y: 780, width: 358, height: 48 })
+      await landmark(page, '#collapse', { x: 16, y: 16, width: 40, height: 40 })
+      await landmark(page, '.shortcuts a', { x: 16, y: 584, width: 171, height: 128 })
+    } else {
+      await landmark(page, '#desk', { x: 340, y: 8, width: 1092, height: 884 })
+      await landmark(page, '#agentSpotlight', { x: 388, y: 737, width: 996 })
+      await landmark(page, '#agentSpotlight form', { x: 502, y: 821, width: 768 })
+    }
+    await expect(page.locator('#rail a[aria-current=page]')).toHaveAttribute('href', '#home')
+    await page.locator('#rail [data-tool=image]').click()
+    await expect(page.locator('#rail a[aria-current=page]')).toHaveAttribute('href', '#image')
+    await page.goBack()
+    await expect(page.locator('#hero')).toBeVisible()
+  })
+  test('Image layout and usable controls at ' + viewport.width, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./#image')
+    await page.evaluate(() => document.fonts.ready)
+    await landmark(
+      page,
+      '#pickModel',
+      phone ? { x: 118, y: 12, width: 154, height: 40 } : { x: 364, y: 20, width: 154, height: 40 },
+    )
+    const choice = await page.locator('#pickModel').boundingBox()
+    const notebook = await page.locator('#openColab').boundingBox()
+    expect(choice.x + choice.width).toBeLessThan(notebook.x)
+    await expect(page.locator('#submit')).toBeInViewport()
+    await page.locator('#description').fill('A copper kettle')
+    await page.locator('#pickModel').click()
+    await expect(page.locator('#settings')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#description')).toHaveValue('A copper kettle')
+  })
+}

@@ -156,6 +156,7 @@ export function imageView({
       : provider === 'browser'
         ? 'Choose model'
         : $('engine').querySelector('span').textContent
+    $('pickModel').querySelector('span').hidden = provider === 'browser' && !pixel()
     $('imageModel').textContent = $('currentModel').textContent
     $('pickRef').disabled = $('uploadRef').disabled =
       state.refs.length === 2 || cloud() || pixel() || busy

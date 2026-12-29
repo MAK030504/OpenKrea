@@ -2537,3 +2537,25 @@ body[data-tool='enhancer'] .properties {
     height: min(150px, 19dvh);
   }
 }
+
+/* Keep the image selector anchored as the selected model name changes. */
+#pickModel {
+  min-width: 0;
+  justify-content: center;
+}
+#pickModel:has(span[hidden]) {
+  width: 154px;
+  padding-inline: 10px;
+}
+#pickModel span[hidden] {
+  display: none;
+}
+@media (max-width: 800px) {
+  body[data-tool='image'] .modelbar {
+    top: 12px;
+    max-width: min(60%, calc(100% - 160px));
+  }
+  #rail > a[aria-current='page'] svg {
+    stroke: #fff;
+  }
+}
