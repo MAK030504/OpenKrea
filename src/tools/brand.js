@@ -3,6 +3,7 @@ import { zipSync, strToU8 } from 'fflate'
 import './brand.css'
 import UndoManager from '../local/vendor/ads/history.js'
 import { campaign } from './brand-campaign.js'
+import { examplePhoto } from './brand-catalog.js'
 import { brandImporter } from './brand-import.js'
 
 import { teapot } from '../photos.js'
@@ -106,7 +107,10 @@ export async function brand({
     return { canvas, name }
   })
   function draw() {
-    $('[data-example]').hidden = !example()
+    const label = $('[data-example]')
+    label.hidden = !examplePhoto(image.getAttribute('src'))
+    label.textContent = example() ? 'Example product · Teapot' : 'Example photo'
+    $('[data-clear]').disabled = !logo
     const preview = $('[data-logo] img')
     if (logo && preview.src !== logo.src) preview.src = logo.src
     preview.hidden = !logo
@@ -276,7 +280,8 @@ export async function brand({
     button.disabled = true
     try {
       const items = frames.map(({ canvas, name }) => ({
-        src: canvas.toDataURL(), title: (value('brand') || 'Campaign') + ' · ' + name,
+        src: canvas.toDataURL(), title: (value('brand') || 'Campaign') + ' · ' + name +
+          (examplePhoto(portable(image)) ? ' · Example photo' : ''),
         kind: 'image', id: crypto.randomUUID(), created: Date.now(),
       }))
       if (items.some(item => !item.src.startsWith('data:image/png;base64,'))) throw Error('Missing image')
@@ -311,9 +316,10 @@ export async function brand({
   const importer = brandImporter({
     screen,
     signal,
-    apply: async (draft) => {
-      if (draft.logo) logo = await load(draft.logo)
-      if (signal.aborted) return
+    apply: async (draft, session) => {
+      const importedLogo = draft.logo && await load(draft.logo)
+      if (signal.aborted || session.aborted) return
+      if (importedLogo) logo = importedLogo
       for (const name of ['brand', 'title', 'cta', 'accent', 'website', 'description'])
         if (draft[name]) $('[name=' + name + ']').value = draft[name]
       swatches(logo || image, draft.colors)
