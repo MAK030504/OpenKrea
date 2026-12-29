@@ -23,7 +23,13 @@ async function launcher(page, extra = {}) {
     ...extra,
   }
   const calls = []
-  const image = await page.evaluate(() => document.createElement('canvas').toDataURL())
+  const image = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    const g = c.getContext('2d')
+    g.fillStyle = '#295999'
+    g.fillRect(0, 0, c.width, c.height)
+    return c.toDataURL()
+  })
   await page.addInitScript(
     (cfg) => {
       window.__OPEN_STUDIO__ = Object.freeze(cfg)
@@ -492,3 +498,46 @@ test('review binds the exact text, provider and launcher session before sending'
   await expect(page.locator('#reviewedText')).toBeEmpty()
   expect(calls).toEqual([])
 })
+
+for (const provider of ['fal', 'replicate', 'imagineart']) {
+  test(
+    'Realtime reviews text only for the ' + provider + ' fixture and saves its decoded result',
+    async ({ page }) => {
+      const calls = await launcher(page, {
+        preferredProvider: provider,
+        providers: [provider],
+        models: [],
+        comfy: false,
+      })
+      await page.goto('./#realtime')
+      await page.locator('#engine').click()
+      await page.locator('#manualChoice').click()
+      await expect(page.locator('#friendlyModel')).toHaveValue(provider)
+      await page.locator('#useModel').click()
+      await expect(page.locator('#autoWrap')).toBeHidden()
+      const prompt = 'A small paper sculpture'
+      await page.locator('#prompt').fill(prompt)
+      await page.locator('#generate').click()
+      await expect(page.locator('#reviewedText')).toHaveText(prompt)
+      expect(calls).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(page.locator('#bill')).toBeHidden()
+      await expect(page.locator('#reviewedText')).toBeEmpty()
+      expect(calls).toEqual([])
+      await page.locator('#generate').click()
+      await page.locator('#confirm').click()
+      await expect(page.locator('#mode')).toHaveText('Generated')
+      expect(calls).toEqual([{ provider, prompt }])
+      expect(
+        await page
+          .locator('#preview')
+          .evaluate((c) => [...c.getContext('2d').getImageData(15, 15, 1, 1).data]),
+      ).toEqual([41, 89, 153, 255])
+      await page.goto('./#files')
+      await expect(page.locator('#filesList article strong')).toHaveText(prompt)
+      await page.reload()
+      await expect(page.locator('#filesList article img')).toHaveJSProperty('naturalWidth', 300)
+      expect(calls).toHaveLength(1)
+    },
+  )
+}
