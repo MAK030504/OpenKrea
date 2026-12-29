@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { fixture } from './sound-fixture.mjs'
+
+test('restore the exact edited photo, playhead, layer, zoom and sound, then export the same frame', async ({ page }) => {
+  const field = (name) => page.getByLabel(name, { exact: true })
+  const press = (id) => page.locator('.motionStudio [data-' + id + ']').click()
+  const download = async (id) => {
+    const file = page.waitForEvent('download')
+    await press(id)
+    return readFile(await (await file).path())
+  }
+  const pixels = () => page.locator('.motionStage canvas').evaluate((el) => el.toDataURL())
+  await page.goto('./#motion-studio')
+  await expect(page.locator('.motionFoot')).toContainText('24 fps')
+  await press('upload')
+  await page.locator('#upload').setInputFiles('public/photos/1519681393784-d120267933ba.jpg')
+  await expect(page.locator('.motionTrack')).toHaveCount(5)
+  await field('Playhead').fill('650')
+  const initial = await pixels()
+  await field('Rotation').fill('24')
+  const edited = await pixels()
+  expect(edited === initial).toBe(false)
+  await page.keyboard.press('Control+z')
+  await expect(field('Rotation')).toHaveValue('0')
+  expect((await pixels()) === initial).toBe(true)
+  await page.keyboard.press('Control+Shift+z')
+  await expect(field('Rotation')).toHaveValue('24')
+  expect((await pixels()) === edited).toBe(true)
+  await press('circle')
+  await page.locator('.motionTrack > button').nth(1).click()
+  await field('Zoom in').click()
+  await field('Audio recording').setInputFiles(await fixture())
+  await expect(page.locator('.laneTitle')).toContainText('sample.wav')
+  await field('Audio volume').fill('55')
+  await press('export')
+  await field('Video format').selectOption('mp4')
+  await field('Export resolution').selectOption('360')
+  await press('close')
+  const saved = await pixels()
+  await page.keyboard.press('Control+s')
+  await expect(page.locator('.motionFoot')).toContainText('Project saved')
+  await page.reload()
+  await press('open')
+  await expect(field('Playhead')).toHaveValue('650')
+  await expect(field('Rotation')).toHaveValue('24')
+  await expect(field('Fit canvas')).toHaveText('125%')
+  await expect(field('Audio volume')).toHaveValue('55')
+  expect((await pixels()) === saved).toBe(true)
+  await press('export')
+  await expect(field('Video format')).toHaveValue('mp4')
+  const png = await download('png')
+  const bytes = await page.evaluate(async (src) => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + src
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    canvas.getContext('2d').drawImage(image, 0, 0)
+    return canvas.toDataURL()
+  }, png.toString('base64'))
+  expect(bytes === saved).toBe(true)
+  await press('export')
+  const json = await download('json')
+  const project = JSON.parse(json)
+  expect(project.audio.volume).toBe(55)
+  expect(project.layers[4].keys.at(-1)).toMatchObject({ t: 650, angle: 24 })
+  expect(project.layers[4].src).toMatch(/^data:image\//)
+  await press('delete')
+  await expect(page.locator('.motionTrack')).toHaveCount(5)
+  await page.locator('[type=file][data-file]').setInputFiles({
+    name: 'project.json',
+    mimeType: 'application/json',
+    buffer: json,
+  })
+  await expect(page.locator('.motionTrack')).toHaveCount(6)
+  await expect(field('Rotation')).toHaveValue('24')
+  expect((await pixels()) === saved).toBe(true)
+})

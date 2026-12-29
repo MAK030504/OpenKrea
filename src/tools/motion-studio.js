@@ -21,6 +21,7 @@ import {
   pickLayer,
 } from './motion-engine.js'
 import { templateLibrary } from './motion-templates.js'
+import { studioShortcuts } from './studio-shortcuts.js'
 import './motion-studio.css'
 
 const saved = 'motion-studio-v1'
@@ -50,7 +51,8 @@ export async function motionStudio({
   db,
   assets,
   upload,
-  keep,
+  storeFiles,
+  allFiles,
   save,
   openVideo,
   go,
@@ -206,16 +208,42 @@ export async function motionStudio({
     $('.motionReady').hidden = true
     note(canvas.width + ' × ' + canvas.height + ' · ' + data.seconds + ' seconds · ' + fps + ' fps')
   }
+  function workspace() {
+    return {
+      index,
+      time,
+      zoom,
+      track: audio.selected(),
+      scroll: $('.motionTracks').scrollTop,
+      format: field('Video format').value,
+      includeAudio: btn('include-audio').checked,
+      interpolation: field('Frame interpolation').value,
+    }
+  }
+  function project() {
+    return { ...data, editor: workspace() }
+  }
+  function resume(view = {}) {
+    index = Number.isInteger(view?.index) && view.index >= 0 && view.index < data.layers.length
+      ? view.index
+      : data.layers.length - 1
+    time = Number.isInteger(view?.time) ? clamp(view.time, 0, 1000) : 0
+    zoom = [50, 75, 100, 125, 150, 175, 200].includes(view?.zoom) ? view.zoom : 100
+    audio.select(Number.isInteger(view?.track) && view.track >= 0 && view.track < soundtrack(data).length ? view.track : 0)
+    field('Video format').value = view?.format === 'mp4' ? 'mp4' : 'webm'
+    btn('include-audio').checked = view?.includeAudio !== false
+    field('Frame interpolation').value = view?.interpolation || '0'
+    editing = null
+    refresh()
+    $('.motionTracks').scrollTop = Number.isFinite(view?.scroll) ? view.scroll : 0
+  }
   function snapshot() {
     return {
       data: {
         ...data,
         layers: data.layers.map((l) => ({ ...l, keys: l.keys.map((k) => ({ ...k })) })),
       },
-      index,
-      time,
-      zoom,
-      track: audio.selected(),
+      workspace: workspace(),
     }
   }
   function remember(target) {
@@ -334,10 +362,7 @@ export async function motionStudio({
     invalidate()
     state.project = data
   }
-  function projectFile() {
-    return { ...data, editor: { index, time, zoom, track: audio.selected() } }
-  }
-  async function install(value, selection, when = 0) {
+  async function install(value) {
     const next = parseMotion(value)
     await document.fonts.load('800 40px "Inter Variable"')
     signal.throwIfAborted()
@@ -350,13 +375,7 @@ export async function motionStudio({
     if (data) remember()
     data = next
     images = cache
-    const editor = value.editor || {}
-    const valid = (n, limit) => Number.isInteger(n) && n >= 0 && n <= limit
-    index = valid(editor.index, data.layers.length - 1) ? editor.index : selection ?? data.layers.length - 1
-    time = valid(editor.time, 1000) ? editor.time : when
-    zoom = [50, 75, 100, 125, 150, 175, 200].includes(editor.zoom) ? editor.zoom : 100
-    audio.select(valid(editor.track, soundtrack(data).length - 1) ? editor.track : 0)
-    refresh()
+    resume(value.editor || value.workspace)
   }
   async function task(fn) {
     busy(true)
@@ -384,6 +403,7 @@ export async function motionStudio({
   }
   for (const el of screen.querySelectorAll('[data-prop]'))
     el.oninput = () => changeKey({ [el.dataset.prop]: +el.value }, el)
+  screen.addEventListener('change', () => (editing = null), { signal })
   field('Easing').onchange = (e) => changeKey({ ease: e.target.value })
   btn('key').onclick = () => changeKey({})
   btn('unkey').onclick = () => {
@@ -482,14 +502,19 @@ export async function motionStudio({
       images = picture
       from.pop()
       to.push(next)
-      ;({ data, index, time, zoom } = prev)
-      audio.select(Math.min(prev.track, Math.max(0, soundtrack(data).length - 1)))
-      editing = null
-      refresh()
+      data = prev.data
+      resume(prev.workspace)
     })
   }
   btn('undo').onclick = () => travel(history, redo)
   btn('redo').onclick = () => travel(redo, history)
+  studioShortcuts({
+    signal,
+    undo: btn('undo'),
+    redo: btn('redo'),
+    save: btn('save'),
+    play: btn('play'),
+  })
   seek.oninput = () => {
     stop()
     editing = null
@@ -562,11 +587,13 @@ export async function motionStudio({
     editing = null
   }
   templateLibrary({ screen, db, save, signal, current: () => data, install, stop, task, note })
-  $('.motionWork').addEventListener('change', () => { editing = null })
   btn('back').onclick = () => go('motion')
   btn('save').onclick = () =>
     task(async () => {
-      await set(saved, projectFile(), db)
+      editing = null
+      await set(saved, project(), db).catch(() => {
+        throw Error('Could not save the project. Free storage or export the keyframes as JSON.')
+      })
       note('Project saved in this browser.')
     })
   btn('open').onclick = () =>
@@ -590,8 +617,19 @@ export async function motionStudio({
   const stem = () => data.name.replace(/[^a-zA-Z0-9 _-]/g, '').trim() || 'OpenKrea Motion'
   btn('still').onclick = () => {
     stop()
-    keep(canvas.toDataURL(), stem() + ' · ' + clock(time))
-    note('Frame saved in Files.')
+    task(async () => {
+      const frame = {
+        src: canvas.toDataURL(),
+        title: stem() + ' · ' + clock(time),
+        kind: 'image',
+        id: crypto.randomUUID(),
+        created: Date.now(),
+      }
+      await storeFiles([frame, ...allFiles()]).catch(() => {
+        throw Error('Could not save the frame. Free storage or download a PNG.')
+      })
+      note('Frame saved in Files.')
+    })
   }
   const interpolation = field('Frame interpolation')
   function codecs() {
@@ -610,15 +648,13 @@ export async function motionStudio({
   btn('export').onclick = () => {
     stop()
     btn('audio-option').hidden = !data.audio
-    btn('include-audio').checked = !!data.audio
-    interpolation.value = '0'
     codecs()
     dialog.showModal()
   }
   btn('close').onclick = () => dialog.close()
   btn('json').onclick = () => {
     dialog.close()
-    const file = new Blob([JSON.stringify(projectFile())], { type: 'application/json' })
+    const file = new Blob([JSON.stringify(project())], { type: 'application/json' })
     if (file.size > maxBytes) return note('Project exceeds 80 MB. Remove a photo or sound before sharing.')
     save(file, stem() + '.json')
   }
@@ -691,7 +727,14 @@ export async function motionStudio({
       clip.saving = false
     }
   }
-  signal.addEventListener('abort', () => cancelAnimationFrame(raf), { once: true })
+  signal.addEventListener(
+    'abort',
+    () => {
+      if (data && $('.motionTracks')) state.project = project()
+      cancelAnimationFrame(raf)
+    },
+    { once: true },
+  )
   await task(async () => {
     const source = src || routeData?.image
     const initial = source
