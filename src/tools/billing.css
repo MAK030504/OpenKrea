@@ -1,0 +1,40 @@
+.workspaceCosts {
+  display: grid;
+  gap: 14px;
+  max-width: 960px;
+  min-width: 0;
+  margin-inline: auto;
+}
+.workspaceCosts :is(h2,h3,p) { margin: 0; }
+.workspaceCosts :is(small,p) { font-size: 14px; line-height: 1.55; opacity: .84; }
+.workspaceCosts [role=status] { color: #92caff; }
+.workspaceCosts [role=status]:empty { display: none; }
+.workspaceCosts :is(.costTiles,.costGrid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr));
+  gap: 12px;
+}
+.workspaceCosts .costGrid { grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); }
+.workspaceCosts :is(.costTiles>div,.costGrid form,[data-invoices],details) {
+  border: 1px solid #8885;
+  border-radius: 14px;
+  padding: 18px;
+  background: #8881;
+  overflow-wrap: anywhere;
+}
+.workspaceCosts .costTiles strong { display: block; font-size: 23px; margin-top: 6px; }
+.workspaceCosts :is(form,label,.costDocs) { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.workspaceCosts :is(input,select) { width: 100%; min-width: 0; max-width: 100%; padding: 9px; }
+.workspaceCosts :is(button,summary) { cursor: pointer; }
+.workspaceCosts :is(.costDocs,.costHistory) { margin-block: 15px; }
+.workspaceCosts .costRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid #8884;
+  padding-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.workspaceCosts .costRow span { flex: 1 1 120px; overflow-wrap: anywhere; }
+.workspaceCosts [hidden] { display: none !important; }
