@@ -1,0 +1,92 @@
+.directed {
+  width: min(100%, 1050px);
+  margin: auto;
+  padding: clamp(12px, 3vw, 40px);
+}
+.directed .directHeader, .directed > output {
+  display: block;
+  max-width: 780px;
+  margin: auto;
+}
+.directed nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  font-size: 13px;
+}
+#desk .directed a {
+  color: #bcd7ff;
+}
+.directed h1 {
+  margin: 24px 0 6px;
+  font-size: clamp(24px, 4vw, 36px);
+  letter-spacing: -.04em;
+}
+.directed :is(p,small) {
+  line-height: 1.5;
+  color: #c4c4cd;
+  margin: 0;
+}
+.directed fieldset, .directed .personList, .directed .sourcePick {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.directed .sourceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.directed .sourcePick {
+  background: #151517;
+  padding: 14px;
+  border-radius: 16px;
+}
+.directed .sourcePick input {
+  width: 100%;
+  font-size: 12px;
+}
+.directed [data-preview] {
+  width: 100%;
+  object-fit: contain;
+}
+.directed label {
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.directed input[type="checkbox"] {
+  flex: none;
+}
+.directed details summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.directed details[open] summary {
+  margin-bottom: 14px;
+}
+.directed [name=path] {
+  width: 100%;
+}
+.directed .studioPanel button {
+  border-radius: 18px;
+  white-space: normal;
+  font-size: 13px;
+}
+.directed button.primary {
+  margin-left: auto;
+}
+.directed .jobList .studioPanel {
+  gap: 10px;
+}
+@media(max-width: 760px) {
+  .directed .sourceGrid { grid-template-columns: minmax(0, 1fr); }
+  .directed .studioPanel {gap: 14px;}
+  .directed .studioPanel .row {gap: 6px;}
+  .directed button.primary {width: 100%;}
+}

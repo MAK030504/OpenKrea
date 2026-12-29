@@ -40,6 +40,11 @@ const dataURL = (file) =>
     reader.readAsDataURL(file)
   })
 export function media(ctx) {
+  if (['lipsync', 'recast', 'style'].includes(ctx.id)) {
+    return import('./directed-media.js').then(({ directedMedia }) => {
+      if (!ctx.signal.aborted) return directedMedia({ ...ctx, dataURL })
+    })
+  }
   const {
     screen,
     $,

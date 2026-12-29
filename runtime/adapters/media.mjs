@@ -1,5 +1,6 @@
 import { trainingTransfer, videoTraining } from './training.mjs'
-import { graphQueue, oneSubmission } from './graph-fal.mjs'
+import { styleSettings } from './direct-controls.mjs'
+import { graphRate, graphQueue, oneSubmission } from './graph-fal.mjs'
 import { runContinuation, continuationEndpoints } from './continuation.mjs'
 import { restorationEndpoint, restorationInput } from './restoration.mjs'
 import { transferEndpoints, transferInput } from './video-transfer.mjs'
@@ -29,7 +30,7 @@ function dataFile(data, pattern) {
   return new File([bytes], 'input.' + ext, { type })
 }
 function buildInput(request) {
-  const { kind, prompt, source, ratio, voice, trigger, steps, rights, path, frames, resolution } = request
+  const { kind, prompt, source, ratio, voice, trigger, steps, rights, frames, resolution } = request
   if (kind === 'restore') return restorationInput(request)
   if (Object.hasOwn(transferEndpoints, kind)) return transferInput(request, dataFile)
   if (
@@ -58,14 +59,7 @@ function buildInput(request) {
       throw Error('Choose a reading speed between 0.5 and 2.')
     return { prompt, voice, speed }
   }
-  if (kind === 'style') {
-    if (typeof path !== 'string' || !/^https:\/\/(?:[\w-]+\.)*fal\.media\//.test(path))
-      throw Error('Use the fal.media weights link from your training job.')
-    const scale = request.scale ?? 1
-    if (!Number.isFinite(scale) || scale < 0.1 || scale > 2)
-      throw Error('Choose a style strength between 0.1 and 2.')
-    return { prompt, loras: [{ path, scale }], output_format: 'png' }
-  }
+  if (kind === 'style') return { prompt, ...styleSettings(request) }
   const image = kind !== 'film' ? dataFile(source, /^data:image\/(?:png|jpeg|webp);base64,/) : null
   if (kind === 'remove') {
     const model = request.cutout ?? 'General Use (Light)'
@@ -149,6 +143,8 @@ export default {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
     const { createFalClient } = await import('@fal-ai/client')
     const client = createFalClient({ credentials: env.FAL_KEY, fetch: trainingTransfer(input, oneSubmission()), retry: { maxRetries: 0 } })
+    if (input.action === 'rate' && ['style', 'lipsync', 'recast'].includes(input.kind))
+      return graphRate(endpoints[input.kind], env.FAL_KEY)
     if (input.workflow === true) return graphQueue(client)(input, env)
     return runMedia(input, client)
   },

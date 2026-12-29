@@ -1,3 +1,4 @@
+import { lipSettings } from './direct-controls.mjs'
 // Each entry is a fixed fal-js queue operation. See /models/<id>/api on fal.ai.
 // Files stay as File/Blob values until the SDK uploads them after consent.
 export const transferEndpoints = Object.freeze({
@@ -8,8 +9,8 @@ export const transferEndpoints = Object.freeze({
 
 export function transferInput(request, dataFile) {
   const {
-    kind, rights, video, audio, people, prompt = '', keepSound = true, orientation = 'video',
-    syncMode = 'cut_off',
+    kind, rights, video, audio, people, prompt = '', keepSound = request.keepAudio ?? true, orientation = 'video',
+    syncMode = request.sync ?? 'cut_off',
   } = request
   if (rights !== true) throw Error('Confirm permission for all faces and voices in the clip.')
   let total = 0
@@ -27,12 +28,10 @@ export function transferInput(request, dataFile) {
   )
   const input = { video_url, enable_safety_checker: true }
   if (kind === 'lipsync') {
-    if (!['cut_off', 'loop', 'bounce', 'silence', 'remap'].includes(syncMode))
-      throw Error('Choose how to match speech and video length.')
     return {
       ...input,
       audio_url: upload(audio, /^data:audio\/(?:wav|mpeg|mp4|ogg|aac);base64,/),
-      sync_mode: syncMode,
+      ...lipSettings({ lipModel: request.lipModel, sync: syncMode }),
     }
   }
   if (typeof keepSound !== 'boolean') throw Error('Choose whether to keep the video sound.')
