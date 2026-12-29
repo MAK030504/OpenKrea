@@ -82,7 +82,9 @@ for (const viewport of sizes) {
       phone ? { x: 106, y: 12, width: 179, height: 40 } : { x: 364, y: 20, width: 179, height: 40 },
     )
     await expect(page.locator('#samplePick')).toHaveCSS('white-space', 'nowrap')
-    expect(await page.locator('#samplePick').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+    expect(
+      await page.locator('#samplePick').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBeTruthy()
     await page.locator('#samplePick').click()
     await expect(page.locator('.videoModels')).toBeVisible()
     await page.keyboard.press('Escape')
@@ -121,8 +123,68 @@ for (const viewport of sizes) {
     await expect(page.locator('#assets')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('#samplePick')).toHaveCSS('white-space', 'nowrap')
-    expect(await page.locator('#samplePick').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+    expect(
+      await page.locator('#samplePick').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBeTruthy()
     await page.locator('#samplePick').click()
     await expect(page.locator('.videoModels')).toBeVisible()
   })
 }
+
+for (const viewport of sizes)
+  for (const section of ['nodes', 'train']) {
+    test(section + ' overview geometry and navigation at ' + viewport.width, async ({ page }) => {
+      const phone = viewport.width === 390
+      const graph = section === 'nodes'
+      await page.setViewportSize(viewport)
+      await page.goto('./#' + section)
+      await page.evaluate(() => document.fonts.ready)
+      await landmark(
+        page,
+        '.nodeLanding .banner',
+        phone
+          ? { x: 24, y: 152, width: 342, height: 490 }
+          : { x: 364, y: 32, width: 1044, height: 412 },
+      )
+      await landmark(
+        page,
+        '.nodeLanding .banner h1',
+        phone ? { x: 44, y: graph ? 458 : 438, height: 40 } : { x: 404, y: 212, height: 56 },
+      )
+      const start = graph ? '#workflow' : '#composeMedia'
+      await landmark(
+        page,
+        start,
+        phone
+          ? { x: 44, y: 582, width: graph ? 302 : 147, height: 40 }
+          : { x: 404, y: 364, width: graph ? 179 : 173, height: 40 },
+      )
+      if (graph) {
+        for (const [name, tab] of [
+          ['Apps', 'apps'],
+          ['Examples', 'examples'],
+          ['Templates', 'templates'],
+        ]) {
+          const nav = page.locator('.nodeTabs').getByRole('button', { name, exact: true })
+          await nav.click()
+          await expect(page).toHaveURL(new RegExp('#nodes\\?tab=' + tab + '$'))
+          await expect(nav).toHaveAttribute('aria-pressed', 'true')
+        }
+        await page.locator(start).click()
+        await expect(page.locator('.graphDesk')).toBeVisible()
+      } else {
+        await landmark(
+          page,
+          '.learnTraining',
+          phone
+            ? { x: 199, y: 582, width: 147, height: 40 }
+            : { x: 589, y: 364, width: 154, height: 40 },
+        )
+        await page.locator('.learnTraining').click()
+        await expect(page.locator('.banner dialog')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await page.locator(start).click()
+        await expect(page.locator('input[name=dataset]')).toBeAttached()
+      }
+    })
+  }
