@@ -54,8 +54,8 @@ export function graphHistory({ undo, redo, read, restore, signal, busy }) {
     record(before, next)
     sync()
   }
-  undo.onclick = () => { if (!busy()) commands.undo() }
-  redo.onclick = () => { if (!busy()) commands.redo() }
+  undo.onclick = () => { if (!signal.aborted && !busy()) commands.undo() }
+  redo.onclick = () => { if (!signal.aborted && !busy()) commands.redo() }
   return {
     reset,
     discardResult: () => remember(null, true),

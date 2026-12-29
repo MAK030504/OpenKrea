@@ -1,5 +1,5 @@
 import { loadImage, surface } from './references.js'
-import { modules, processNode } from './pipeline.js'
+import { isGenerator, modules, processNode } from './pipeline.js'
 import { draftEntries, draftForm, projectView } from './graph-history-file.js'
 
 // A graph without a picture still has its own arrangement and connections.
@@ -87,6 +87,8 @@ export function graphProject(current, { states = [], index } = {}) {
     entry.image = entry.picture.image
     delete entry.picture
   }
+  const preview = project.entries.find(entry => entry.render?.picture)
+  if (preview) project.preview = preview.render.picture.image
   if (states.length)
     project.undo = { index, states: states.map((state, i) => i === index ? null : pack(state)) }
   return project
@@ -95,9 +97,13 @@ export function graphProject(current, { states = [], index } = {}) {
 // Decode before replacing the visible graph so recoverable read errors
 // don't leave a partially restored project over the previous work.
 export async function graphSession(project, signal) {
+  const { index, states } = project.undo || { index: 0, states: [null] }
+  if (!Array.isArray(states) || states.length > 33 || !Number.isInteger(index) ||
+      index < 0 || index >= states.length || states.some((s, i) => i !== index && !s))
+    throw Error('Could not open this version. Try a different project.')
   const decoded = new Map()
   async function picture(asset, input = false) {
-    if (!/^data:image\/(png|webp|jpeg);base64,/.test(asset?.image))
+    if (typeof asset?.image !== 'string' || !/^data:image\/(png|webp|jpeg);base64,/.test(asset?.image))
       throw Error('Choose a project with local pictures.')
     // The live input is stored as an image URL for library thumbnails, while
     // history keeps a picture object. Render canvases belong to distinct cards.
@@ -112,26 +118,34 @@ export async function graphSession(project, signal) {
     return decoded.get(key)
   }
   async function unpack({ entries, name, form, layout, view }) {
-    const draft = draftEntries(entries)
+    signal.throwIfAborted()
     const sources = new Map()
     const renders = new Map()
-    for (const { id, type, image, picture: asset, sound, video, render } of entries) {
-      signal.throwIfAborted()
-      if (type === 'input' && (asset || image)) sources.set(id, await picture(asset || { image }, true))
+    const nodes = draftEntries(entries)
+    const fields = draftForm(nodes, form)
+    if (layout?.selecting && !Array.isArray(layout.selected))
+      layout = { ...layout, selected: [] }
+    for (const [i, node] of nodes.entries()) {
+      const { id, type } = node
+      const { image, picture: asset, sound, video, render } = entries[i]
+      if (type === 'input' && asset) sources.set(id, await picture(asset, true))
+      else if (type === 'input' && image) sources.set(id, await picture({ image }, true))
       if (type === 'clip' && video instanceof Blob) sources.set(id, video)
       if (type === 'recording' && sound instanceof Blob) sources.set(id, sound)
-      if (render?.picture) renders.set(id, { key: render.key, value: await picture(render.picture) })
-      else if (render) renders.set(id, render)
+      if (typeof render?.key === 'string' && (isGenerator(node) || modules[type].run)) {
+        const value = render.picture ? await picture(render.picture) : render.value
+        if (render.picture || value instanceof Blob || typeof value === 'string')
+          renders.set(id, { key: render.key, value })
+      }
+      signal.throwIfAborted()
     }
     return {
-      entries: draft, name, form: draftForm(draft, form), layout,
-      view: projectView(view), sources, renders,
+      name: typeof name === 'string' ? name.slice(0, 65) : 'Untitled workflow',
+      entries: nodes, form: fields, layout, view: projectView(view), sources, renders,
     }
   }
-  const { index, states } = project.undo || { index: 0, states: [null] }
-  if (!Array.isArray(states) || states.length > 33 || !Number.isInteger(index) || index < 0 || index >= states.length)
-    throw Error('The saved undo history cannot be opened.')
+  const current = await unpack(project)
   const restored = []
-  for (const [i, state] of states.entries()) restored.push(await unpack(i === index ? project : state))
+  for (const [i, state] of states.entries()) restored.push(i === index ? current : await unpack(state))
   return { index, states: restored }
 }
