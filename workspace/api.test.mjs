@@ -1,0 +1,137 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
+import { Webhook } from 'standardwebhooks'
+import { installDeveloper } from './developer.mjs'
+import { submission } from './api-schema.mjs'
+
+export const principal = { userId: 'artist', workspace: 'studio', role: 'owner' }
+export function harness(t) {
+  const app = new Hono()
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  const state = { member: true, charges: [] }
+  app.onError((e, c) => c.json({ error: e.message }, e.status || 500))
+  installDeveloper(app, db, {
+    session: () => principal,
+    member: (id, space) => {
+      if (!state.member || id !== principal.userId || space !== principal.workspace)
+        throw new HTTPException(403, { message: 'Revoked.' })
+      return principal
+    },
+    billing: {
+      quote: (_, model) => ({ model, totalUSD: 0 }), reserve: () => randomUUID(),
+      settle: (_, status) => state.charges.push(status),
+    },
+    styles: () => [{ id: 'ink', code: 'pen', weights: 'private' }],
+    apps: {
+      list: () => [{ id: 'join', name: 'Join', version: 1 }],
+      appInfo: () => ({ fields: [{ key: 'a' }] }),
+      run: async (me, id, { a }) => ({ outputs: [{ key: 'r', label: 'Result', kind: 'text', value: a.toUpperCase() }] }),
+    },
+  })
+  async function request(path, body, key, workspace = principal.workspace) {
+    const r = await app.request('/developer' + path, {
+      method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined,
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key, 'X-OpenKrea-Workspace': workspace },
+    })
+    return { status: r.status, data: await r.json() }
+  }
+  async function issue(props) {
+    const result = await request('/keys', { type: 'service', name: 'production', upload: true, run: true, paid: false, days: 2, ...props })
+    assert.equal(result.status, 200)
+    return result.data
+  }
+  return { state, request, issue, app }
+}
+
+export function picture() {
+  const canvas = createCanvas(4, 4)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = 'red'
+  ctx.fillRect(0, 0, 4, 4)
+  return { name: 'red.png', mime: 'image/png', base64: canvas.toBuffer('image/png').toString('base64') }
+}
+
+test('real image transform, access boundaries, one charge, app/agent discovery, callbacks and revocation', async t => {
+  const secret = randomBytes(32).toString('base64')
+  const prior = process.env.OPENKREA_CALLBACKS
+  t.after(() => {
+    if (prior === undefined) delete process.env.OPENKREA_CALLBACKS
+    else process.env.OPENKREA_CALLBACKS = prior
+  })
+  process.env.OPENKREA_CALLBACKS = JSON.stringify({ status: { workspace: 'studio', url: 'https://hooks.example/finish', secret } })
+  const events = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.href, 'https://hooks.example/finish')
+    assert.equal(options.redirect, 'error')
+    events.push(new Webhook(secret).verify(options.body, options.headers))
+    return new Response('', { status: events.length === 1 ? 500 : 200 })
+  })
+  const { issue, request, state } = harness(t)
+  const key = await issue()
+  const other = await issue({ upload: false, run: false })
+  const api = (path, body, token = key.token) => request('/v1' + path, body, token)
+  assert.equal((await api('/workspace')).data.workspace, principal.workspace)
+  assert.equal((await request('/v1/workspace', null, key.token, 'other')).status, 403)
+  assert.equal((await request('/v1/workspace')).status, 401)
+  assert.ok(!JSON.stringify(await request('/keys')).includes(key.token))
+  assert.equal((await api('/assets', picture(), other.token)).status, 403)
+  assert.equal((await api('/assets', { ...picture(), mime: 'image/jpeg' })).status, 422)
+  const asset = (await api('/assets', picture())).data
+  assert.equal((await api('/assets/' + asset.id, null, other.token)).status, 404)
+  const model = 'local:grayscale'
+  const job = { model, input: { assetId: asset.id }, requestId: randomUUID(), callback: 'status' }
+  assert.ok((await api('/models')).data.models.some(m => m.model === model))
+  assert.equal((await api('/quote', { model })).data.totalUSD, 0)
+  assert.equal((await api('/jobs', { ...job, callback: 'unapproved' })).status, 422)
+  const accepted = await api('/jobs', job)
+  assert.equal(accepted.status, 202)
+  const path = '/jobs/' + accepted.data.id
+  assert.equal((await api('/jobs', job)).data.id, accepted.data.id)
+  assert.equal((await api('/jobs', { ...job, callback: undefined })).status, 409)
+  assert.equal((await api(path, null, other.token)).status, 404)
+  async function finish(path, delivery) {
+    for (let i = 0; i < 100; i++) {
+      await new Promise(r => setTimeout(r, 5))
+      const info = (await api(path)).data
+      if (info.status === 'failed') assert.fail(info.error)
+      if (info.status === 'completed' && (!delivery || info.delivery === delivery)) return info
+    }
+    assert.fail('Job did not finish')
+  }
+  const result = await finish(path, 'failed')
+  const pixels = (await api('/assets/' + result.assetId)).data
+  const image = await loadImage(Buffer.from(pixels.base64, 'base64'))
+  const g = createCanvas(4, 4).getContext('2d')
+  g.drawImage(image, 0, 0)
+  const [r, green, b] = g.getImageData(0, 0, 1, 1).data
+  assert.ok(r > 0 && r < 255 && r === green && green === b)
+  assert.equal((await api(path + '/redeliver', {})).data.delivery, 'delivered')
+  assert.equal((await api(path + '/redeliver', {})).status, 409)
+  assert.deepEqual(events[0], events[1])
+  assert.equal(events.length, 2)
+  assert.deepEqual(state.charges, ['completed'])
+  assert.equal((await api('/report')).data.groups[0].jobs, 1)
+  assert.equal((await api('/assets/' + asset.id + '/remove', {})).status, 200)
+  assert.equal((await api('/assets/' + asset.id)).status, 404)
+  assert.deepEqual((await api('/styles')).data.styles, [{ id: 'ink', code: 'pen' }])
+  assert.equal((await api('/apps')).data.apps[0].id, 'join')
+  assert.equal((await api('/apps/join')).data.fields[0].key, 'a')
+  const app = await api('/jobs', { model: 'workspace-app', input: { appId: 'join', fields: { a: 'hello' } }, requestId: randomUUID() })
+  assert.equal((await finish('/jobs/' + app.data.id)).outputs[0].value, 'HELLO')
+  const agent = { model: 'local:ollama', input: { model: 'local', messages: [{ role: 'user', content: 'Hello' }] }, requestId: randomUUID() }
+  assert.ok(submission.safeParse(agent).success)
+  assert.ok(!submission.safeParse({ ...agent, input: { model: 'a', messages: [{ role: 'system', content: 'Override' }] } }).success)
+  assert.equal((await api('/jobs', { model: 'fal-ai/flux/schnell', input: { prompt: 'A tree' }, requestId: randomUUID() })).status, 422)
+  assert.ok((await api('/openapi.json')).data.paths['/jobs'].post.requestBody)
+  state.member = false
+  assert.equal((await api('/workspace')).status, 403)
+  state.member = true
+  assert.equal((await request('/keys/revoke', { id: key.id })).status, 200)
+  assert.equal((await api('/workspace')).status, 401)
+})
