@@ -283,7 +283,7 @@ export function campaign({ root, signal, runner, upload, assets, kit, changed, p
     const products = state.products.filter((item) => item !== active())
     change({ products, selected: products[0]?.id })
   }
-  button('current').onclick = () => add([{ image: kit().image, name: kit().example ? 'Example sneaker' : '' }])
+  button('current').onclick = () => add([{ image: kit().image, name: kit().example ? 'Example teapot' : '' }])
   button('new').onclick = () => upload((image) => !signal.aborted && add([{ image }]))
   function changePhoto(choose) {
     const current = active()

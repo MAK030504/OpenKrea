@@ -26,7 +26,7 @@ export function brandImporter({ screen, signal, apply }) {
   modal.setAttribute('aria-label', 'Import brand identity')
   modal.innerHTML = `
    <div class="row"><h2>Import brand identity</h2><span class="space"></span><button aria-label="Close import" data-close>×</button></div>
-   <p>Use a site you have permission to read. Read website contacts the address below without cookies. The site must allow browser access (CORS).</p>
+   <p>Use a site you have permission to read. We request the page without cookies. If the site blocks access, import a saved page instead.</p>
    <fieldset>
    <label>Website address<input type="url" placeholder="https://yourbrand.com/" autocomplete="off"></label>
    <div class="row"><button data-read class="primary">Read website</button><button data-browse>Import HTML file</button></div>
