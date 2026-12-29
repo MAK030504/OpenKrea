@@ -29,12 +29,24 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     requestedCheckpoint
   let applied = false,
     pixel = false
+  // Only a launcher's own authenticated session may request a desktop start.
+  // Merely opening a studio or switching models never sends the start command.
+  let startingService = false,
+    openingUntil = 0
+  function desktopState() {
+    if (!status || status.comfy) return null
+    if (!boot || boot.token !== token) return 'manual'
+    if (startingService || openingUntil > Date.now()) return 'opening'
+    if (status.desktop === 'opening') return 'timeout'
+    return status.desktop || 'manual'
+  }
   const guide = modelGuide({
     $,
     sync,
     apply,
     display,
     getStatus: () => status,
+    desktopState,
     getInstall: () => installation,
     select: (provider, checkpoint) => {
       requestedCheckpoint = checkpoint
@@ -162,6 +174,11 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       if (session !== token) return
       const priorOffer = guide.offerDetails().rec
       status = next
+      if (status.comfy || ['install', 'manual', 'restart'].includes(status.desktop)) {
+        openingUntil = 0
+      } else if (status.desktop === 'opening' && !openingUntil && boot?.token === session) {
+        openingUntil = Date.now() + 60_000
+      }
       if (!status.installing) installation = undefined
       if (JSON.stringify(priorOffer) !== JSON.stringify(guide.offerDetails().rec)) {
         $('consent').checked = false
@@ -174,6 +191,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       )
       display()
       if (status.installing) timer = setTimeout(sync, 1400)
+      else if (!startingService && desktopState() === 'opening') timer = setTimeout(sync, 2000)
     } catch (err) {
       if (session !== token) return
       token = ''
@@ -186,6 +204,31 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       setMessage(
         'Check the token and allow local network access, or open the app locally. ' + err.message,
       )
+    }
+  }
+  $('startService').onclick = async () => {
+    if (desktopState() !== 'start' || status.installing || startingService) return
+    const session = token
+    startingService = true
+    clearTimeout(timer)
+    guide.feedback()
+    display()
+    try {
+      const result = await request('start-comfy', {})
+      if (session !== token) return
+      if (result.desktop !== 'opening') throw Error('Service did not start.')
+      openingUntil = Date.now() + 60_000
+      timer = setTimeout(sync, 2000)
+    } catch {
+      if (session === token) {
+        openingUntil = 0
+        guide.feedback(
+          'Could not open the image service. Open ComfyUI Desktop yourself and check again.',
+        )
+      }
+    } finally {
+      startingService = false
+      if (session === token) display()
     }
   }
   $('provider').onchange = () => {
@@ -258,6 +301,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   $('disconnect').onclick = () => {
     origin = defaultOrigin
     clearTimeout(timer)
+    openingUntil = 0
     token = ''
     status = null
     installation = undefined

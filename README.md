@@ -111,9 +111,11 @@ Start at the [model selection screen](https://imagine-art.github.io/OpenKrea/) o
 
 [![Choose automatic or manual setup on desktop](docs/screens/preview/image-setup-auto-1440.jpg)](https://imagine-art.github.io/OpenKrea/#image?setup=auto)
 
-1. [Get the local app](https://github.com/imagine-art/OpenKrea/releases/latest) for your computer and unzip it. The app includes its runtime. Start [ComfyUI](https://github.com/Comfy-Org/ComfyUI) separately to generate on your GPU.
+1. [Get the local app](https://github.com/imagine-art/OpenKrea/releases/latest) for your computer and unzip it. The app includes its runtime. The local image service uses [ComfyUI](https://github.com/Comfy-Org/ComfyUI), a separate program.
 2. Open **Start OpenKrea.command** on Mac, **Start OpenKrea.cmd** on Windows or **Start OpenKrea.sh** on Linux. In the window it opens, **Model setup** should say **Local app connected**. The session stays in memory. Only a compatible installation of Z-Image Turbo is selected automatically.
-3. Choose **Download 12.2 GB** if prompted. Leave the app open during verification. Choose **Use Z-Image Turbo**, write an image prompt and press Enter. Find your result in **Files**.
+3. If the image service is offline, follow the message in **Model setup**. **Start image service** appears when the launcher can open ComfyUI Desktop for you. Click it once. The app checks every two seconds for up to a minute. If setup takes longer, finish in ComfyUI Desktop and choose **Check again**.
+4. If you see **Get ComfyUI Desktop**, [install the separate app](https://www.comfy.org/download) and open it. On computers without automatic startup, open ComfyUI yourself. Reopen the studio if it asks you to.
+5. Choose **Download 12.2 GB** if prompted. Leave the app open during verification. Choose **Use Z-Image Turbo**, write an image prompt and press Enter. Find your result in **Files**.
 
 Project storage is separate for each browser origin. Export work you want to move between the web studio and local app. The app package excludes ComfyUI and model weights.
 

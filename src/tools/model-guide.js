@@ -9,7 +9,16 @@ import {
 } from './model-choice.js'
 import { hostedLabel, hostedImages } from './hosted-images.js'
 
-export function modelGuide({ $, getStatus, getInstall, sync, apply, display, select }) {
+export function modelGuide({
+  $,
+  getStatus,
+  getInstall,
+  desktopState,
+  sync,
+  apply,
+  display,
+  select,
+}) {
   let choice,
     review = false
   const localById = (id) => localModels.find((item) => item.id === id)
@@ -114,14 +123,18 @@ export function modelGuide({ $, getStatus, getInstall, sync, apply, display, sel
         $('description')?.focus()
       }
     }
-    $('checkModel').hidden = !status || status.installing || !!(ready && !browser)
+    const service = desktopState()
+    const offerService = !paid && !pixel && !status?.installing && !!service
+    $('checkModel').hidden =
+      service === 'opening' || !status || status.installing || !!(ready && !browser)
     const next = $('modelNext')
     const localApp = $('getLocal')
     next.hidden = !!(ready && !browser && !status?.installing)
     localApp.hidden = !!status || pixel
     $('reviewInstall').hidden = !reviewable || restricted
     $('downloadLocal').hidden = !free
-    $('getService').hidden = !status || status.comfy || paid || pixel || !!status.installing
+    $('startService').hidden = !offerService || service !== 'start'
+    $('getService').hidden = !offerService || (service !== 'install' && !!status.desktop)
     if (free) $('downloadLocal').textContent = 'Download ' + rec.gb + ' GB'
     $('useNotebook').hidden = !$('openColab') || paid || pixel || !!(local && ready)
     let title = '',
@@ -144,8 +157,33 @@ export function modelGuide({ $, getStatus, getInstall, sync, apply, display, sel
       title = 'Want to generate images?'
       hint = describeHost() + ' It checks which models fit your computer.'
     } else if (!status.comfy) {
-      title = 'Your local image service is offline'
-      hint = 'Start ComfyUI on this computer, then check again. Browser tools are available now.'
+      const messages = {
+        start: [
+          'Start the image service',
+          'ComfyUI Desktop is installed. Open it here to check which models fit your computer.',
+        ],
+        install: [
+          'Install the image service',
+          'Get the separate ComfyUI Desktop app, finish its setup and open it. Then check again.',
+        ],
+        opening: [
+          'Opening the image service…',
+          'Leave this window open. We’ll check again automatically for up to a minute.',
+        ],
+        restart: [
+          'Reopen the studio',
+          'Close and reopen the local studio so it can find the image service.',
+        ],
+        timeout: [
+          'The image service is taking longer',
+          'Finish any setup in ComfyUI Desktop, then check again.',
+        ],
+        manual: [
+          'Open the image service',
+          'Start the separate ComfyUI program on this computer, then check again.',
+        ],
+      }
+      ;[title, hint] = messages[service] || messages.manual
     } else if (free) {
       title = 'This model fits your computer'
       hint = 'Free under Apache 2.0. Keep the app open while it downloads and checks the files.'
