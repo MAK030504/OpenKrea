@@ -42,3 +42,24 @@ export async function readVideo(file) {
   if (buffer.toString('ascii', 4, 8) !== 'ftyp') throw Error('Unexpected video format.')
   return 'data:video/mp4;base64,' + buffer.toString('base64')
 }
+
+// The browser supplies a bounded stereo PCM track, already mixed to the clip
+// duration. ComfyUI's upload endpoint accepts audio under the same form key.
+export function soundBlob(value, seconds) {
+  const bad = 'Choose a short audio file or make the voice again.'
+  const frames = (seconds * 16 + 1) * 3000
+  if (typeof value !== 'string' || value.length > 1_400_000) throw Error(bad)
+  const match = /^data:audio\/wav;base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value)
+  if (!match) throw Error(bad)
+  const data = Buffer.from(match[1], 'base64')
+  if (data.length !== 44 + frames * 4 || data.toString('ascii', 0, 4) !== 'RIFF' ||
+    data.readUInt32LE(4) !== data.length - 8 || data.toString('ascii', 8, 16) !== 'WAVEfmt ' ||
+    data.readUInt32LE(16) !== 16 || data.readUInt16LE(20) !== 1 || data.readUInt16LE(22) !== 2 ||
+    data.readUInt32LE(24) !== 48000 || data.readUInt32LE(28) !== 192000 ||
+    data.readUInt16LE(32) !== 4 || data.readUInt16LE(34) !== 16 ||
+    data.toString('ascii', 36, 40) !== 'data' || data.readUInt32LE(40) !== frames * 4)
+    throw Error(bad)
+  const body = new FormData()
+  body.append('image', new Blob([data], { type: 'audio/wav' }), randomUUID() + '.wav')
+  return body
+}

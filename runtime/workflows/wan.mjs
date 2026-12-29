@@ -6,7 +6,8 @@ import { comfyOrigin as base, json, request } from '../transport.mjs'
 import manifest from './wan.files.json' with { type: 'json' }
 import compact from './wan-compact.files.json' with { type: 'json' }
 import graph from './wan.json' with { type: 'json' }
-import { frameBlob, readVideo } from './video-io.mjs'
+import { frameBlob, readVideo, soundBlob } from './video-io.mjs'
+import { capabilities, checkControls, firstFrame, fps, timedPictures } from './wan-frames.mjs'
 
 export const wan = {
   ...manifest,
@@ -38,12 +39,12 @@ function check(input) {
     throw Error(message)
   if (input.images !== undefined && (!Array.isArray(input.images) || input.images.length > 1))
     throw Error('Add at most one starting picture.')
+  checkControls(input)
 }
 // This GGUF has a 16-channel Wan 2.1 input and no VACE patch weight.
 // Keep text-only jobs off the reference encoder entirely. For a still, use
 // the Wan-compatible first-frame mask exposed by the separate ComfyUI server.
 const blankVideo = 'EmptyHunyuanLatentVideo'
-const firstFrame = 'CosmosPredict2ImageToVideoLatent'
 const noPicture = 'Update ComfyUI to use a starting picture, or remove the picture and try again.'
 function compactGraph(prompt, uploaded) {
   const { width, height, length, batch_size, vae, positive, negative } = prompt['109'].inputs
@@ -59,13 +60,14 @@ function compactGraph(prompt, uploaded) {
   }
 }
 
-export function composeWan(input, uploaded, platform = process.platform, variant = 'standard') {
+export function composeWan(input, uploaded, platform = process.platform, variant = 'standard', files = {}) {
   check(input)
   const prompt = structuredClone(graph)
   const [width, height] = sizes[input.ratio]
-  Object.assign(prompt['109'].inputs, { width, height, length: input.seconds * 16 + 1 })
-  prompt['108'].inputs.seed = input.seed
-  prompt['105'].inputs.text = input.prompt.trim()
+  Object.assign(prompt['109'].inputs, { width, height, length: input.seconds * fps + 1 })
+  Object.assign(prompt['108'].inputs, { seed: input.seed, steps: input.steps ?? 22, cfg: input.guidance ?? 5 })
+  prompt['105'].inputs.text = [input.prompt.trim(), input.motion?.trim()].filter(Boolean).join('\n')
+  if (input.avoid?.trim()) prompt['107'].inputs.text = input.avoid.trim()
   if (uploaded) prompt['73'].inputs.image = uploaded
   else {
     delete prompt['73']
@@ -81,12 +83,18 @@ export function composeWan(input, uploaded, platform = process.platform, variant
     }
     prompt['114'].inputs.vae_name = compactWan.files[2].name
   } else if (platform === 'darwin') prompt['127'].inputs.device = 'cpu'
+  if (input.keyframes) timedPictures(prompt, input.keyframes, files.frames, variant === 'compact')
+  if (input.audio !== undefined) {
+    if (!files.audio) throw Error('Choose the soundtrack again.')
+    prompt['130'] = { class_type: 'LoadAudio', inputs: { audio: files.audio } }
+    prompt['68'].inputs.audio = ['130', 0]
+  }
   return prompt
 }
 const options = (spec) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options || [])
-async function compactLoaders(call, vaeNames) {
-  const [model, text, empty, decoder, start] = await Promise.all(
-    ['UnetLoaderGGUF', 'CLIPLoaderGGUF', blankVideo, 'VAEDecodeTiled', firstFrame].map(
+async function compactLoaders(call, vaeNames, start) {
+  const [model, text, empty, decoder] = await Promise.all(
+    ['UnetLoaderGGUF', 'CLIPLoaderGGUF', blankVideo, 'VAEDecodeTiled'].map(
       async (name) => (await call(base + '/object_info/' + name, {}, 3500).catch(() => null))?.[name],
     ),
   )
@@ -124,14 +132,16 @@ export async function inspectWan(hw, call = request) {
   }
   if (!hw.comfy) return { ...result, reason: 'Open ComfyUI and check again.' }
   const classes = [...new Set(Object.values(graph).map((node) => node.class_type))]
-  const nodes = Object.fromEntries(
+  const extra = [firstFrame, 'ImageFromBatch', 'ImageBatch', 'ImageScale', 'EmptyImage', 'ImageToMask', 'LoadAudio']
+  const definitions = Object.fromEntries(
     await Promise.all(
-      classes.map(async (name) => {
+      [...classes, ...extra].map(async (name) => {
         const data = await call(base + '/object_info/' + name, {}, 7000).catch(() => null)
-        return [name, data?.[name]?.input?.required]
+        return [name, data?.[name]]
       }),
     ),
   )
+  const nodes = Object.fromEntries(classes.map((name) => [name, definitions[name]?.input?.required]))
   const unsupported = { ...result, reason: 'Update ComfyUI to add support for this video model, then restart it.' }
   const standardOnly = ['WanVaceToVideo', 'TrimVideoLatent', 'VAEDecode', 'UNETLoader', 'CLIPLoader']
   if (classes.some((name) => !standardOnly.includes(name) && !nodes[name])) return unsupported
@@ -145,10 +155,12 @@ export async function inspectWan(hw, call = request) {
   }
   // Prefer installed standard weights. A compact setup needs no VACE-specific nodes.
   if (!result.installed) {
-    const compact = await compactLoaders(call, nodes.VAELoader.vae_name)
+    const compact = await compactLoaders(call, nodes.VAELoader.vae_name, definitions[firstFrame])
     if (!compact && !standard) return unsupported
     if (compact) Object.assign(result, compact)
   }
+  const schemas = Object.fromEntries(Object.entries(definitions).map(([name, node]) => [name, node?.input]))
+  Object.assign(result, capabilities(schemas, result.variant === 'compact'), { supportsControls: true })
   const fits = hw.unified ? hw.memoryGB >= 24 : hw.memoryGB >= 16 && hw.vramGB >= 12
   const needed = Math.ceil(result.gb) + 1
   const room = Number.isFinite(hw.diskGB) && hw.diskGB >= needed
@@ -196,10 +208,12 @@ export function createWan({
       return { state: 'completed', video: await read(file) }
     }
     if (!['inspect', 'submit', 'install'].includes(input.action)) throw Error('Choose a video action.')
-    let picture
+    let picture, audio, frames
     if (input.action === 'submit') {
       check(input)
       if (input.images?.length) picture = frameBlob(input.images[0])
+      if (input.keyframes) frames = input.keyframes.map((frame) => frameBlob(frame.image))
+      if (input.audio !== undefined) audio = soundBlob(input.audio, input.seconds)
     }
     const { directory, result } = await context.status()
     const report = await inspect(result, call)
@@ -229,6 +243,8 @@ export function createWan({
     }
     if (!report.ready) throw Error(report.reason)
     if (picture && report.supportsReference === false) throw Error(noPicture)
+    if (frames && !report.supportsKeyframes) throw Error('Update ComfyUI or remove the timed pictures.')
+    if (audio && !report.supportsAudio) throw Error('Update ComfyUI or choose a silent clip.')
     const queue = await call(base + '/queue')
     if (
       !Array.isArray(queue.queue_running) ||
@@ -237,12 +253,17 @@ export function createWan({
       queue.queue_pending.length
     )
       throw Error('Wait for the current job to finish before making a clip.')
-    let uploaded
-    if (picture) {
-      uploaded = (await call(base + '/upload/image', { method: 'POST', body: picture })).name
-      if (!uploaded) throw Error('Choose the reference picture again.')
+    async function upload(body) {
+      const { name } = await call(base + '/upload/image', { method: 'POST', body })
+      if (typeof name !== 'string' || !/^[\w -]+\.(png|jpeg|webp|wav)$/.test(name))
+        throw Error('Choose the file again and retry.')
+      return name
     }
-    const prompt = composeWan(input, uploaded, process.platform, report.variant)
+    const uploaded = picture && await upload(picture)
+    const files = { frames: [] }
+    for (const body of frames || []) files.frames.push(await upload(body))
+    if (audio) files.audio = await upload(audio)
+    const prompt = composeWan(input, uploaded, process.platform, report.variant, files)
     const answer = await call(base + '/prompt', json({ prompt }))
     if (typeof answer.prompt_id !== 'string' || !/^[\w-]{1,128}$/.test(answer.prompt_id))
       throw Error('The video service did not accept the clip. Update ComfyUI and try again.')
