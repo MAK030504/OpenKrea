@@ -190,8 +190,9 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       await saveRecording(ctx, captured, 'Speech-' + Date.now() + '.wav')
       if (!signal.aborted && audio === captured) status.textContent = 'Saved in Files.'
     } catch {
-      if (!signal.aborted) $('keepSpeech').disabled = false
-      toast('Storage full. Download your speech instead.')
+      if (signal.aborted) return
+      $('keepSpeech').disabled = false
+      toast('Could not save in Files. Check browser storage or download your speech.')
     }
   }
   player.onplay = () => { pauseSample(); original.pause() }

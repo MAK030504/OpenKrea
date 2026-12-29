@@ -44,11 +44,14 @@ export function audioEditor(ctx, host, reveal, mix) {
     transcript = $('localTranscript').querySelector('textarea'),
     controls = host.querySelectorAll('.soundActions button, #transcribeSelection'),
     status = $('soundStatus')
-  let transcribing, transcriptRange, source, wave,
+  let transcribing, applying, transcriptRange, source, wave,
     url,
     revision = 0
   function stop() {
     revision++
+    if (transcribing) note('Stopped transcription.')
+    else if (applying) note('Stopped applying the effect.')
+    applying = false
     transcribing?.abort()
     wave?.pause()
     player.pause()
@@ -81,6 +84,10 @@ export function audioEditor(ctx, host, reveal, mix) {
   async function load(file, restoring = false) {
     if (!file || signal.aborted) return
     reveal(restoring)
+    if (file.size > 40000000) {
+      if (restoring) throw Error('This saved recording exceeds the 40 MB limit.')
+      return note('Choose a file up to 40 MB. The new file was not loaded.')
+    }
     stop()
     for (const button of controls) button.disabled = true
     transcript.value = ''
@@ -90,7 +97,6 @@ export function audioEditor(ctx, host, reveal, mix) {
     wave?.destroy()
     wave = undefined
     $('startAt').value = $('endAt').value = '0'
-    if (file.size > 40000000) return note('Use a file under 40 MB.')
     note('Reading audio…')
     wave = WaveSurfer.create({
       container: $('waves'),
@@ -158,9 +164,9 @@ export function audioEditor(ctx, host, reveal, mix) {
   }
   function action(id, fn) {
     $(id).onclick = async () => {
+      stop()
+      const version = revision
       try {
-        stop()
-        const version = revision
         const from = $('startAt').valueAsNumber,
           to = $('endAt').valueAsNumber
         let buffer = wave.getDecodedData()
@@ -175,6 +181,7 @@ export function audioEditor(ctx, host, reveal, mix) {
         const gain = +$('gain').value / 100,
           fade = $('fade').checked
         if (effects) {
+          applying = true
           note('Applying effect…')
           buffer = await applyEffect(
             buffer,
@@ -184,11 +191,15 @@ export function audioEditor(ctx, host, reveal, mix) {
             +$('effectMix').value / 100,
           )
           if (signal.aborted || revision !== version) return
+          applying = false
         }
         note('')
         await fn(wav(buffer, effects ? 0 : from, effects ? buffer.duration : to, gain, fade))
       } catch (error) {
-        note(error.message)
+        if (version === revision) {
+          applying = false
+          note(error.message)
+        }
       }
     }
   }
@@ -229,7 +240,7 @@ export function audioEditor(ctx, host, reveal, mix) {
     try {
       await saveRecording(ctx, textFile(), 'Transcript-' + Date.now() + '.txt')
       note('Saved the transcript in Files.')
-    } catch { note('Storage full. Download the transcript instead.') }
+    } catch { note('Could not save the transcript. Check browser storage or download the text.') }
   }
   $('voiceTranscript').onclick = () => {
     if (transcript.value.length > 1200) return note('Shorten the script to 1,200 characters first.')
@@ -250,7 +261,7 @@ export function audioEditor(ctx, host, reveal, mix) {
       await saveRecording(ctx, blob, 'Selection-' + Date.now() + '.wav')
       note('Saved in Files.')
     } catch {
-      note('Storage full. Export the WAV instead.')
+      note('Could not save the selection. Check browser storage or export the WAV.')
     }
   })
   signal.addEventListener(
