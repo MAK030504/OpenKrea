@@ -1,0 +1,33 @@
+import { test, expect } from '@playwright/test'
+
+for (const width of [390, 1440]) {
+  test('compare costs and open only compatible models at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('./#models')
+    await page.getByLabel('Model cost').selectOption('local')
+    await page.getByLabel('Output type').selectOption('video')
+    await expect(page.locator('.modelTile')).toHaveCount(1)
+    await page.locator('.modelTile').click()
+    await expect(page.locator('dialog.localClip')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.goto('./#image?setup=manual')
+    await page.locator('#modelCosts summary').click()
+    await expect(page.locator('#modelCosts')).toContainText('no provider fee')
+    await page.locator('#friendlyModel').selectOption('fal')
+    await page.locator('[data-rate]').fill('0.05')
+    await page.locator('[data-quantity]').fill('4')
+    await expect(page.locator('#modelCosts output')).toContainText('$0.20')
+    await page.locator('#friendlyModel').selectOption('replicate')
+    await expect(page.locator('[data-rate]')).toHaveValue('')
+    await page.locator('#friendlyModel').selectOption('fal')
+    await expect(page.locator('[data-rate]')).toHaveValue('0.05')
+    await page.locator('#friendlyModel').selectOption('pixel')
+    await expect(page.locator('[data-rate]')).toBeHidden()
+    await page.locator('#useModel').click()
+    await page.locator('#moreSettings').click()
+    await expect(page.locator('#imageFinish')).toBeHidden()
+    await expect(page.locator('#imageQuality')).toBeHidden()
+    await expect(page.locator('#pickRef')).toBeDisabled()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  })
+}

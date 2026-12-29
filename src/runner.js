@@ -1,3 +1,4 @@
+import { imageCharge, recordTime } from './tools/model-catalog.js'
 import { automaticModel, launcherSession, localEdge, localName } from './tools/model-choice.js'
 import { modelGuide } from './tools/model-guide.js'
 import { hostedImages, reviewHosted, rateLabel } from './tools/hosted-images.js'
@@ -352,7 +353,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $('auto').checked = false
     redraw()
     requestedCheckpoint = file
-    $('provider').value = provider || (active === 'browser' ? 'comfyui' : active)
+    $('provider').value = provider === 'pixel' ? 'browser' : provider || (active === 'browser' ? 'comfyui' : active)
     guide.open(provider, file)
   }
   $('engine').onclick = $('connect').onclick = () => openSettings()
@@ -377,8 +378,16 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $('charge').textContent =
       'Your prompt will be sent to ' +
       names[active] +
-      ' using your provider account. The canvas stays local. Check your plan for the price.'
+      ' using your provider account. The canvas stays local. ' + imageCharge(active)
     $('bill').showModal()
+    if (active === 'fal' && status?.graphPricing) {
+      const snapshot = reviewed
+      request('media', { workflow: true, action: 'rate', kind: 'schnell', endpoint: 'fal-ai/flux/schnell' })
+        .then(rate => {
+          if (reviewed === snapshot)
+            $('charge').textContent = 'Only your prompt goes to fal. ' + rateLabel(rate)
+        }).catch(() => { /* Keep the plan estimate visible if rates are unavailable. */ })
+    }
   }
   $('confirm').onclick = () => {
     const approved = reviewed
@@ -419,7 +428,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     liveRequest = requestController
     $('stopRedraw').hidden = !requestController
     try {
+      const began = performance.now()
       const result = await request('generate', data, requestController?.signal)
+      if (data.provider !== 'comfyui') recordTime(data.provider, performance.now() - began)
       const image = await decode(result.image)
       requestController?.signal.throwIfAborted()
       if (
@@ -543,6 +554,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     width,
     height,
     quality,
+    steps,
     signal,
   }) => {
     signal?.throwIfAborted()
@@ -563,6 +575,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
           strength,
           seed,
           width,
+          steps,
           quality: model === 'Z-Image Turbo' && quality === 'full' ? 'full' : undefined,
           height,
         },

@@ -1,3 +1,5 @@
+import { recordTime } from './model-catalog.js'
+import { localModels } from './model-choice.js'
 import {
   ArrowUp,
   ChevronDown,
@@ -91,6 +93,9 @@ export function imageView({
             <option value="768">Full · 768 px</option>
             <option value="1024">Full · 1024 px</option>
           </select></label>
+          <label id="finishControl" hidden>Rendering<select id="imageFinish">
+            <option value="22">Standard</option><option value="12">Quick draft</option><option value="32">More detail</option>
+          </select></label>
           <label>Variations<select id="imageCount">${options([1, 2, 3, 4])}</select></label>
           <label>Seed<input id="imageSeed" type="number" min="0" max="2147483647" placeholder="Random"></label>
           <button id="randomSeed" title="Shuffle seed">${ico(Dices)}</button>
@@ -110,6 +115,9 @@ export function imageView({
   const local = () => runner.mode() === 'comfyui'
   const cloud = () => !local() && runner.mode() !== 'browser'
   const turbo = () => local() && runner.checkpoint() === 'Z-Image Turbo'
+  state.finish ??= '22'
+  const classic = () => local() && localModels.some(m =>
+    ['sdxl', 'sd15'].includes(m.id) && m.file === runner.checkpoint())
   const fullSize = () => turbo() && ['768', '1024'].includes(state.quality)
   const size = () =>
     pixel()
@@ -147,6 +155,7 @@ export function imageView({
       state.aspect = $('imageAspect').value = recipe.aspect || '1:1'
       state.quality = $('imageQuality').value = recipe.quality || '512'
       state.count = $('imageCount').value = '1'
+      state.finish = $('imageFinish').value = String(recipe.steps ?? 22)
       if (recipe.referenceCount) {
         state.mix = $('referenceMix').value = String(recipe.mix)
         state.redraw = $('referenceStrength').value = String(recipe.redraw)
@@ -173,6 +182,7 @@ export function imageView({
         state.aspect !== (recipe.aspect || '1:1') ||
         state.quality !== (recipe.quality || '512') ||
         state.count !== '1' ||
+        (classic() && +state.finish !== (recipe.steps ?? 22)) ||
         (refs.length && (+state.mix !== recipe.mix || +state.redraw !== recipe.redraw))
       )
         return toast('Settings changed. Review the draft before generating.')
@@ -254,6 +264,8 @@ export function imageView({
     $('blendControl').hidden = state.refs.length < 2
     $('imageAspect').disabled = cloud() || pixel()
     $('qualityControl').hidden = !turbo()
+    $('finishControl').hidden = !classic()
+    $('imageFinish').disabled = busy || !classic()
     $('imageQuality').disabled = busy
     $('moreSettings').disabled = cloud()
     $('imageStyle').disabled = pixel()
@@ -341,6 +353,7 @@ export function imageView({
     imageSeed: 'seed',
     imageCount: 'count',
     imageQuality: 'quality',
+    imageFinish: 'finish',
     referenceMix: 'mix',
     referenceStrength: 'redraw',
   })) {
@@ -407,6 +420,7 @@ export function imageView({
       const initial = readSeed()
       const quality = turbo() ? state.quality : undefined
       const data = { prompt, ...size() }
+      if (classic() && state.finish !== '22') data.steps = +state.finish
       if (fullSize()) data.quality = 'full'
       if (withImage) {
         // Decoding and resampling the same references can round colors differently
@@ -427,6 +441,7 @@ export function imageView({
           throw Error('The model changed. Select the original model to continue.')
         const seed = (initial + i) % 2147483648
         $('job').textContent = 'Generating ' + (i + 1) + ' of ' + count + ' · Seed ' + seed
+        const began = performance.now()
         const image = sprite
           ? await drawSprite({
               prompt,
@@ -439,6 +454,8 @@ export function imageView({
             })
           : await runner.local({ ...data, seed, signal: batch.signal })
         batch.signal.throwIfAborted()
+        recordTime(sprite ? 'pixel' : localModels.find(m => m.file === generationContext.checkpoint)?.id,
+          performance.now() - began)
         const recipe = {
           ...group,
           draft,
@@ -447,6 +464,7 @@ export function imageView({
           aspect,
           pixel: sprite,
           quality,
+          ...(data.steps && { steps: data.steps }),
           model,
           referenceCount,
           mix,

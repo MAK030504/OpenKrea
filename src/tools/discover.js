@@ -1,10 +1,11 @@
+import { modelIndex } from './model-catalog.js'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bot, Search } from 'lucide'
 import { hostedImages } from './hosted-images.js'
 import { photos } from '../photos.js'
 
 // Every entry opens a configured studio route. Choosing a model never submits a job.
 export const catalog = [
-  ['Z-Image Turbo', 'image', 'ComfyUI', 'Free · Local · 512 px', 9, 'comfyui', 'Z-Image Turbo'],
+  ['Z-Image Turbo', 'image', 'ComfyUI', 'Local · Text or reference', 9, 'comfyui', 'Z-Image Turbo'],
   [
     'SDXL Base 1.0',
     'image',
@@ -168,7 +169,10 @@ export function discover({ screen, $, ico, openTool, state }) {
   const toolbar = document.createElement('div')
   toolbar.className = 'modelSearch'
   toolbar.innerHTML = `<label>${ico(Search)}<input type="search" aria-label="Search models" placeholder="Search models"></label>
-    <select aria-label="Model provider"><option value="">All providers</option><option>Browser</option><option>ComfyUI</option><option>fal</option><option>Replicate</option><option>ImagineArt</option></select>`
+    <select aria-label="Model provider"><option value="">All providers</option><option>Browser</option><option>ComfyUI</option><option>fal</option><option>Replicate</option><option>ImagineArt</option></select>
+    <select aria-label="Output type"><option value="">All outputs</option><option value="image">Images</option><option value="video">Video</option><option value="speech">Speech</option><option value="mesh">3D</option></select>
+    <select aria-label="Model cost"><option value="">All costs</option><option value="local">No provider fee</option><option value="paid">Paid with key</option></select>
+    <a href="#models">All models ↗</a>`
   shelves.append(toolbar)
   const videos = shelf('Try video models', 'video models')
   const images = shelf('Explore image models', 'image models')
@@ -176,25 +180,48 @@ export function discover({ screen, $, ico, openTool, state }) {
   const empty = document.createElement('p')
   empty.textContent = 'No matching models. Try another name or provider.'
   shelves.append(empty)
-  const input = toolbar.querySelector('input'),
-    provider = toolbar.querySelector('select')
+  const input = toolbar.querySelector('input')
+  const [provider, output, cost] = toolbar.querySelectorAll('select')
+  const complete = location.hash === '#models'
+  const extra = [
+    ['Mini Pixel Art', 'image', 'Browser', 'Text to icon', 6, 'pixel'],
+    ['Wan 2.1 VACE', 'video', 'ComfyUI', 'Text or reference to video', 4],
+  ]
+  const search = modelIndex([...catalog, ...extra])
+  if (complete) {
+    toolbar.querySelector('a').href = '#home'
+    toolbar.querySelector('a').textContent = 'Home'
+    requestAnimationFrame(() => {
+      if (toolbar.isConnected) {
+        toolbar.scrollIntoView({ block: 'start' })
+        input.focus({ preventScroll: true })
+      }
+    })
+  }
   function filter() {
     const term = input.value.trim().toLowerCase()
     for (const group of [videos, images, rest]) group.replaceChildren()
-    for (const [model, route, host, caption, photo, engine, checkpoint] of catalog) {
-      if (provider.value && provider.value !== host) continue
-      if (![model, host, caption].join(' ').toLowerCase().includes(term)) continue
+    const all = complete || term || output.value || cost.value
+    for (const { entry, info, local } of search({
+      term, host: provider.value, kind: output.value, cost: cost.value,
+    })) {
+      if (!all && extra.includes(entry)) continue
+      const [model, route, host, caption, photo, engine, checkpoint] = entry
       const card = document.createElement('button')
       card.className = 'modelTile'
-      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
+      card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host} · ${local ? 'No provider fee' : 'Paid with key'}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
+      const spec = document.createElement('small')
+      spec.textContent = info
+      card.append(spec)
       card.onclick = () => {
+        if (route === 'video') return openTool('video', { localClip: true })
         if (route === 'speech' && host === 'fal') location.hash = 'speech?provider=fal'
         else openTool(route, { engine, checkpoint, compose: true })
       }
       const list =
         route === 'image'
           ? images
-          : ['film', 'animate', 'recast', 'lipsync'].includes(route)
+          : ['film', 'animate', 'recast', 'lipsync', 'video'].includes(route)
             ? videos
             : rest
       list.append(card)
@@ -203,6 +230,6 @@ export function discover({ screen, $, ico, openTool, state }) {
       shelf.parentElement.hidden = !shelf.childElementCount
     empty.hidden = !!screen.querySelector('.modelTile')
   }
-  input.oninput = provider.onchange = filter
+  input.oninput = provider.onchange = output.onchange = cost.onchange = filter
   filter()
 }

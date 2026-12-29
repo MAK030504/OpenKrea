@@ -1,3 +1,4 @@
+import { modelDescription, planReview } from './model-catalog.js'
 import {
   automaticModel,
   fits,
@@ -112,6 +113,11 @@ export function modelGuide({
             : 'Run this image model on your computer without provider charges.'
     $('modelSummary').textContent =
       summary + (local?.license === 'OpenRAIL' ? ' Its OpenRAIL license restricts some uses.' : '')
+    $('modelSpec').textContent = modelDescription(local?.id || choice || 'browser')
+    const reviewBox = $('modelCosts')
+    reviewBox.querySelector('[data-paid]').hidden = !paid
+    reviewBox.querySelector('[data-local]').hidden = paid
+    if (paid) planReview(reviewBox, choice)
     $('quickPixel').hidden = !automatic || !!(local && ready)
     $('quickPixel').onclick = () => choose('pixel')
     $('useModel').hidden = !ready

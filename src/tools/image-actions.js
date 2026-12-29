@@ -61,6 +61,7 @@ function settings(recipe) {
     aspect: recipe.aspect ?? null,
     seed: recipe.seed ?? null,
     quality: recipe.quality ?? null,
+    ...(recipe.steps && { steps: recipe.steps }),
     referenceCount: recipe.referenceCount,
     mix: recipe.mix ?? null,
     redraw: recipe.redraw ?? null,
@@ -82,6 +83,11 @@ export async function readSettings(file) {
     throw error
   }
   const names = Object.keys(settings({}))
+  if (Object.hasOwn(p || {}, 'steps')) {
+    if (!['SDXL Base', 'Stable Diffusion 1.5'].includes(p.model) || ![12, 32].includes(p.steps))
+      throw error
+    names.push('steps')
+  }
   if (
     p?.format !== format ||
     Object.keys(p).length !== names.length ||

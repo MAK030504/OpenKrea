@@ -20,7 +20,7 @@ async function referenceFrame(src) {
 // Keep only a runner-issued job handle across reloads. Reference images and
 // prompt drafts remain in memory and are only sent on an explicit Generate.
 export function localVideo(
-  { $, runner, signal, state, assets, upload, save, openVideo, db, screen },
+  { $, runner, signal, state, assets, upload, save, openVideo, db, screen, routeData },
   { menu, prompt },
 ) {
   const modelButton = document.createElement('button')
@@ -343,6 +343,7 @@ export function localVideo(
     inspect()
   }
   if (menu) modelButton.onclick = $('localVideo').onclick = open
+  if (menu && routeData?.localClip) open()
   return async (source) => {
     const frame = await referenceFrame(source)
     if (signal.aborted) return

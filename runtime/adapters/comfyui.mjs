@@ -21,7 +21,10 @@ export function graph(input, uploaded, region) {
   return maskedGraph(imageGraph(input, uploaded), region);
 }
 
-function imageGraph({ model, prompt, width, height, seed, strength, quality }, uploaded) {
+function imageGraph({ model, prompt, width, height, seed, strength, quality, steps }, uploaded) {
+  if (steps !== undefined && (![12, 32].includes(steps) ||
+      !['sd_xl_base_1.0.safetensors', 'v1-5-pruned-emaonly.safetensors'].includes(model)))
+    throw Error('Choose standard rendering for this model.');
   if(model===zImage.name) return composeZImage({prompt,width,height,seed,strength,quality},uploaded);
   const node = (class_type, inputs) => ({ class_type, inputs });
   const max = model === 'v1-5-pruned-emaonly.safetensors' ? 512 : 1024;
@@ -41,7 +44,7 @@ function imageGraph({ model, prompt, width, height, seed, strength, quality }, u
     5: node('KSampler', {
       model: ['1',0], positive: ['2',0], negative: ['3',0], latent_image: ['4',0],
       seed: Number.isSafeInteger(seed) && seed >= 0 ? seed : randomInt(2 ** 31),
-      steps: 22, cfg: 7, sampler_name: 'euler', scheduler: 'normal',
+      steps: steps ?? 22, cfg: 7, sampler_name: 'euler', scheduler: 'normal',
       denoise: uploaded ? Math.min(1, Math.max(0.01, Number.isFinite(strength) ? strength : 0.65)) : 1
     }),
     6: node('VAEDecode', { samples: ['5',0], vae: ['1',2] }),

@@ -2951,3 +2951,39 @@ body[data-tool='train'] .trainActions .learnTraining {
 .emptyGraph:hover span {
   background: #333;
 }
+
+.modelSearch a {
+  color: #cad8ff;
+  font-size: 13px;
+  padding: 8px;
+}
+.modelTile small:last-child {
+  color: #b9bec9;
+  font-size: 12px;
+  line-height: 1.45;
+  min-height: 36px;
+}
+#modelCosts {
+  margin: 8px 0 14px;
+  font-size: 13px;
+  color: #d0d3df;
+}
+#modelCosts summary {
+  cursor: pointer;
+  color: #cad8ff;
+}
+#modelCosts label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#modelCosts input {
+  width: min(100%, 110px);
+}
+#modelCosts output {
+  display: block;
+  line-height: 1.5;
+}

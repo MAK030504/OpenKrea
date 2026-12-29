@@ -232,6 +232,18 @@
           <small id="modelConnection" role="status">Browser ready</small>
           <h3 id="guidedName">Browser filters</h3>
           <p id="modelSummary"></p>
+          <p id="modelSpec"></p>
+          <details id="modelCosts">
+            <summary>Compare costs</summary>
+            <p>Browser tools and local models have no provider fee. Downloads use storage and internet data. Paid models use your own account and its rates.</p>
+            <p data-local>Choose a paid model above to estimate your spend. Selecting one never sends a request.</p>
+            <div data-paid hidden>
+              <label>Your USD per image<input data-rate type="number" step="any" min="0" inputmode="decimal"></label>
+              <label>Images to budget for<input data-quantity type="number" min="1" max="1000" value="1"></label>
+              <output aria-live="polite"></output>
+              <p>This is a planning estimate. Each paid image needs separate approval. Rates stay in this tab.</p>
+            </div>
+          </details>
           <button id="useModel" class="primary"></button>
           <button id="checkModel" hidden>Check again</button>
           <button id="quickPixel" hidden>Try pixel art · 16 × 16 · 36 MB</button>
