@@ -1,8 +1,10 @@
-import { get, set } from 'idb-keyval'
+import { get, keys, set } from 'idb-keyval'
 import { buildRelief, exportMesh } from './relief.js'
 import { buildHull } from './mesh-hull.js'
 import { loadImage, surface } from './references.js'
-import { sceneHistory } from './scene-history.js'
+import { editHistory } from './edit-history.js'
+import { studioShortcuts } from './studio-shortcuts.js'
+import { saveView } from './save-view.js'
 
 const projectKey = 'mesh-project-v1'
 const linked = (id) => 'mesh-layer-v1-' + id
@@ -31,26 +33,63 @@ export const surfaceControls = `
   <label>Rotate model<input type="range" min="-180" max="180" value="0" id="meshAngle"></label>
 `
 
+// Persist one copy of each input, including views shared by multiple edits.
+function archive({ states, index }) {
+  const images = new Map()
+  function reference(source) {
+    if (!source) return null
+    if (!images.has(source)) images.set(source, { source })
+    return images.get(source)
+  }
+  return {
+    index,
+    states: states.map(({ front, right, top, ...data }) => ({
+      ...data, front: reference(front), right: reference(right), top: reference(top),
+    })),
+  }
+}
+function reopen(value, paid) {
+  // Older projects stored a single editable document.
+  if (!value.states) return { states: [{ ...value, paid }], index: 0 }
+  return {
+    index: value.index,
+    states: value.states.map(({ front, right, top, ...data }) => ({
+      ...data, paid, front: front.source, right: right?.source, top: top?.source,
+    })),
+  }
+}
+
 export async function meshEditor({
   $, screen, db, params, src, signal, camera, controls, scene, renderer, redraw, orbit,
-  compare, assets, upload, save, keep, go, place, toast, openAsset, sendPrompt,
+  compare, assets, upload, save, allFiles, filesReady, storeFiles, go, place, toast, openAsset, sendPrompt,
 }) {
   const host = screen.querySelector('.meshEntry')
   const info = $('meshInfo')
   const downloads = host.querySelectorAll('[data-export-mesh]')
+  let doc, model
   const fields = () => Object.fromEntries(settings.map((id) => [id, $(id).value]))
   const view = () => ({
     eye: camera.position.toArray(),
-    target: controls?.target.toArray() || origin.target,
-    orbiting: !!controls?.enabled,
+    target: controls?.target.toArray() || doc.target,
+    orbiting: controls?.enabled ?? !!doc.orbiting,
+    views: $('meshViews').open,
   })
-  let doc, model, history
+  const history = editHistory(32)
+  function capture() {
+    const stack = history.snapshot()
+    stack.states[stack.index] = { ...doc, ...view(), ...fields() }
+    return archive(stack)
+  }
+  function buttons() {
+    $('meshUndo').disabled = !history.hasUndo()
+    $('meshRedo').disabled = !history.hasRedo()
+  }
   let images = new Map()
   let layerId = null
   function prompt() {
     $('meshSubmit').textContent = $('toMesh').value.trim()
       ? 'Open in Image'
-      : doc?.paid && doc.picked ? 'Review TRELLIS · Paid' : 'Upload an image'
+      : doc?.paid && doc.picked ? 'Review TRELLIS · Paid' : 'Choose a photo'
   }
   function appearance() {
     const mesh = model.mesh
@@ -66,6 +105,7 @@ export async function meshEditor({
     $('depth').min = doc.solid ? 1 : -100
     for (const id of settings) $(id).value = doc[id]
     $('meshBefore').src = doc.front
+    $('meshViews').open = !!doc.views
     $('meshCutoff').disabled = !doc.solid
     $('meshSolid').setAttribute('aria-pressed', !!doc.solid && !doc.right)
     $('meshFlat').setAttribute('aria-pressed', !doc.solid)
@@ -83,6 +123,10 @@ export async function meshEditor({
     camera.position.fromArray(doc.eye)
     controls?.target.fromArray(doc.target)
     controls?.update()
+    // Keep the stored camera pose after OrbitControls converts to spherical
+    // coordinates. A GLB also needs a camera when WebGL is unavailable.
+    camera.position.fromArray(doc.eye)
+    camera.lookAt(...doc.target)
     orbit(!!doc.orbiting)
     appearance()
     const image = images.get(doc.front)
@@ -91,6 +135,7 @@ export async function meshEditor({
     for (const button of downloads) button.disabled = false
   }
   async function show(next, remember = true) {
+    if (signal.aborted) return
     host.inert = true
     try {
       if (!model || rebuild.some((key) => next[key] !== doc[key])) {
@@ -115,7 +160,9 @@ export async function meshEditor({
       }
       doc = next
       sync()
-      if (remember) history?.remember()
+      if (remember) history.push(doc)
+      buttons()
+      return true
     } catch (e) {
       if (signal.aborted) return
       if (doc) sync()
@@ -124,57 +171,96 @@ export async function meshEditor({
       host.inert = false
     }
   }
-  const edit = (patch) => show({ ...doc, ...view(), ...fields(), ...patch })
+  function edit(patch) {
+    if (signal.aborted || host.inert) return
+    const next = { ...doc, ...view(), ...fields(), ...patch }
+    const changed = Object.keys(next).some(key => Array.isArray(next[key])
+      ? next[key].some((value, i) => value !== doc[key][i])
+      : next[key] !== doc[key])
+    if (changed) return show(next)
+  }
   const front = (source) => edit({ front: source, picked: true, right: null, top: null, solid: false })
   const solid = (patch) => edit({
-    solid: true, depth: Math.max(1, +$('depth').value) || 45, orbiting: true, ...patch,
+    solid: true, depth: String(Math.max(1, +$('depth').value)), orbiting: true, ...patch,
   })
   const dispose = () => model?.dispose()
   signal.addEventListener('abort', dispose, { once: true })
-  const defaults = { ...origin, ...fields(), ...src }
+  const defaults = { ...origin, ...fields(), ...src, views: false, orbiting: false, solid: false,
+    right: null, top: null }
   host.inert = true
-  let saved
+  let linkedProject
   try {
-    saved = await get(projectKey, db)
+    const saved = await keys(db)
+    if (signal.aborted) return
+    $('meshOpen').hidden = !saved.includes(projectKey)
     const key = params.get('layer')
     if (key && /^[a-f0-9-]{36}$/.test(key)) {
       const linkedDoc = await get(linked(key), db)
       if (linkedDoc) {
+        linkedProject = reopen(linkedDoc, false)
         layerId = key
-        Object.assign(defaults, linkedDoc, { paid: false })
       } else toast('This layer was created in a different browser. Open its source picture here.')
     }
   } catch {
-    toast('Saved projects are unavailable. You can still download the model.')
+    if (!signal.aborted) toast('Saved projects are unavailable. You can still download the model.')
   }
   if (signal.aborted) return
-  await show(defaults, false)
+  if (linkedProject && await show(linkedProject.states[linkedProject.index], false)) {
+    history.resume(linkedProject)
+    buttons()
+  } else {
+    layerId = null
+    if (linkedProject && !signal.aborted) toast('Could not reopen this layer. Choose its source picture again.')
+    if (await show(defaults, false)) history.push(doc)
+  }
   if (signal.aborted || !doc) return
-  history = sceneHistory({
-    signal, read: () => doc, restore: (value) => show(value, false),
-    undo: $('meshUndo'), redo: $('meshRedo'),
-  })
-  $('meshOpen').hidden = !saved
-  $('meshSave').onclick = async () => {
-    const snapshot = { ...doc, ...view(), ...fields() }
+  async function step(action, rollback) {
+    action()
+    if (!await show(history.current(), false)) rollback()
+    if (!signal.aborted) buttons()
+  }
+  $('meshUndo').onclick = () => step(history.undo, history.redo)
+  $('meshRedo').onclick = () => step(history.redo, history.undo)
+  studioShortcuts({ signal, undo: $('meshUndo'), redo: $('meshRedo'), save: $('meshSave') })
+  $('meshSave').onclick = async event => {
+    const button = event.currentTarget
+    button.disabled = true
+    const revision = doc
     try {
-      await set(projectKey, snapshot, db)
-      saved = snapshot
+      await set(projectKey, capture(), db)
       if (!signal.aborted) {
         $('meshOpen').hidden = false
-        info.textContent = 'Project saved in this browser.'
+        if (revision === doc) info.textContent = 'Project saved in this browser.'
+        else toast('Earlier version saved. Save again to keep your latest changes.')
       }
     } catch {
-      toast('Storage is full. Download the mesh before closing.')
+      if (!signal.aborted) toast('Storage is full. Download the mesh before closing.')
+    } finally {
+      button.disabled = false
     }
   }
-  $('meshOpen').onclick = () => show({ ...saved, paid: doc.paid })
+  $('meshOpen').onclick = async () => {
+    host.inert = true
+    try {
+      const stack = reopen(await get(projectKey, db), doc.paid)
+      if (await show(stack.states[stack.index], false)) {
+        history.resume(stack)
+        buttons()
+        info.textContent = 'Saved project restored. ' + info.textContent
+      }
+    } catch {
+      if (!signal.aborted) toast('Could not read the project. Open the source pictures again.')
+    } finally {
+      host.inert = false
+    }
+  }
   for (const id of settings) {
     if (id === 'toMesh') {
       $(id).oninput = prompt
       $(id).onchange = () => {
         doc = { ...doc, toMesh: $(id).value }
-        history.remember()
+        history.push(doc)
+        buttons()
       }
       continue
     }
@@ -213,21 +299,33 @@ export async function meshEditor({
     remove.onclick = () => solid({ [key]: null, top: null })
   }
   $('resetView').onclick = () => edit(origin)
+  if (controls) {
+    $('meshHandle').onclick = () => edit({ orbiting: !controls.enabled })
+    $('meshRotate').onclick = () => {
+      edit({ orbiting: !controls.enabled })
+      $('meshStage').scrollIntoView({ block: 'center' })
+    }
+  }
   controls?.addEventListener('end', () => {
     const { eye, target } = view()
     if ([...eye, ...target].some((v, i) => Math.abs(v - [...doc.eye, ...doc.target][i]) > 1e-6))
       edit({})
   })
-  $('meshStill').onclick = () => {
-    redraw()
-    keep(renderer.domElement.toDataURL(), '3D view')
-    go('files')
+  if (renderer) {
+    saveView({ allFiles, filesReady, storeFiles, signal, go, toast }, $('meshStill'), renderer.domElement, '3D view')
+    $('meshPng').onclick = () => {
+      redraw()
+      renderer.domElement.toBlob(blob => {
+        if (blob) save(blob, 'relief-view.png')
+        else if (!signal.aborted) toast('Could not export the picture. Reset the view and try again.')
+      })
+    }
   }
   if (layerId) $('meshLive').textContent = 'Update Realtime layer'
   $('meshLive').onclick = async () => {
     const key = crypto.randomUUID()
     const background = scene.background
-    const snapshot = { ...doc, ...view(), ...fields() }
+    const snapshot = capture()
     host.inert = true
     try {
       scene.background = null
@@ -251,16 +349,13 @@ export async function meshEditor({
     button.onclick = async () => {
       host.inert = true
       const mesh = model.mesh
-      const wire = mesh.material.wireframe
       try {
         const format = button.dataset.exportMesh
-        mesh.material.wireframe = false
-        const file = await exportMesh(mesh, format)
+        const file = await exportMesh(mesh, format, camera.clone())
         if (!signal.aborted) save(file, (doc.solid ? 'mesh.' : 'relief.') + format.toLowerCase())
       } catch (e) {
         if (!signal.aborted) toast(e.message)
       } finally {
-        mesh.material.wireframe = wire
         host.inert = false
       }
     }

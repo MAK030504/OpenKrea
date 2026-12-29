@@ -16,7 +16,9 @@ export function geometry({
   place,
   upload,
   flatten,
-  keep,
+  allFiles,
+  filesReady,
+  storeFiles,
   signal,
   save,
   toast,
@@ -57,10 +59,10 @@ export function geometry({
         <label>Depth<input id="depth" type="range" min="-100" max="100" value="45"></label>
         <label>Material<select id="material"><option>Textured</option><option>Clay</option><option>Wireframe</option></select></label>
         ${surfaceControls}
-        <div><button id="meshRotate" aria-pressed="false">Rotate view</button><button id="resetView">Reset view</button><button id="meshStill">Save view to Files</button><button id="meshLive">Send to Realtime</button></div>
+        <div><button id="meshRotate" aria-pressed="false">Rotate view</button><button id="resetView">Reset view</button><button id="meshStill">Save view to Files</button><button id="meshPng">Download view as PNG</button><button id="meshLive">Send to Realtime</button></div>
       </div>
       <div><h2>Export <span id="meshMode">3D relief</span></h2>
-        <p>Choose GLB for a textured model with material settings, or STL, PLY and OBJ for geometry. Wireframe affects the preview only. Rotate model changes the file. Rotate view only changes the camera.</p>
+        <p>GLB saves the material or wireframe. FBX saves a solid surface. Both include the camera. STL, PLY and OBJ save the shape only. Rotate model changes the shape’s orientation. Rotate view moves the camera.</p>
         <div>${['GLB', 'OBJ', 'FBX', 'PLY', 'STL'].map((f) => '<button disabled id="' + f.toLowerCase() + '" data-export-mesh="' + f + '">Download ' + f + '</button>').join('')}</div>
         <p id="meshInfo" role="status"></p>
         <button id="trellis">Create a full mesh with TRELLIS · Paid ↗</button>
@@ -71,6 +73,7 @@ export function geometry({
   const holder = $('meshStage')
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100)
+  camera.name = 'Relief view'
   scene.background = new THREE.Color(0xeeeef1)
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9cafa, 1.8))
   const key = new THREE.DirectionalLight(0xfffaf5, 2.1)
@@ -92,9 +95,13 @@ export function geometry({
     controls.maxDistance = 12
     controls.addEventListener('change', redraw)
   } catch {
+    controls?.dispose()
+    controls = undefined
     renderer?.dispose()
     renderer = undefined
+    holder.replaceChildren()
     $('meshLive').disabled =
+      $('meshPng').disabled =
       $('meshStill').disabled =
       $('resetView').disabled =
       $('meshRotate').disabled =
@@ -123,11 +130,6 @@ export function geometry({
         ? 'This preview runs locally. TRELLIS uses only the front image and requires confirmation.'
         : 'Use the slider to compare. A prompt opens Image. After generating, choose 3D in Files.'
   }
-  $('meshHandle').onclick = () => orbit(!controls.enabled)
-  $('meshRotate').onclick = () => {
-    orbit(!controls.enabled)
-    demo.scrollIntoView({ block: 'center' })
-  }
   compare()
   orbit(false)
   const observer = new ResizeObserver(() => {
@@ -149,7 +151,7 @@ export function geometry({
   )
   return meshEditor({
     $, screen, db, params, signal, camera, controls, scene, renderer, redraw, orbit, compare,
-    assets, upload, save, keep, go, place, toast, openAsset, sendPrompt,
+    assets, upload, save, allFiles, filesReady, storeFiles, go, place, toast, openAsset, sendPrompt,
     src: { front: src || flatten().toDataURL(), picked: !!src, paid: meshPage },
   })
 }
