@@ -5,13 +5,13 @@ import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { runner } from '../server.mjs';
-import { recommend, catalog, install } from '../models.mjs';
+import { recommendManual, catalog, install } from '../models.mjs';
 import { generate, inventory, keys } from '../providers.mjs';
 
 const hw = { memoryGB: 16, vramGB: 8, diskGB: 16 };
 const [xl, sd] = catalog;
-test('select a device-compatible model, prefer installed files, respect disk and unified memory', () => {
-  const pick = (changes, existing = []) => recommend({ ...hw, ...changes }, existing).recommendation?.id;
+test('manual restricted selection ranks a device-compatible model, prefer installed files, respect disk and unified memory', () => {
+  const pick = (changes, existing = []) => recommendManual({ ...hw, ...changes }, existing).recommendation?.id;
   assert.equal(pick({}), xl.id);
   assert.equal(pick({ vramGB: 4 }), sd.id);
   assert.equal(pick({ diskGB: 6 }), sd.id);
@@ -62,7 +62,8 @@ test('loopback server enforces pairing, origin, license and device choice', asyn
   assert.equal(installs, 1);
   assert.equal((await (await req('status')).json()).progress, 100);
   assert.equal((await req('generate', { provider: 'comfyui', model: '../bad' })).status, 409);
-  assert.deepEqual(await (await req('generate', { provider: 'comfyui' })).json(), { image: 'other.safetensors' });
+  assert.equal((await req('generate', { provider: 'comfyui' })).status, 409);
+  assert.deepEqual(await (await req('generate', { provider: 'comfyui', model:'other.safetensors' })).json(), { image: 'other.safetensors' });
 });
 
 const image = () => new Response(Buffer.from('test'), { headers: { 'content-type': 'image/png' } });

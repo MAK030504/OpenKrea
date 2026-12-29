@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { checkpointDir, install, recommend, catalog } from './models.mjs';
+import { checkpointDir, install, recommend, installationChoice } from './models.mjs';
 import { createProviders } from './providers.mjs';
 import { selectModules } from './modules.mjs';
 
@@ -62,21 +62,21 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/media') return reply(200, await selected.media.run(input, env));
       if (req.url === '/agent') return reply(200, await selected.agent.run(input));
       if (req.url === '/install') {
-        if (input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
+        if (input.id !== 'z-image' && input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
         const { directory, result } = await status();
-        const model = catalog.find(m => m.id === input.id);
+        const model = installationChoice(result, input);
         if (state.installing || busy) return reply(409, { error: 'Wait for the current job to finish.' });
-        if (!directory || result.diskGB === null) return reply(409, { error: 'Set COMFYUI_DIR to the ComfyUI folder containing models/checkpoints and restart the runner.' });
-        if (!model || model.id !== result.recommendation?.id || result.recommendation.installed) return reply(409, { error: 'Refresh the device check before installing.' });
+        if (!directory || result.diskGB === null) return reply(409, { error: 'Open ComfyUI Desktop, then restart this app to locate your model folder.' });
+        if (!model) return reply(409, { error: 'Refresh the device check before installing.' });
         Object.assign(state, { installing: true, progress: 0, error: undefined });
         void deps.install(model, directory, n => { state.progress = n; })
-          .catch(e => { state.error = e.message; })
+          .catch(e => { state.error = e?.code === 'ENOSPC' ? 'Free disk space and try the download again.' : (e?.message || 'Connection interrupted. Select Download again to resume.'); })
           .finally(() => { state.installing = false; });
         return reply(202, state);
       }
       if (input.provider === 'comfyui') {
         const { result } = await status();
-        input.model ||= result.recommendation?.installed ? result.recommendation.name : result.models[0];
+        input.model ||= result.recommendation?.installed ? result.recommendation.name : '';
         if (!result.comfy || !result.models.includes(input.model)) return reply(409, { error: 'Start ComfyUI and select an installed checkpoint.' });
       }
       if (busy || state.installing) return reply(409, { error: 'Wait for the current job to finish.' });

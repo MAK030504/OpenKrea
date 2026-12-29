@@ -1,0 +1,9 @@
+# Local image models
+
+The automatic choice is [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo). Its [three ComfyUI components](https://huggingface.co/Comfy-Org/Z-Image-Turbo/tree/6fc90a3b1b653e935a0d175e260736de25b84df5) are ungated and marked Apache-2.0. The launcher uses an existing installation of ComfyUI. Downloading these weights is optional and starts with an explicit click.
+
+The [Fuobe text](https://github.com/workingprototype/Fuobe/blob/bad7364c8a70495e61ce4323b824b45e78428db1/workflows/comfyui/z-image-turbo-t2i.json) and [reference](https://github.com/workingprototype/Fuobe/blob/bad7364c8a70495e61ce4323b824b45e78428db1/workflows/comfyui/z-image-turbo-i2i.json) graphs are adapted under [MIT](LICENSE-Fuobe.txt). The graphs use a mixed precision Qwen encoder on CPU on Mac, the 8-bit generator, a blank prompt until submission and a 512-pixel long edge by default. The server chooses the correct output node for each workflow. ComfyUI runs separately.
+
+The manifest pins each file's revision, byte count and SHA-256. The runner uses [Hugging Face Hub](https://github.com/huggingface/huggingface.js) to stream ranges into partial files. [proper-lockfile](https://github.com/moxystudio/node-proper-lockfile) coordinates multiple studio instances. Completed components are reused only after verification during installation. The hardware screen requires 14 GB of free disk for a new set, 24 GB unified memory or an 8 GB GPU with 16 GB of host memory. These are conservative selection thresholds. Model names from ComfyUI reflect availability, while the installer independently checks downloaded bytes.
+
+Existing personal checkpoints remain available manually. SDXL and SD 1.5 have separate use restrictions. No acceptance is inferred from a hardware check. Run `node --test runtime/tests/pack.test.mjs` from the repository root to check both graph templates, hardware selection, interrupted transfer, integrity failures and multi-studio locking.

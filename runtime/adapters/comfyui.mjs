@@ -1,3 +1,4 @@
+import { composeZImage, zImage, zImageAvailable } from '../workflows/z-image.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { randomInt, randomUUID } from 'node:crypto';
 import { json, request, comfyOrigin as base } from '../transport.mjs';
@@ -7,11 +8,15 @@ export async function inventory() {
     const [stats, info] = await Promise.all(['/system_stats','/object_info/CheckpointLoaderSimple'].map(path => request(base + path, {}, 3500)));
     const choices = info.CheckpointLoaderSimple.input.required.ckpt_name;
     const names = Array.isArray(choices[0]) ? choices[0] : choices[1].options;
-    return { comfy: true, devices: stats.devices, models: names.filter(n => /\.safetensors$/i.test(n)) };
+    const models=names.filter(n=>/\.safetensors$/i.test(n));
+    const complete=await zImageAvailable(name=>request(base+'/object_info/'+name,{},3500)).catch(()=>false);
+    if(complete) models.unshift(zImage.name);
+    return {comfy:true, devices:stats.devices,models};
   } catch { return { comfy: false, models: [] }; }
 }
 
 export function graph({ model, prompt, width, height, seed, strength }, uploaded) {
+  if(model===zImage.name) return composeZImage({prompt,width,height,seed,strength},uploaded);
   const node = (class_type, inputs) => ({ class_type, inputs });
   const max = model === 'v1-5-pruned-emaonly.safetensors' ? 512 : 1024;
   const edge = v => Math.max(256, Math.min(1536, Number(v) || max));
@@ -48,14 +53,16 @@ async function generate(input, pause) {
     uploaded = (await request(base + '/upload/image', { method: 'POST', body })).name;
     if (!uploaded) throw Error('ComfyUI did not accept the reference.');
   }
-  const { prompt_id } = await request(base + '/prompt', json({ prompt: graph(input, uploaded) }));
+  const prompt=graph(input,uploaded);
+  const save=Object.keys(prompt).find(id=>prompt[id].class_type==='SaveImage');
+  const { prompt_id } = await request(base + '/prompt', json({ prompt }));
   if (!prompt_id) throw Error('ComfyUI rejected this checkpoint or graph.');
   for (let i = 0; i < 600; i++) {
     await wait(pause);
     const entry = (await request(base + '/history/' + encodeURIComponent(prompt_id)))[prompt_id];
     if (!entry) continue;
-    if (entry.status?.status_str === 'error') throw Error('ComfyUI failed. Check the selected checkpoint and available memory.');
-    const file = entry.outputs?.['7']?.images?.[0];
+    if (entry.status?.status_str === 'error') throw Error('The picture could not finish. Close other GPU apps, then try a smaller size.');
+    const file = entry.outputs?.[save]?.images?.[0];
     if (file) return base + '/view?' + new URLSearchParams({ filename: file.filename, subfolder: file.subfolder || '', type: 'output' });
   }
   throw Error('ComfyUI timed out. Check its queue before retrying.');
