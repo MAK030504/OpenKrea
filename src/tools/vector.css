@@ -1,0 +1,51 @@
+.vectorOptions {
+  display: grid;
+  gap: 12px;
+  & label:not([hidden]) {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  & select,
+  & input[type='range'] {
+    width: min(60%, 175px);
+  }
+  & input[type='checkbox'] {
+    width: 20px;
+    accent-color: #2873ff;
+  }
+}
+.vectorDesk .meshWindow {
+  background: repeating-conic-gradient(#2f3036 0 25%, #23242a 0 50%) 0 0/26px 26px;
+}
+.vectorDesk .meshWindow img[hidden],
+.vectorOptions label[hidden] {
+  display: none;
+}
+.vectorEntry {
+  & .entryBody {
+    padding-bottom: 80px;
+  }
+  & .entryTips {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding-block: 68px 22px;
+  }
+  & .vectorOptions {
+    margin: 0 auto;
+    width: min(calc(100% - 48px), 560px);
+    padding-block: 28px 64px;
+  }
+}
+@media (max-width: 960px) {
+  .vectorEntry .entryBody {
+    padding-bottom: 40px;
+    gap: 40px;
+  }
+  .vectorEntry .entryBody p {
+    font-size: 15px;
+    line-height: 22px;
+    margin-block: 24px;
+  }
+}

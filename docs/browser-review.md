@@ -287,3 +287,9 @@ The old drop target kept disabled settings in view and separated saved clips fro
 I compared the [public tool](https://www.krea.ai/apps/background-remover) side by side with the [desktop](screens/preview/remove-1440.jpg) and [phone](screens/preview/remove-390.jpg) captures. The public upload button sat at (331, 421) on the 1440 px screen and (106, 266) on the 390 px screen. The old form went straight to a paid service. The new upload area matches that position and adds a Files picker. The square preview starts at y=96 on desktop and wraps below the controls at y=460 on mobile. The slider operates on an example processed locally.
 
 The local tool uses edge-connected color selection and a correction brush. It works best on plain backgrounds. A separate link opens the paid option. [Browser tests](../tests/cutout.spec.js) check upload, editing, saved pixels, transparency, the original file and workflow export.
+
+## Vectorize, 29 December
+
+I compared the [public vectorizer](https://www.krea.ai/apps/vectorize) with the [desktop](screens/preview/vectorize-1440.jpg) and [phone](screens/preview/vectorize-390.jpg) views. The earlier form opened an editor with no import instructions or comparison. On a 1440 px screen, the heading now starts at (144, 261) and the upload button at (331, 438), within a pixel of the reference. On a 390 px screen the heading starts at (24, 80) and the upload button at (106, 242), two pixels above the reference. A square preview moves below the upload area and stays interactive on phones.
+
+The preview traces the local canvas, with file selection and export available without a provider. This tool uses ImageTracer and supports PNG, JPEG and WebP. The [browser checks](../tests/vector.spec.js) exercise the comparison, overlapping style changes, editable paths and transparent PNGs restored from Files.

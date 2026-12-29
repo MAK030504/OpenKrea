@@ -14,6 +14,7 @@ export function assetEntry(
     beforeLabel = 'Original',
     afterLabel = 'Result',
     tip,
+    controls,
     action,
   },
 ) {
@@ -34,7 +35,7 @@ export function assetEntry(
         <div class="entryDrop"><button data-choose>${ico(Upload)} Upload image</button>
           <button data-assets>Choose from Files</button>
         </div>
-        <small>${detail}</small>
+        ${detail ? `<small>${detail}</small>` : ''}
       </section>
       <div class="entryDemo">
         <span>${beforeLabel}</span><span>${afterLabel}</span>
@@ -42,6 +43,7 @@ export function assetEntry(
       </div>
     </div>
     <section class="entryTips"><div><h2>Try it on this device</h2><button data-example>Open example</button></div><div><p>${tip}</p>${action || ''}</div></section>
+    ${controls || ''}
   </div>`
   const $ = (s) => screen.querySelector(s)
   const choose = (src) => {

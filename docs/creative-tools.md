@@ -14,6 +14,14 @@ Use **More** or search by tool name. The [screen registry](../src/tools/index.js
 | Audio | [WaveSurfer](https://github.com/katspaugh/wavesurfer.js) decodes supported files up to 40 MB. Choose a time interval, level and optional short fades. Preview and export 44.1 kHz WAV with up to two channels. |
 | Files | Name collections, filter by title or favorites and export the visible selection. [fflate](https://github.com/101arrowz/fflate) bundles media and index.json locally. Review the index and files before sharing. |
 
+## Trace an image
+
+Open **Vectorize**, drag the example slider, then upload a PNG, JPEG or WebP up to 25 MB or choose from Files. The current drawing is the starting example. **Show original** lets you compare the result against your picture. Tracing runs in a separate browser worker on an image scaled to at most 768 px along its longest edge. A small logo or drawing with clear edges works best.
+
+- **Color** simplifies a design to a palette of 4–32 colors. **Smooth curves** filters small edges and rounds corners.
+- **Black and white** turns a drawing into ink. Raise the threshold to include lighter marks, or turn on **Remove white paper** for a transparent background. **Detail** controls which small shapes to retain.
+- **Download SVG** saves scalable paths with the traced dimensions and a viewBox. **Save PNG to Files** and **Open PNG in Edit** use the latest completed trace at 1×, 2× or 4×. These controls stay disabled during a new trace. PNG exports are raster copies. Keep the SVG for future vector edits.
+
 ## Cut out a subject
 
 In **Background remover**, try the example, upload a PNG, JPEG or WebP (up to 25 MB), or choose an image from Files. For best results, use a plain backdrop with room around your subject. [Magic Wand](https://github.com/Tamersoul/magic-wand-js) finds areas of similar color connected to the edges. A white detail completely enclosed by a darker object stays in the picture. If nearly the entire picture matches, the tool keeps it intact.
