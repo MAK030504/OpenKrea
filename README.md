@@ -95,7 +95,7 @@ The browser keeps one current canvas per origin. Save a project file before clea
 
 ## Explore references and change part of an image
 
-1. From **Home**, search the gallery by title or select **Search by image** to rank examples and Files by color layout. **Moodboards** lets you collect up to 16 pictures per board, rearrange them, export a PNG or send the sheet to Image.
+1. From **Home**, search the gallery by title or select **Search by image** to rank examples and Files by color layout. **Moodboards** offers six original starter boards. Collect up to 250 pictures, sample a palette, rearrange images, export a PNG or send the sheet to Image. **Make video** uses the first 16 in order.
 2. In **Image**, choose **Image prompt** or drop a reference. Add a second image to adjust the blend. Click the mix thumbnail to download the crop, or choose **Edit mix** for browser adjustments. Styles append visible text to the prompt.
 3. With ComfyUI connected, use the sliders button for a seed and one to four variations. Set the aspect ratio and redraw strength, then generate. Results appear in Image and Files.
 4. From Files choose **Region**. Paint, draw a rectangle or tap **Wand** to select a connected color. Apply Heal, Blur, Pixelate, Tint or Monochrome. **AI redraw** sends a selection mask to local ComfyUI. The browser preserves unselected pixels. For several changes choose **Add selection to list** after each one and **Apply list** when ready. Pick an earlier revision to branch from it. Save your chosen revision before changing tools.

@@ -252,3 +252,52 @@ for (const viewport of sizes)
     await expect(page.locator('#agentLength')).toBeVisible()
     expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
   })
+
+for (const viewport of sizes) {
+  const phone = viewport.width === 390
+  test('Moodboard starters and palette handoff at ' + viewport.width, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./#moodboards')
+    await landmark(
+      page,
+      '.boardWelcome .banner',
+      phone
+        ? { x: 24, y: 152, width: 342, height: 490 }
+        : { x: 364, y: 32, width: 1044, height: 412 },
+    )
+    await landmark(
+      page,
+      '.boardWelcome h1',
+      phone
+        ? { x: 44, y: 418, width: 302, height: 40 }
+        : { x: 404, y: 184, width: 672, height: 56 },
+    )
+    await landmark(
+      page,
+      '#startBoard',
+      phone
+        ? { x: 44, y: 582, width: 302, height: 40 }
+        : { x: 404, y: 364, width: 162, height: 40 },
+    )
+    await landmark(
+      page,
+      '.boardStarters h2',
+      phone
+        ? { x: 24, y: 698, width: 342, height: 28 }
+        : { x: 404, y: 500, width: 964, height: 28 },
+    )
+    await expect(page.locator('#boardPresets button')).toHaveCount(6)
+    await page.locator('#boardPresets button').first().click()
+    await expect(page.locator('#boardName')).toHaveValue('Still water')
+    await expect(page.locator('.boardGrid article')).toHaveCount(4)
+    await page.locator('#boardAnalyze').click()
+    const colors = page.locator('#boardColors span')
+    await expect(colors.first()).toHaveText(/^#[0-9a-f]{6}$/)
+    const palette = await colors.allTextContents()
+    await page.locator('#boardColors button').click()
+    await expect(page.locator('#description')).toHaveValue(
+      'A still life using the colors ' + palette.join(', '),
+    )
+    await expect(page.locator('#dropMix canvas')).toBeVisible()
+  })
+}

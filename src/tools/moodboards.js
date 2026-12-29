@@ -1,9 +1,19 @@
 import { get, set } from 'idb-keyval'
 import { examples } from './gallery.js'
+import { palette } from './color-samples.js'
+import { Plus } from 'lucide'
 import { cover, surface, loadImage } from './references.js'
 import './moodboards.css'
 
 const key = 'moodboards-v1'
+const presets = [
+  ['Still water', 1, 6, 0, 7],
+  ['After midnight', 3, 9, 12, 5],
+  ['Bright details', 14, 10, 2, 13],
+  ['Highland paths', 15, 0, 4, 1],
+  ['Window light', 11, 8, 13, 12],
+  ['Cool shadows', 7, 12, 1, 6],
+]
 // RGB samples retain the broad placement of colors. No model or external index.
 async function signature(url) {
   const ctx = surface(8, 8).getContext('2d')
@@ -21,6 +31,9 @@ export function distance(a, b) {
 export async function moodboards({
   screen,
   $,
+  badge,
+  ico,
+  sendPrompt,
   src,
   openAsset,
   openTool,
@@ -47,15 +60,24 @@ export async function moodboards({
     revision = 0
   const cache = new Map()
   screen.innerHTML = `
+    <div class="nodeLanding boardWelcome" id="boardWelcome">
+      <div class="banner">
+        <div class="boardCollage" aria-hidden="true"></div>
+        <h1>${badge('moodboards')}Moodboards</h1>
+        <p>Collect up to 250 references on a board. Find a shared palette, compare colors and send the collection to Image or turn a short sequence into a video. Your pictures stay in this browser.</p>
+        <button class="primary" id="startBoard">${ico(Plus)}Start a board</button>
+      </div>
+      <div class="boardStarters"><h2>Starter boards</h2><div id="boardPresets"></div></div>
+    </div>
     <div class="boardStudio">
       <div class="boardHeader">
         <div class="nodeTabs"><button id="browseGallery">Images</button><button id="browseBoards">Moodboards</button></div>
-        <button id="newBoard">New board</button>
+        <div class="row"><button id="showPresets">Starter boards</button><button id="newBoard">New board</button></div>
       </div>
       <div class="row boardSearch">
         <input type="search" placeholder="Search gallery" aria-label="Search gallery" id="gallerySearch">
         <button id="visualSearch">Search by image</button>
-        <button id="boardUpload">Upload</button>
+        <button id="boardUpload">Upload</button><button id="addMatches">Add visible images</button>
         <button id="clearVisual" hidden>Clear match</button>
       </div>
       <div class="row boardActions">
@@ -65,11 +87,52 @@ export async function moodboards({
         <button id="boardSave">Save to Files</button>
         <button id="boardDownload">Download PNG</button>
         <button id="boardMovie">Make video</button><button id="boardSend">Use in Image</button>
-        <button id="boardDelete">Delete board</button>
+        <button id="boardAnalyze">Find colors</button><button id="boardDelete">Delete board</button>
       </div>
-      <small id="boardStatus" role="status"></small><small id="boardStorage" role="status"></small>
+      <div id="boardColors" hidden></div><small id="boardStatus" role="status"></small><small id="boardStorage" role="status"></small>
       <div class="boardGrid"></div>
     </div>`
+  const welcome = $('boardWelcome')
+  welcome.hidden = !!(board || src || routeData)
+  function workspace() {
+    welcome.hidden = true
+    screen.querySelector('.boardStudio').scrollIntoView({ block: 'start' })
+  }
+  const collage = screen.querySelector('.boardCollage')
+  for (const i of [4, 10, 6, 3, 12, 8]) {
+    const image = new Image()
+    image.src = examples[i].src
+    collage.append(image)
+  }
+  for (const [name, ...ids] of presets) {
+    const button = document.createElement('button')
+    const strip = document.createElement('span')
+    for (const i of ids) {
+      const image = new Image()
+      image.alt = ''
+      image.src = examples[i].src
+      strip.append(image)
+    }
+    button.append(strip, name)
+    button.onclick = () => {
+      create(
+        name,
+        ids.map((i) => examples[i].id),
+      )
+      tab(true)
+      workspace()
+    }
+    $('boardPresets').append(button)
+  }
+  $('startBoard').onclick = () => {
+    create()
+    tab(false)
+    workspace()
+  }
+  $('showPresets').onclick = () => {
+    welcome.hidden = false
+    welcome.scrollIntoView({ block: 'start' })
+  }
   const search = $('gallerySearch')
   const grid = screen.querySelector('.boardGrid')
   const status = $('boardStatus')
@@ -86,13 +149,18 @@ export async function moodboards({
       if (current === write) storage.textContent = 'Could not save board. Download a copy.'
     }
   }
-  function create() {
-    board = { id: crypto.randomUUID(), name: 'Board ' + (boards.length + 1), items: [] }
+  function create(name = 'Board ' + (boards.length + 1), items = []) {
+    welcome.hidden = true
+    board = { id: crypto.randomUUID(), name, items }
     state.id = board.id
     boards.unshift(board)
     persist()
   }
+  let analysis = 0
   function draw() {
+    analysis++
+    $('boardColors').hidden = true
+    $('boardColors').replaceChildren()
     $('browseGallery').setAttribute('aria-pressed', String(!editing))
     $('browseBoards').setAttribute('aria-pressed', String(editing))
     screen.querySelector('.boardSearch').hidden = editing
@@ -108,19 +176,38 @@ export async function moodboards({
       : (results || gallery).filter((item) =>
           item.title.toLowerCase().includes(search.value.trim().toLowerCase()),
         )
-    for (const id of ['boardSave', 'boardDownload', 'boardSend', 'boardMovie'])
+    for (const id of ['boardSave', 'boardDownload', 'boardSend', 'boardMovie', 'boardAnalyze'])
       $(id).disabled = !rows.length
     status.textContent = editing
       ? !board
         ? 'Create a board to save your favorite references.'
         : rows.length
-          ? rows.length + ' of 16 images'
+          ? rows.length + ' of 250 images'
           : 'Choose Add images to fill your board.'
       : [
           results ? 'Nearest colors first' : 'Files and examples',
           board ? 'Adding to ' + board.name : 'Add an image to start a board',
           rows.length + ' images',
         ].join(' · ')
+    if (editing && board && board.items.length > rows.length)
+      status.textContent +=
+        ' · ' +
+        (board.items.length - rows.length) +
+        ' missing. Restore the originals in Files → Trash.'
+    if (editing && rows.length > 16) status.textContent += ' · Video uses the first 16 images.'
+    $('addMatches').disabled = !rows.length
+    $('addMatches').onclick = () => {
+      if (!board) create()
+      const ids = new Set(board.items)
+      for (const row of rows) {
+        if (ids.size === 250) break
+        ids.add(row.id)
+      }
+      board.items = [...ids]
+      persist()
+      tab(true)
+      workspace()
+    }
     grid.replaceChildren()
     rows.forEach((row, i) => {
       const item = document.createElement('article')
@@ -137,10 +224,10 @@ export async function moodboards({
       const added = board?.items.includes(row.id)
       button(editing ? 'Remove' : added ? 'Added ✓' : '+ Add', () => {
         if (!board) create()
-        const ids = active().map((row) => row.id)
+        const ids = board.items
         if (added) board.items = ids.filter((id) => id !== row.id)
         else {
-          if (ids.length >= 16) return toast('Start a new board for more than 16 images.')
+          if (ids.length >= 250) return toast('Start a new board for more than 250 images.')
           board.items = [...ids, row.id]
         }
         persist()
@@ -148,10 +235,10 @@ export async function moodboards({
       })
       if (editing) {
         const move = (offset) => {
-          const ids = rows.map((entry) => entry.id)
-          ids.splice(i, 1)
-          ids.splice(i + offset, 0, row.id)
-          board.items = ids
+          const before = board.items.indexOf(row.id)
+          const after = board.items.indexOf(rows[i + offset].id)
+          board.items[before] = rows[i + offset].id
+          board.items[after] = row.id
           persist()
           draw()
         }
@@ -184,7 +271,12 @@ export async function moodboards({
     draw()
   }
   $('boardMovie').onclick = () =>
-    openTool('video', { name: board.name, frames: active().map((row) => row.src) })
+    openTool('video', {
+      name: board.name,
+      frames: active()
+        .slice(0, 16)
+        .map((row) => row.src),
+    })
   $('boardDelete').onclick = () => {
     if (!confirm('Delete this board? Your images will stay in Files.')) return
     boards.splice(boards.indexOf(board), 1)
@@ -262,6 +354,40 @@ export async function moodboards({
       if (action === 'send') openAsset('image', canvas.toDataURL())
     } catch {
       toast('Could not render this board.')
+    }
+  }
+  $('boardAnalyze').onclick = async () => {
+    const id = ++analysis
+    const rows = active()
+    const columns = Math.ceil(Math.sqrt(rows.length))
+    const mosaic = surface(columns * 24, Math.ceil(rows.length / columns) * 24)
+    const ctx = mosaic.getContext('2d')
+    const result = $('boardColors')
+    result.hidden = false
+    result.textContent = 'Sampling this board…'
+    try {
+      for (const [i, row] of rows.entries()) {
+        const image = await loadImage(row.src)
+        if (signal.aborted || id !== analysis) return
+        cover(ctx, image, (i % columns) * 24, Math.floor(i / columns) * 24, 24, 24)
+      }
+      const colors = palette(mosaic)
+      if (!colors.length) throw Error()
+      result.replaceChildren()
+      for (const color of colors) {
+        const label = document.createElement('span')
+        label.style.setProperty('--color', color)
+        label.textContent = color
+        result.append(label)
+      }
+      const use = document.createElement('button')
+      use.textContent = 'Use palette in Image'
+      use.onclick = () =>
+        sendPrompt('A still life using the colors ' + colors.join(', '), mosaic.toDataURL())
+      result.append(use)
+    } catch {
+      if (id === analysis && !signal.aborted)
+        result.textContent = 'Unable to sample colors. Check the images on this board.'
     }
   }
   $('boardSave').onclick = () => exportBoard('save')
