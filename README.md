@@ -31,10 +31,13 @@ These results came from the studio controls. Times cover a single run from press
 
 | Tool | Saved result | Elapsed |
 |---|---|---:|
+| [Image → Z-Image Turbo](#use-your-own-gpu) | [Native 768 × 768 PNG](docs/runs/image/output.png) generated on this Mac and [saved in Files](docs/runs/image/screen.png) | 58.97 s |
 | [Image → Mini Pixel Art](#make-a-pixel-icon) | [16 × 16 icon](docs/runs/sprite/output.png) generated in the browser | 3.88 s |
 | [Node Editor → Pocket icons](docs/creative-tools.md#pocket-icons) | [Saved workflow](docs/runs/workflow/screen.png) reopened, generated a 16 × 16 icon, increased saturation and [exported a 1024 × 1024 canvas](docs/runs/workflow/output.png) | 3.89 s |
 | [Remove background → Find subject](docs/creative-tools.md#cut-out-a-subject) | [Transparent PNG](docs/runs/subject/output.png) with a U²-NetP subject mask | 1.36 s |
 | [Text to speech](https://imagine-art.github.io/OpenKrea/#speech) | [Kokoro WAV](docs/runs/speech/output.wav) generated and played through to the end | 11.42 s |
+
+The [full-size image check](tests/local-image.mjs) compared the PNG in Files after a reload with the original model response. Every byte matched. The [prompt](docs/runs/image/receipt.json) asked for a cobalt teapot. The model produced a white one.
 
 The [local video setup](docs/runs/local-video/inspect-1440.png) reached the download offer. A Wan render, SmolLM2 writing, local reference redraw, private Colab execution and live paid jobs still need verification. The browser tests use simulated responses for those services. Video sequences and Motion Studio can render camera moves and keyframes in the browser without a video model.
 

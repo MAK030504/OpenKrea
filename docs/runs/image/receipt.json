@@ -1,0 +1,20 @@
+{
+  "timestamp": "2026-12-29T05:40:34.128Z",
+  "model": "Z-Image Turbo",
+  "license": "Apache-2.0",
+  "prompt": "A porcelain cobalt teapot on a wooden windowsill, sunlit lemon tree outside, warm natural photography",
+  "seed": 735104,
+  "seconds": 58.966,
+  "quality": "full",
+  "imageStats": {
+    "width": 768,
+    "height": 768,
+    "colors": 12559,
+    "visible": 15942
+  },
+  "width": 768,
+  "height": 768,
+  "memoryGB": 24,
+  "unified": true,
+  "sha256": "125737e58e3184b7cc58dd65141e0219ddbfec861d96e1a1e3724091019597a6"
+}
