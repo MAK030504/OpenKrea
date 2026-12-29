@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
 
 const files = [
-  '1464822759023-fed622ff2c3b',
-  '1470770841072-f978cf4d019e',
-  '1483985988355-763728e1935b',
+  'dye-valley',
+  'floating-studio',
+  'paper-flowers',
 ].map((name) => 'public/photos/' + name + '.jpg')
 
 async function pair(page) {

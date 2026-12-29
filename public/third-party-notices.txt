@@ -383,23 +383,7 @@ SOFTWARE.
 
 
 
-Sample photographs under the Unsplash License (https://unsplash.com/license)
-https://images.unsplash.com/photo-1464822759023-fed622ff2c3b
-https://images.unsplash.com/photo-1470770841072-f978cf4d019e
-https://images.unsplash.com/photo-1483985988355-763728e1935b
-https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9
-https://images.unsplash.com/photo-1500530855697-b586d89ba3ee
-https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453
-https://images.unsplash.com/photo-1511300636408-a63a89df3482
-https://images.unsplash.com/photo-1519681393784-d120267933ba
-https://images.unsplash.com/photo-1520004434532-668416a08753
-https://images.unsplash.com/photo-1526925539332-aa3b66e35444
-https://images.unsplash.com/photo-1529139574466-a303027c1d8b
-https://images.unsplash.com/photo-1531058020387-3be344556be6
-https://images.unsplash.com/photo-1534528741775-53994a69daeb
-https://images.unsplash.com/photo-1539109136881-3be0616acf4b
-https://images.unsplash.com/photo-1542291026-7eec264c27ff
-https://images.unsplash.com/photo-1587595431973-160d0d94add1
+Sample pictures: made by the OpenKrea project with ImagineArt. See docs/media-sources.md.
 
 
 Studio modules, December 2026

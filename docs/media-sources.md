@@ -6,28 +6,28 @@ Run `node tests/media-sources.mjs` from the project root to check file coverage,
 
 ## Gallery and example photos
 
-All sixteen local JPEGs use the [Unsplash License](https://unsplash.com/license). The original source record in [third-party notices](../public/third-party-notices.txt) identifies each photo by its Unsplash CDN address. Names below are [local gallery labels](../src/tools/gallery.js). The app reuses these files in example cards, reference boards and motion previews. The Times Square photo is also a [CSS background](../src/shell.css).
+All sixteen pictures in the gallery are ours. We wrote the prompts and made them with [ImagineArt](https://www.imagine.art/) through its API on 29 December 2026. The people, places and products in them do not exist. [photos.json](photos.json) keeps the model, the full prompt, the size and the checksum of each one. Names below are [local gallery labels](../src/tools/gallery.js). The app reuses these files in example cards, reference boards and motion previews.
 
 | Sample | Local JPEG | Source |
 |---|---|---|
-| Alpine valley | [1464822759023-fed622ff2c3b.jpg](../public/photos/1464822759023-fed622ff2c3b.jpg) | [Unsplash](https://images.unsplash.com/photo-1464822759023-fed622ff2c3b) |
-| Mountain lake | [1470770841072-f978cf4d019e.jpg](../public/photos/1470770841072-f978cf4d019e.jpg) | [Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) |
-| Shopping in winter | [1483985988355-763728e1935b.jpg](../public/photos/1483985988355-763728e1935b.jpg) | [Unsplash](https://images.unsplash.com/photo-1483985988355-763728e1935b) |
-| Times Square | [1496442226666-8d4d0e62e6e9.jpg](../public/photos/1496442226666-8d4d0e62e6e9.jpg) | [Unsplash](https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9) |
-| Canyon road | [1500530855697-b586d89ba3ee.jpg](../public/photos/1500530855697-b586d89ba3ee.jpg) | [Unsplash](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee) |
-| Portrait in magenta | [1502823403499-6ccfcf4fb453.jpg](../public/photos/1502823403499-6ccfcf4fb453.jpg) | [Unsplash](https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453) |
-| Dusk reflections | [1511300636408-a63a89df3482.jpg](../public/photos/1511300636408-a63a89df3482.jpg) | [Unsplash](https://images.unsplash.com/photo-1511300636408-a63a89df3482) |
-| Starry mountains | [1519681393784-d120267933ba.jpg](../public/photos/1519681393784-d120267933ba.jpg) | [Unsplash](https://images.unsplash.com/photo-1519681393784-d120267933ba) |
-| Blank paper | [1520004434532-668416a08753.jpg](../public/photos/1520004434532-668416a08753.jpg) | [Unsplash](https://images.unsplash.com/photo-1520004434532-668416a08753) |
-| Neon workspace | [1526925539332-aa3b66e35444.jpg](../public/photos/1526925539332-aa3b66e35444.jpg) | [Unsplash](https://images.unsplash.com/photo-1526925539332-aa3b66e35444) |
-| Street fashion | [1529139574466-a303027c1d8b.jpg](../public/photos/1529139574466-a303027c1d8b.jpg) | [Unsplash](https://images.unsplash.com/photo-1529139574466-a303027c1d8b) |
-| Conference hall | [1531058020387-3be344556be6.jpg](../public/photos/1531058020387-3be344556be6.jpg) | [Unsplash](https://images.unsplash.com/photo-1531058020387-3be344556be6) |
-| Blue portrait | [1534528741775-53994a69daeb.jpg](../public/photos/1534528741775-53994a69daeb.jpg) | [Unsplash](https://images.unsplash.com/photo-1534528741775-53994a69daeb) |
-| City fashion | [1539109136881-3be0616acf4b.jpg](../public/photos/1539109136881-3be0616acf4b.jpg) | [Unsplash](https://images.unsplash.com/photo-1539109136881-3be0616acf4b) |
-| Red sneaker | [1542291026-7eec264c27ff.jpg](../public/photos/1542291026-7eec264c27ff.jpg) | [Unsplash](https://images.unsplash.com/photo-1542291026-7eec264c27ff) |
-| Machu Picchu | [1587595431973-160d0d94add1.jpg](../public/photos/1587595431973-160d0d94add1.jpg) | [Unsplash](https://images.unsplash.com/photo-1587595431973-160d0d94add1) |
+| Dye valley | [dye-valley.jpg](../public/photos/dye-valley.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Floating studio | [floating-studio.jpg](../public/photos/floating-studio.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Paper flowers | [paper-flowers.jpg](../public/photos/paper-flowers.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Koi crossing | [koi-crossing.jpg](../public/photos/koi-crossing.jpg) | ImagineArt 1.5 Pro, [prompt](photos.json) |
+| Kite road | [kite-road.jpg](../public/photos/kite-road.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Indigo profile | [indigo-profile.jpg](../public/photos/indigo-profile.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Silk shore | [silk-shore.jpg](../public/photos/silk-shore.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Lantern camp | [lantern-camp.jpg](../public/photos/lantern-camp.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Blank sheet | [blank-sheet.jpg](../public/photos/blank-sheet.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Type desk | [type-desk.jpg](../public/photos/type-desk.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Poppy suit | [poppy-suit.jpg](../public/photos/poppy-suit.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Whale class | [whale-class.jpg](../public/photos/whale-class.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Cobalt face | [cobalt-face.jpg](../public/photos/cobalt-face.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Paper dress | [paper-dress.jpg](../public/photos/paper-dress.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Red boot | [red-boot.jpg](../public/photos/red-boot.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Tea terraces | [tea-terraces.jpg](../public/photos/tea-terraces.jpg) | ImagineArt 2.0, [prompt](photos.json) |
 
-Photographer names and individual model, property and trademark releases are absent from the source record. The red sneaker sample shows Nike branding. It appears in the reference gallery, editor examples and older captures. Do not assume endorsement or use these samples as training data. For training and identity-sensitive work, supply media you have permission to use. See the [Unsplash terms](https://unsplash.com/terms).
+Earlier versions used photos from Unsplash. Some of the older screen captures in this guide still show them.
 
 The [Home](../src/tools/home.js) ad previews and [Brand kit](../src/tools/brand.js) starter use the locally generated teapot below. The logo starts empty unless the user has saved a kit.
 
@@ -74,20 +74,19 @@ The project supplies these samples under [Apache-2.0](../LICENSE) where it holds
 
 The WAV is the only recorded sound in the repository. The app includes no pre-recorded music, camera footage or sample video. Motion previews pan and zoom source images in the browser. Recording, microphone and export tests use synthetic frames and tones made by the [test code](../tests). User imports and newly generated work stay outside this inventory.
 
-## Promotional artwork
+## Front page and brand pictures
 
-The banners and previews use OpenKrea screenshots, local artwork, the wordmark and Inter. The [brand kit](brand/README.md) describes the source files and [layout script](brand/build.mjs).
+We made these with [ImagineArt](https://www.imagine.art/) from our own prompts and added the OpenKrea wordmark. The [brand kit](brand/README.md) lists their sizes.
 
 | File | Source |
 |---|---|
-| README banners for [light](brand/studio-light.webp) and [dark](brand/studio-dark.webp) themes | OpenKrea wordmarks and details from [Home](screens/home.jpg), [Realtime](screens/realtime.jpg) and the [Video Editor](screens/preview/video-editor-open-1440.jpg) |
-| [Still life banner](brand/hero-banner.webp) | Teapot PNG and run settings |
-| [Print study](brand/canvas-showcase.webp) | Poppies and the four canvas render modes |
-| [Social preview](brand/social-preview.png) | Teapot and apple PNGs |
+| [Animated header](brand/hero.webp) and [still header](brand/hero.jpg) | A picture made with ImagineArt 2.0, animated with Happy Wan |
+| [Social preview](brand/social-preview.png) | The same picture with the wordmark |
+| [Picture wall](brand/gallery.webp) | Ten of the gallery pictures listed above |
 
 ## Interface captures
 
-These images show OpenKrea with the drawings, photos and model outputs credited above. Your screen may differ depending on your project, installed models and version.
+These images show OpenKrea with the drawings, pictures and model outputs credited above. Your screen may differ depending on your project, installed models and version.
 
 ### Setup and brand import
 

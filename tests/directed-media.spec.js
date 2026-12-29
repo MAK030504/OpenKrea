@@ -17,7 +17,7 @@ for (const width of [390, 1440]) {
         await field('lipModel').selectOption('lipsync-2-pro')
       } else if (tool === 'recast') {
         await form.locator('[data-add]').click()
-        await field('portrait').nth(1).setInputFiles('public/photos/1470770841072-f978cf4d019e.jpg')
+        await field('portrait').nth(1).setInputFiles('public/photos/floating-studio.jpg')
         await field('target').nth(1).fill('Speaker on the right')
         await field('keepSound').uncheck()
         await field('portraitRights').nth(1).check()

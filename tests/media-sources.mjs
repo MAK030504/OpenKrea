@@ -9,7 +9,7 @@ import { examples } from '../src/tools/gallery.js'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = (file) => readFileSync(resolve(root, file), 'utf8')
 const inventory = read('docs/media-sources.md')
-const notices = read('public/third-party-notices.txt')
+const records = new Map(JSON.parse(read('docs/photos.json')).map((row) => [row.path, row]))
 const sha256 = (file) => createHash('sha256').update(readFileSync(join(root, file))).digest('hex')
 const media =
   /\.(?:apng|avif|bmp|gif|heic|ico|jpe?g|jxl|png|svg|tiff?|webp|aac|aiff?|flac|m4a|mp3|ogg|opus|wav|avi|m4v|mkv|mov|mp4|webm|webvtt|pdf)$/i
@@ -34,15 +34,15 @@ assert.deepEqual(files.sort(), [...listed].sort(), 'Update the media source list
 
 const sampleFiles = examples.map(({ title, src }) => {
   const file = join('public', src)
-  const url = 'https://images.unsplash.com/photo-' + basename(src, '.jpg')
   const row = inventory
     .split('\n')
     .find((line) => line.includes('(../' + file.replaceAll('\\', '/') + ')'))
   assert.ok(
-    row?.includes(title) && row.includes('(' + url + ')'),
+    row?.includes(title) && row.includes('(photos.json)'),
     'Match sample and source for ' + title,
   )
-  assert.ok(notices.split('\n').includes(url), 'Source missing from third-party notices ' + url)
+  const record = records.get(file.replaceAll('\\', '/'))
+  assert.ok(record?.model && record.prompt && record.sha256 === sha256(file), 'Check the record for ' + file)
   return file
 })
 assert.deepEqual(
@@ -54,7 +54,7 @@ assert.deepEqual(
   sampleFiles.map((file) => sha256(file) + '  ' + file.replaceAll('\\', '/')),
   'Gallery photos changed. Check their sources and refresh docs/photos.sha256.',
 )
-assert.ok(inventory.includes('https://unsplash.com/license'))
+assert.equal(records.size, sampleFiles.length)
 
 const guide = JSON.parse(
   read('docs/screens/guide-data.js').replace(/^globalThis\.screenGuide = /, ''),

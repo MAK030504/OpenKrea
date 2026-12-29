@@ -1,0 +1,162 @@
+[
+  {
+    "path": "public/photos/dye-valley.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "Hundreds of metres of freshly dyed indigo, saffron and madder cloth hang in long curved lines to dry across a steep green mountain valley, tiny dyers walk between them, snowy peaks and moving clouds. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 243880,
+    "sha256": "f2c542ae4a664a7e247e8898bc479c72e21f7ee0751b1c361db3bff8f3b42d42",
+    "title": "Dye valley"
+  },
+  {
+    "path": "public/photos/floating-studio.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "A still green mountain lake at first light with a small wooden painter studio floating on a raft, easel on the porch, chimney smoke, perfect reflection, dark pines and rock behind. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 168277,
+    "sha256": "ffe1ac2935bda90d27d58b47ee0cfa9339c9a9636ec55a9cf6c327a0d2214036",
+    "title": "Floating studio"
+  },
+  {
+    "path": "public/photos/paper-flowers.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "A woman in a burgundy coat and dark sunglasses carries an armful of paper flowers that are bigger than herself, poppies and peonies, along a plain sunlit concrete wall. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 166921,
+    "sha256": "97f7c8c483d23e83eb0cb8748b4e9a69ce83ddf518be2f40d807344302fc11bb",
+    "title": "Paper flowers"
+  },
+  {
+    "path": "public/photos/koi-crossing.jpg",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "A big city crossroads seen from a rooftop: the whole asphalt is painted with two gigantic orange and white koi fish, people with umbrellas and one tram cross over them after rain. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 243362,
+    "sha256": "8d0a0f510acead7eb0a8391379144d7584287b88bb20d1840e55667c17a516c3",
+    "title": "Koi crossing"
+  },
+  {
+    "path": "public/photos/kite-road.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "An empty straight road through red canyon rocks, a cyclist seen from behind pulls a giant striped paper dragon kite that fills the sky above the road. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1000,
+    "height": 1500,
+    "bytes": 282681,
+    "sha256": "d3f3db69ff33a3e080428f2917dd9214a9b71a30656065fa523af811cc9992c7",
+    "title": "Kite road"
+  },
+  {
+    "path": "public/photos/indigo-profile.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "Clean profile portrait of a woman with long braided hair dyed deep indigo at the ends, hands stained with blue dye, plain ochre wall, clear outline. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1000,
+    "height": 1500,
+    "bytes": 172466,
+    "sha256": "339c22a17b5b22e6207bf1bf6f852d8349ff2976c9542be396036632a8426c28",
+    "title": "Indigo profile"
+  },
+  {
+    "path": "public/photos/silk-shore.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "A thirty-metre strip of pale pink silk is held up by the wind above a black beach at dusk, two people hold its ends, the wet sand mirrors everything, jagged mountains behind. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 98018,
+    "sha256": "90ae780f686dbbf706bd0bc5fe9325d24657b81dac07aa6e6612f203a2f55493",
+    "title": "Silk shore"
+  },
+  {
+    "path": "public/photos/lantern-camp.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "A snowy mountain pass at night with forty round tents, each lit from inside in a different warm colour, real stars above, a line of torches climbs the ridge. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 170390,
+    "sha256": "044e1a1dec8028ff1382cb6f169a786d515ce3bd02281f3b0839800f6570ef48",
+    "title": "Lantern camp"
+  },
+  {
+    "path": "public/photos/blank-sheet.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "One completely blank sheet of heavy white paper with a deckled edge, held by a brass clip on a warm brown cork wall, a pencil and a small steel sharpener next to it, soft plant shadow. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 154101,
+    "sha256": "236eac4793715ea8721c93fbd09d1aba4b812ba460e9cf4c78bec656c94dd6b0",
+    "title": "Blank sheet"
+  },
+  {
+    "path": "public/photos/type-desk.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "The desk of a letterpress printer at night: an open drawer of brass ornaments, a heavy ink roller with wet red ink, one lamp, dark wood, no readable letters. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1000,
+    "height": 1250,
+    "bytes": 173566,
+    "sha256": "11fa9b29e45baf2eb330224204609c5305312d4368fa38281f9f5e4ddcb0b6d3",
+    "title": "Type desk"
+  },
+  {
+    "path": "public/photos/poppy-suit.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "A man with a shaved head wears a suit made of cloth printed with huge red poppies and stands in front of a deep blue sky, laughing, seen slightly from below. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1000,
+    "height": 1500,
+    "bytes": 162400,
+    "sha256": "27fe70ee2007955594be271afde9c78e4aa441cc4d9d57d7be68896825861e26",
+    "title": "Poppy suit"
+  },
+  {
+    "path": "public/photos/whale-class.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "A drawing class in a vast hall with a glass roof: a hundred students at easels sit in circles around the hanging skeleton of a blue whale, dust in the sunlight. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 219808,
+    "sha256": "6fc6be0338346799c60acc33f86ce7546442e07570c12483bd242a4c93a7e92d",
+    "title": "Whale class"
+  },
+  {
+    "path": "public/photos/cobalt-face.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "Front portrait of a calm young woman with one bold, clean, opaque brush stroke of ultramarine blue paint that runs straight across both cheeks and the bridge of the nose, crisp paint edges, dark roll-neck, plain light blue wall, direct look, soft daylight. Editorial photograph, medium-format film, true colours, natural skin, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1000,
+    "height": 1250,
+    "bytes": 91671,
+    "sha256": "ed6e28b5d174556051de820db38700bed0804312bad70a7e9ede402788bb5592",
+    "title": "Cobalt face"
+  },
+  {
+    "path": "public/photos/paper-dress.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "A woman in a floor-length dress of folded white paper pleats walks down wide stone cathedral steps, fifty pigeons take off around her. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1000,
+    "height": 1500,
+    "bytes": 234091,
+    "sha256": "0abf63c1336ec47faf0b394cf1c93fb48739d09e254ac0a869ed88db6fe47039",
+    "title": "Paper dress"
+  },
+  {
+    "path": "public/photos/red-boot.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "One hand-stitched red leather ankle boot with a wooden heel stands on its toe on a plain red backdrop, seen from the side, hard shadow, no brand. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 69159,
+    "sha256": "478cef4331955b7b9628d8cb505edada06dd6d319ec3e11640cdfe543e375b7a",
+    "title": "Red boot"
+  },
+  {
+    "path": "public/photos/tea-terraces.jpg",
+    "model": "ImagineArt 2.0",
+    "prompt": "Steep green tea terraces curve like fingerprints over round hills, dozens of pickers in bright hats and baskets, morning mist in the valley. Editorial photograph, medium-format film, daylight, natural colour, true materials, fine grain. No text, no letters, no logos, no glow effects.",
+    "width": 1200,
+    "height": 800,
+    "bytes": 217763,
+    "sha256": "0b49df1c7849340cf80d52378d190a7645050fd46482fc84e4f881b79482d523",
+    "title": "Tea terraces"
+  }
+]

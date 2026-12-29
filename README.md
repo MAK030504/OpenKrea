@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/studio-dark.webp">
-    <img src="docs/brand/studio-light.webp" width="100%" alt="OpenKrea">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/hero.jpg">
+    <img src="docs/brand/hero.webp" width="100%" alt="OpenKrea. A painter pushes a wide broom across a white floor and the blue stroke behind it is a real sea with waves and a small boat.">
   </picture>
 </h1>
 
@@ -29,8 +29,14 @@
 | ![ROAM title and keyframes in Motion Studio](docs/screens/preview/motion-studio-1440.jpg) | ![A cyanotype filter between an image input and its output](docs/screens/preview/graph-1440.jpg) |
 | Move text over a photo with keyframes. | Connect filters and reuse the graph on new images. |
 | **[Short clips](https://imagine-art.github.io/OpenKrea/#video-editor)** | **[Vector artwork](https://imagine-art.github.io/OpenKrea/#vectorize)** |
-| ![Trim controls and a split preview of the color edit](docs/screens/preview/video-editor-open-1440.jpg) | ![A flower illustration with color and detail controls](docs/screens/vectorize.jpg) |
+| ![A keeper in a yellow coat beside a lighthouse in a storm, with trim and color controls](docs/screens/preview/video-editor-open-1440.jpg) | ![A flower illustration with color and detail controls](docs/screens/vectorize.jpg) |
 | Trim a shot, adjust the color and add a caption. | Trace a drawing and download an SVG. |
+
+## Made with ImagineArt
+
+![Picture wall with giant paper flowers, a man in a poppy print suit, a floating wooden studio, dyed cloth drying in a mountain valley, a red ankle boot, a silk banner over a black beach, a dragon kite above a desert road, a drawing class under a whale skeleton, a profile with long braids and tents lit under the Milky Way](docs/brand/gallery.webp)
+
+We made these pictures with [ImagineArt](https://www.imagine.art/) from our own prompts. All 16 are in the [app gallery](docs/media-sources.md), ready to edit, animate or add to a workflow.
 
 ## Quick start
 

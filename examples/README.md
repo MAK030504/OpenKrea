@@ -17,7 +17,7 @@ In [Apps](https://imagine-art.github.io/OpenKrea/#apps), choose **Import app**, 
 
 | [Lake postcard · JSON](lake-postcard.json) | [Double exposure · JSON](double-exposure.json) |
 | --- | --- |
-| [![Blue print of an alpine lake captioned Weekend at the Lake](previews/lake-postcard.webp)](lake-postcard.json) | [![A mountain ridge and its reflection blended into a portrait](previews/double-exposure.webp)](double-exposure.json) |
-| Turn a landscape into a blue print with a title.<br>Change the caption and download versions with and without text. | Blend a portrait with a mountain reflection.<br>Adjust **Overlay opacity** or replace either photo and run again. |
+| [![Blue print of a wooden studio floating on a mountain lake, captioned Weekend at the Lake](previews/lake-postcard.webp)](lake-postcard.json) | [![A long silk banner over a black beach blended into a portrait](previews/double-exposure.webp)](double-exposure.json) |
+| Turn a landscape into a blue print with a title.<br>Change the caption and download versions with and without text. | Blend a portrait with a landscape.<br>Adjust **Overlay opacity** or replace either photo and run again. |
 
-Both workflows start with [photos from the OpenKrea gallery](../docs/media-sources.md).
+Both workflows start with [pictures from the OpenKrea gallery](../docs/media-sources.md).

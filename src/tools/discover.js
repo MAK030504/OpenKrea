@@ -55,13 +55,13 @@ export const catalog = [
 ]
 export const concepts = [
   [
-    'Sneaker still life',
+    'Red boot still life',
     14,
-    'Write a product photography brief for a red running shoe on a colorful sports set. Include one hero frame and two alternate compositions.',
+    'Write a product photography brief for a red boot on a bold studio set. Include one hero frame and two alternate compositions.',
   ],
   [
     'Lakeside shots',
-    6,
+    1,
     'A ferry leaves a lakeside village at dawn. Plan three shots that follow the boat from the jetty into open water. Write a short movement prompt for each.',
   ],
   [
@@ -71,12 +71,12 @@ export const concepts = [
   ],
   [
     'Inside a sunlit loft',
-    11,
+    9,
     'Follow a stripe of morning sun through a loft, from a tiled kitchen to a bookshelf. Suggest a route for one continuous take and describe the opening frame.',
   ],
   [
     'Street style',
-    2,
+    10,
     'Draft an editorial fashion shoot on a city street. Include the palette, lens and a one-sentence prompt.',
   ],
   [
@@ -91,7 +91,7 @@ export const concepts = [
   ],
   [
     'Brand palette',
-    10,
+    13,
     'Build a five-color fashion palette with hex values and an editorial prompt for each pairing.',
   ],
   [

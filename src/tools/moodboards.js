@@ -9,7 +9,7 @@ import './moodboards.css'
 
 const presets = [
   ['Still water', 1, 6, 0, 7],
-  ['After midnight', 3, 9, 12, 5],
+  ['City stories', 3, 9, 12, 5],
   ['Bright details', 14, 10, 2, 13],
   ['Highland paths', 15, 0, 4, 1],
   ['Window light', 11, 8, 13, 12],
@@ -195,7 +195,7 @@ export async function moodboards(context) {
     const rows = editing
       ? active()
       : (results || gallery).filter((item) =>
-          item.title.toLowerCase().includes(search.value.trim().toLowerCase()),
+          (item.title + ' ' + (item.words || '')).toLowerCase().includes(search.value.trim().toLowerCase()),
         )
     for (const id of ['boardSave', 'boardDownload', 'boardSend', 'boardStyle', 'boardMovie', 'boardAnalyze'])
       $(id).disabled = !rows.length

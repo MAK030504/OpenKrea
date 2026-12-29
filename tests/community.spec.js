@@ -11,7 +11,7 @@ const board = {
 async function gallery(page) {
   const requests = []
   let granted
-  const image = await readFile('public/photos/1470770841072-f978cf4d019e.jpg')
+  const image = await readFile('public/photos/floating-studio.jpg')
   await page.route(origin + '/**', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
@@ -134,7 +134,7 @@ test('local CLIP ranks content with no public gallery upload', async ({ page }) 
   page.once('dialog', (dialog) => dialog.accept())
   await page.locator('#semanticWords').click()
   await expect(page.locator('#boardStatus')).toContainText('Best matches', { timeout: 350_000 })
-  await expect(page.locator('.boardGrid article strong').first()).toHaveText('Red sneaker')
+  await expect(page.locator('.boardGrid article strong').first()).toHaveText('Red boot')
   expect(outbound).toEqual([])
 })
 

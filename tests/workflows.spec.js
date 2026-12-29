@@ -132,9 +132,9 @@ test('train rights reset and finished weights transfer with trigger, no automati
     .locator('[name=dataset]')
     .setInputFiles(
       [
-        '1464822759023-fed622ff2c3b',
-        '1470770841072-f978cf4d019e',
-        '1483985988355-763728e1935b',
+        'dye-valley',
+        'floating-studio',
+        'paper-flowers',
       ].map((name) => 'public/photos/' + name + '.jpg'),
     )
   await expect(page.locator('[name=rights]')).not.toBeChecked()
@@ -227,7 +227,7 @@ test('Home featured sequence, contextual navigation and gallery handoff', async 
   await page.locator('#matches [data-tool=video-editor]').click()
   await expect(page.locator('.movieDesk')).toBeVisible()
   await page.goto('./#home')
-  await page.locator('#homeGallery').fill('sneaker')
+  await page.locator('#homeGallery').fill('boot')
   await expect(page.locator('#homeFeed button')).toHaveCount(1)
   await page.locator('#homeFeed button').click()
   await page.locator('.galleryDetails').getByText('Use in Image').click()
@@ -252,7 +252,7 @@ test('Agent category selection and separate local chats survive reload', async (
   await page.reload()
   await expect(page.locator('#agentThreads button')).toHaveCount(3)
   await page.locator('#agentThreads button').last().click()
-  await expect(page.locator('#conversation .user')).toContainText('running shoe')
+  await expect(page.locator('#conversation .user')).toContainText('red boot')
 })
 test('Enhancer renders a local detail layer and allows nondestructive mixing', async ({ page }) => {
   const jobs = await mock(page)

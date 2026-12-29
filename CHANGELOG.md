@@ -6,6 +6,10 @@ Each version links to its release notes, downloads and checksums. For work still
 
 [Changes since 1.0.0](https://github.com/imagine-art/OpenKrea/compare/v1.0.0...main)
 
+### New pictures
+
+The 16 gallery pictures replace the stock photos, and the README has new artwork. We made them with ImagineArt from our own prompts, which are in [the record](docs/photos.json).
+
 ## [1.0.0](https://github.com/imagine-art/OpenKrea/releases/tag/v1.0.0) · 29 December 2026
 
 The first stable release. OpenKrea is free and open source under Apache 2.0.

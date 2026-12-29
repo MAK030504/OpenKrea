@@ -122,5 +122,5 @@ test('board restores a missing reference after edits and keeps all 17 references
   await page.goto('./#moodboards')
   await expect(page.locator('.boardGrid article')).toHaveCount(17)
   await expect(page.locator('.boardGrid strong').first()).toHaveText('Canvas')
-  await expect(page.locator('.boardGrid strong').nth(1)).toHaveText('Mountain lake')
+  await expect(page.locator('.boardGrid strong').nth(1)).toHaveText('Floating studio')
 })
