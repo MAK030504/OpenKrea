@@ -14,7 +14,7 @@ export function sharpen(canvas, strength) {
   ctx.putImageData(original, 0, 0)
 }
 
-export function videoDetail(canvas, { softness, sharpness, grain }, time) {
+export function videoDetail(canvas, { softness, sharpness, grain }, time, fps = 24) {
   sharpen(canvas, -softness / 200)
   sharpen(canvas, sharpness / 100)
   if (!grain) return
@@ -23,7 +23,7 @@ export function videoDetail(canvas, { softness, sharpness, grain }, time) {
   const frame = ctx.getImageData(0, 0, width, height),
     p = frame.data
   // Stable monochrome grain per output frame keeps stills and preview in sync.
-  let state = Math.floor(time * 24) + 311
+  let state = Math.floor(time * fps + 1e-7) + 311
   for (let i = 0; i < p.length; i += 4) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     const noise = (state / 4294967296 - 0.5) * grain

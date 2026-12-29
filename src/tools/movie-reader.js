@@ -88,7 +88,7 @@ function hasSound(video) {
   }
 }
 
-export async function readSound(video, file, { start, end, mute }, signal) {
+export async function readSound(video, file, { start, end, mute, speed = 1, repeats = 1 }, signal) {
   if (mute) return undefined
   const present = hasSound(video)
   if (present === false) return undefined
@@ -113,5 +113,18 @@ export async function readSound(video, file, { start, end, mute }, signal) {
   for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
     audio.copyToChannel(decoded.getChannelData(channel).subarray(offset, offset + frames), channel)
   }
-  return audio
+  if (speed === 1 && repeats === 1) return audio
+  // Match preview playbackRate with preservesPitch off. One continuous PCM
+  // timeline avoids an extra encoder delay at every loop point.
+  const length = Math.max(1, Math.round(((end - start) * repeats * rate) / speed))
+  const mix = new OfflineAudioContext(decoded.numberOfChannels, length, rate)
+  const source = mix.createBufferSource()
+  source.buffer = audio
+  source.loop = repeats > 1
+  source.playbackRate.value = speed
+  source.connect(mix.destination)
+  source.start()
+  const rendered = await mix.startRendering()
+  signal.throwIfAborted()
+  return rendered
 }

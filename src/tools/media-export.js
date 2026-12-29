@@ -33,13 +33,18 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
   signal.throwIfAborted()
   const webm = format === 'webm'
   const { width, height } = canvas
+  if (!Number.isInteger(frameRate) || frameRate < 1 || frameRate > 120)
+    throw Error('Choose a video frame rate up to 120 fps.')
+  const blocks = Math.ceil(width / 16) * Math.ceil(height / 16)
+  const level = blocks * frameRate > 983040 ? '34'
+    : blocks > 8704 || blocks * frameRate > 522240 ? '33' : '2a'
   const { Muxer, ArrayBufferTarget } = webm ? WebM : MP4
   const videoConfig = {
-    codec: webm ? 'vp09.00.10.08' : width * height > 2073600 ? 'avc1.420033' : 'avc1.42002a',
+    codec: webm ? 'vp09.00.10.08' : 'avc1.4200' + level,
     width,
     height,
     framerate: frameRate,
-    bitrate: Math.max(1000000, width * height * 4),
+    bitrate: Math.max(1000000, Math.round(width * height * 4 * Math.sqrt(frameRate / fps))),
     ...(!webm && { avc: { format: 'avc' } }),
   }
   if (!(await VideoEncoder.isConfigSupported(videoConfig)).supported)
@@ -95,7 +100,7 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
       sound = new AudioEncoder({ output: output(muxer.addAudioChunk), error })
       sound.configure(audioConfig)
     }
-    const count = Math.ceil(total * frameRate)
+    const count = Math.max(1, Math.ceil(total * frameRate - 1e-7))
     let offset = 0
     for (let f = 0; f < count; f++) {
       check()

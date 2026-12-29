@@ -345,3 +345,31 @@
     justify-self: center;
   }
 }
+
+.movieActions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.movieActions button {
+  flex: auto;
+  font-size: 13px;
+}
+.movieActions video {
+  width: 100%;
+  max-height: 40vh;
+  background: #080808;
+  border-radius: 10px;
+}
+.movieRate summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.movieRate label {
+  margin: 10px 0;
+}
+.movieProps label > select {
+  max-width: 66%;
+}
+.movieProps input[type=checkbox] {
+  flex-shrink: 0;
+}

@@ -2,6 +2,8 @@ import { videoDetail } from './frame-detail.js'
 import { movieProjects } from './movie-projects.js'
 import { encodeFrames } from './media-export.js'
 import { readMovie, readSound } from './movie-reader.js'
+import { timeline, restoreFrames } from './restore-frames.js'
+import { restorationControls, readTiming, explainTiming } from './restoration-controls.js'
 import { get, update } from 'idb-keyval'
 import './movie.css'
 
@@ -16,7 +18,7 @@ export function frameSize(width, height, scale, ratio) {
   return { width: even(w * factor), height: even(h * factor) }
 }
 
-function render(source, settings, canvas) {
+function render(source, settings, canvas, time = source.currentTime) {
   const { width, height } = canvas,
     // Keep enhancement on the same backend before and after repeated readbacks.
     ctx = canvas.getContext('2d', { willReadFrequently: settings.detail !== undefined })
@@ -24,12 +26,14 @@ function render(source, settings, canvas) {
   ctx.filter = settings.filter
   ctx.imageSmoothingQuality = 'high'
 
-  const w = Math.min(source.videoWidth, (source.videoHeight * width) / height)
+  const sourceW = source.videoWidth ?? source.width
+  const sourceH = source.videoHeight ?? source.height
+  const w = Math.min(sourceW, (sourceH * width) / height)
   const h = (w * height) / width
   ctx.drawImage(
     source,
-    (source.videoWidth - w) / 2,
-    (source.videoHeight - h) / 2,
+    (sourceW - w) / 2,
+    (sourceH - h) / 2,
     w,
     h,
     0,
@@ -39,7 +43,7 @@ function render(source, settings, canvas) {
   )
 
   ctx.restore()
-  if (settings.detail) videoDetail(canvas, settings.detail, source.currentTime)
+  if (settings.detail) videoDetail(canvas, settings.detail, time, settings.frameRate)
   if (settings.title) {
     ctx.fillStyle = settings.color
     ctx.shadowColor = '#000a'
@@ -52,7 +56,7 @@ function render(source, settings, canvas) {
   return canvas
 }
 
-export async function convertMovie(file, settings, progress, signal) {
+export async function convertMovie(file, settings, progress, signal, detail = () => {}) {
   const reader = await readMovie(file, signal)
   try {
     const canvas = Object.assign(document.createElement('canvas'), {
@@ -60,13 +64,23 @@ export async function convertMovie(file, settings, progress, signal) {
       height: settings.height,
     })
     const audio = await readSound(reader.video, file, settings, signal)
+    const clock = timeline(settings)
+    const restore = settings.smoothing === 'flow' || (settings.restoration && settings.restoration !== 'none')
+      ? restoreFrames(reader, settings, signal, (time, percent) =>
+          detail('Cleaning frame at ' + (settings.start + time).toFixed(2) + ' s · ' + percent + '%'))
+      : null
     return await encodeFrames({
       canvas,
       signal,
       audio,
       format: settings.format,
-      total: settings.end - settings.start,
-      draw: async (time) => render(await reader.seek(settings.start + time), settings, canvas),
+      frameRate: settings.frameRate,
+      total: clock.total,
+      draw: async (time) => {
+        const position = clock.position(time)
+        const source = restore ? await restore(position) : await reader.seek(settings.start + position.offset)
+        render(source, settings, canvas, settings.start + time)
+      },
       progress: (percent) => progress(percent / 100),
     })
   } finally {
@@ -97,7 +111,7 @@ export function movie(ctx) {
  <small data-size></small>
  ${
    enhance
-     ? `<details class="movieDetail"><summary>Frame filters</summary>
+     ? restorationControls + `<details class="movieDetail"><summary>Frame filters</summary>
    <label>Apply filters<input name="detail" type="checkbox" checked></label>
    <label>Softening<input name="softness" type="range" min="0" max="100" value="0"></label>
    <label>Sharpen<input name="sharpness" type="range" min="0" max="100" value="0"></label>
@@ -115,11 +129,13 @@ export function movie(ctx) {
  </fieldset>
  <button data-cancel hidden>Cancel render</button>
  <small role="status">Runs on this device. Resizing uses browser interpolation.</small>
- <div class="movieActions" hidden><button data-download>Download</button><button data-keep>Save video</button></div>
+ <div class="movieActions" hidden><video data-view-render controls playsinline aria-label="Rendered video"></video><button data-download>Download</button><button data-keep>Save video</button></div>
  </section></div></div>`
   const $ = (s) => screen.querySelector(s),
     canvas = $('canvas'),
     input = $('[type=file]'),
+    player = $('[data-view-render]'),
+    actions = $('.movieActions'),
     playhead = $('.movieTransport input'),
     saved = $('[aria-label="Saved video"]')
   const field = (name) => $('[name="' + name + '"]')
@@ -131,6 +147,8 @@ export function movie(ctx) {
     result,
     seconds = 0,
     opened = 0,
+    pass = 0,
+    resultURL,
     latest
   const note = (text) => {
     if (!signal.aborted) {
@@ -166,6 +184,7 @@ export function movie(ctx) {
       mute: field('mute').checked,
       title: value('title'),
       color: value('color'),
+      ...(enhance ? readTiming(field) : { frameRate: 24, speed: 1, repeats: 1 }),
       detail:
         enhance && field('detail').checked
           ? { softness: +value('softness'), sharpness: +value('sharpness'), grain: +value('grain') }
@@ -181,6 +200,20 @@ export function movie(ctx) {
         value('Saturation') +
         '%)',
     }
+  }
+  function syncPreview() {
+    const settings = options()
+    video.muted = settings.mute
+    video.preservesPitch = false
+    video.playbackRate = settings.speed
+    if (enhance) explainTiming($, settings, Math.max(0, timeline(settings).total))
+  }
+  function clearResult() {
+    actions.hidden = true
+    player.pause()
+    player.removeAttribute('src')
+    if (resultURL) URL.revokeObjectURL(resultURL)
+    resultURL = result = null
   }
   function draw() {
     if (signal.aborted || !file || video.readyState < 2) return
@@ -215,7 +248,17 @@ export function movie(ctx) {
   }
   function loop() {
     draw()
-    if (video.paused || video.currentTime >= options().end) {
+    const { start, end, repeats } = options()
+    if (video.currentTime >= end || video.ended) {
+      if (++pass < repeats && end > start) {
+        video.currentTime = start
+        if (video.paused) video.play().catch((e) => {
+          if (signal.aborted) return
+          stop()
+          note(e.message)
+        })
+      } else return stop()
+    } else if (video.paused) {
       stop()
       return
     }
@@ -253,11 +296,12 @@ export function movie(ctx) {
       field('end').value = seconds.toFixed(3)
       playhead.max = seconds
       projects.show(draft)
-      video.muted = field('mute').checked
+      syncPreview()
       canvas.hidden = false
       $('.movieTransport').hidden = $('.movieTimeline').hidden = false
-      $('.movieActions').hidden = true
+      clearResult()
       $('fieldset').disabled = false
+      $('[data-draft]').disabled = $('[data-play]').disabled = false
       draw()
       note('Ready · Select up to 90 seconds per render.')
     } catch (e) {
@@ -273,6 +317,8 @@ export function movie(ctx) {
     if (!video.paused) return stop()
     const { start, end } = options()
     if (end <= start) return note('End must be after start.')
+    pass = 0
+    player.pause()
     if (video.currentTime >= end || video.currentTime < start) video.currentTime = start
     try {
       await video.play()
@@ -287,8 +333,9 @@ export function movie(ctx) {
     video.currentTime = Math.min(seconds, Math.max(0, time))
   }
   playhead.oninput = () => seek(+playhead.value)
-  $('[data-prev]').onclick = () => seek(video.currentTime - 1 / 24)
-  $('[data-next]').onclick = () => seek(video.currentTime + 1 / 24)
+  const step = () => options().speed / options().frameRate
+  $('[data-prev]').onclick = () => seek(video.currentTime - step())
+  $('[data-next]').onclick = () => seek(video.currentTime + step())
   $('.movieTimeline div').onclick = (e) => {
     const rect = e.currentTarget.getBoundingClientRect()
     seek(((e.clientX - rect.left) * seconds) / rect.width)
@@ -298,9 +345,8 @@ export function movie(ctx) {
     draw()
   }
   const invalidate = () => {
-    video.muted = field('mute').checked
-    $('.movieActions').hidden = true
-    result = null
+    syncPreview()
+    clearResult()
     draw()
   }
   $('fieldset').oninput = (event) => {
@@ -340,13 +386,13 @@ export function movie(ctx) {
       settings.start < 0 ||
       settings.end > seconds + 0.01 ||
       settings.end <= settings.start ||
-      settings.end - settings.start > 90
+      timeline(settings).total > 90
     )
-      return note('Choose a valid interval of up to 90 seconds.')
+      return note('Choose a valid interval. The finished clip can last up to 90 seconds including loops.')
     rendering = new AbortController()
     $('fieldset').disabled = saved.disabled = $('[data-replace]').disabled = true
     $('.movieWork').inert = $('.movieTop').inert = $('.movieSources').inert = true
-    $('.movieActions').hidden = true
+    clearResult()
     $('[data-cancel]').hidden = false
     note('Preparing render…')
     try {
@@ -355,6 +401,7 @@ export function movie(ctx) {
         settings,
         (n) => note('Rendering · ' + Math.round(n * 100) + '%'),
         rendering.signal,
+        note,
       )
       if (signal.aborted) return
       latest =
@@ -363,7 +410,10 @@ export function movie(ctx) {
         '.' +
         settings.format
       note('Ready · ' + (result.size / 1024 / 1024).toFixed(2) + ' MB')
-      $('.movieActions').hidden = false
+      resultURL = URL.createObjectURL(result)
+      player.src = resultURL
+      player.onplay = stop
+      actions.hidden = false
       $('[data-keep]').disabled = false
     } catch (e) {
       note(rendering.signal.aborted ? 'Render cancelled.' : e.message)
@@ -377,6 +427,7 @@ export function movie(ctx) {
     }
   }
   $('[data-cancel]').onclick = () => rendering?.abort()
+  $('[data-draft]').disabled = $('[data-play]').disabled = true
   $('[data-download]').onclick = () => save(result, latest)
   $('[data-keep]').onclick = async () => {
     const item = { id: crypto.randomUUID(), name: latest, blob: result }
@@ -399,6 +450,7 @@ export function movie(ctx) {
       cancelAnimationFrame(animation)
       rendering?.abort()
       video.pause()
+      clearResult()
       reader?.close()
     },
     { once: true },

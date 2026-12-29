@@ -1,6 +1,7 @@
 import { ChevronDown, Film, Plus } from 'lucide'
 import { get, setMany, delMany } from 'idb-keyval'
 import { photos } from '../photos.js'
+import { studioShortcuts } from './studio-shortcuts.js'
 
 export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
   const { screen, id, signal, ico, badge, label, db } = ctx
@@ -12,7 +13,7 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
     <div class="modelbar"><button data-tools><span>Source</span> Local video ${ico(ChevronDown)}</button></div>
     <div class="landing"><div class="intro enhance-photo">
       <img alt="" src="${photos[enhance ? 0 : 3]}"><h1>${badge(id)}${title}</h1>
-      <p>${enhance ? 'Resize your clip and compare color edits on this device.' : 'Trim, crop and adjust color while the video stays on this device.'}</p>
+      <p>${enhance ? 'Clean up noisy footage, smooth motion and slow down a clip.' : 'Trim, crop and adjust color while the video stays on this device.'}</p>
       <div class="row"><button data-upload>${ico(Plus)} Upload</button><button data-assets>${ico(Film)} Select asset</button></div>
       <small data-feedback aria-live="polite">MP4, MOV or WebM · Up to 250 MB</small>
       <div class="relatedTools"><button data-resume hidden>Open saved draft</button>
@@ -47,6 +48,10 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
   }
   const defaults = values()
   const [undo, redo, reset] = screen.querySelectorAll('.movieHistory button')
+  const compare = screen.querySelector('[data-compare]')
+  const divider = screen.querySelector('.movieCompare [type=range]')
+  const panels = [...screen.querySelectorAll('.movieProps fieldset details')]
+  studioShortcuts({ signal, undo, redo, save: draft, play: screen.querySelector('[data-play]') })
   const previous = [],
     next = []
   let last, editing, initial
@@ -55,7 +60,7 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
     redo.disabled = !next.length
   }
   function remember(target) {
-    if (!target || editing !== target) {
+    if (!target || editing !== target || target.type === 'checkbox' || target.tagName === 'SELECT') {
       previous.push(last)
       if (previous.length > 50) previous.shift()
     }
@@ -97,6 +102,14 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
     initial = values()
     if (item) apply(item.fields || {})
     previous.length = next.length = 0
+    // Merge new controls into older drafts so undo never leaves a setting behind.
+    for (const entry of item?.undo || []) previous.push({ ...initial, ...entry })
+    for (const entry of item?.redo || []) next.push({ ...initial, ...entry })
+    compare.checked = !!item?.compare
+    divider.value = item?.divider ?? 50
+    divider.parentElement.hidden = !compare.checked
+    panels.forEach((panel, i) => { panel.open = !!item?.panels?.[i] })
+    screen.querySelector('.movieProps').scrollTop = item?.scroll || 0
     editing = null
     last = values()
     controls()
@@ -153,7 +166,11 @@ export function movieProjects(ctx, { upload, load, snapshot, note, redraw }) {
     draft.disabled = true
     const item = snapshot()
     try {
-      item.fields = values()
+      Object.assign(item, {
+        fields: values(), compare: compare.checked, divider: divider.value,
+        panels: panels.map((panel) => panel.open), scroll: screen.querySelector('.movieProps').scrollTop,
+        undo: previous.slice(), redo: next.slice(),
+      })
       await setMany(
         [
           [key, item],
