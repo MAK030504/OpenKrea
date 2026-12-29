@@ -67,9 +67,12 @@ async function playable(file, tag, signal) {
 }
 
 export async function downloadResult(kind, url, signal) {
-  if (new URL(url).protocol !== 'https:') throw Error('Ask fal for a secure result link.')
+  const reviewed = ['speech', 'mesh', 'remove'].includes(kind)
+  if (new URL(url).protocol !== 'https:' || (reviewed && !/^https:\/\/(?:[\w-]+\.)*fal\.media\//i.test(url)))
+    throw Error('Ask fal for a secure result link.')
   const response = await fetch(url, {
     credentials: 'omit', referrerPolicy: 'no-referrer',
+    ...(reviewed && { redirect: 'error' }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(240000)]),
   })
   if (!response.ok) throw Error('The download link may have expired.')
@@ -77,16 +80,25 @@ export async function downloadResult(kind, url, signal) {
   signal.throwIfAborted()
   if (!file.size) throw Error('The downloaded file is empty.')
   if (kind === 'train') await inspectWeights(file)
-  else if (kind === 'mesh') await inspectMesh(file)
+  else if (kind === 'mesh') {
+    await inspectMesh(file)
+    return file.slice(0, file.size, 'model/gltf-binary')
+  }
   else if (['style', 'remove', 'references'].includes(kind)) {
     const image = await createImageBitmap(file)
     image.close()
+    if (kind === 'remove') {
+      const header = new DataView(await file.slice(0, 8).arrayBuffer())
+      if (header.byteLength !== 8 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a)
+        throw Error('The cutout was not a PNG. Check the original result on fal.')
+      return file.slice(0, file.size, 'image/png')
+    }
   } else await playable(file, kind === 'speech' ? 'audio' : 'video', signal)
   return file
 }
 
 export function resultName(kind, blob) {
-  const ext = { 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/mpeg': 'mp3',
+  const ext = { 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3',
     'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'image/jpeg': 'jpg', 'image/webp': 'webp',
     'video/webm': 'webm', 'video/quicktime': 'mov' }[blob.type]
   return kind + '.' + ({ train: 'safetensors', mesh: 'glb' }[kind] || ext ||

@@ -18,6 +18,20 @@ export const endpoints = {
   style: 'fal-ai/flux-lora',
 }
 
+const reviewed = new Set(['mesh', 'remove', 'speech'])
+async function mediaRate(kind, key) {
+  const endpoint = endpoints[kind]
+  try {
+    return await graphRate(endpoint, key)
+  } catch (error) {
+    // BiRefNet v2 may only publish time-based GPU pricing, with no fixed
+    // rate in the pricing catalog. Never substitute a price of zero.
+    if (kind === 'remove' && error.message === 'No rate returned for this model.')
+      return { endpoint, metered: true }
+    throw error
+  }
+}
+
 function dataFile(data, pattern) {
   if (typeof data !== 'string' || !pattern.test(data)) throw Error('Select a compatible file.')
   const comma = data.indexOf(',')
@@ -55,14 +69,16 @@ function buildInput(request) {
     }
   }
   if (kind === 'speech') {
+    if (!/[a-z0-9]/i.test(prompt)) throw Error('Enter English words or numbers.')
     if (!['af_heart', 'af_bella', 'am_michael', 'am_echo'].includes(voice)) throw Error('Select a voice.')
     const speed = request.speed ?? 1
     if (!Number.isFinite(speed) || speed < 0.5 || speed > 2)
       throw Error('Choose a reading speed between 0.5 and 2.')
     return { prompt, voice, speed }
   }
-  if (kind === 'style') return { prompt, ...styleSettings(request) }
+  if (kind === 'style') return { prompt, num_images: 1, enable_safety_checker: true, ...styleSettings(request) }
   const image = kind !== 'film' ? dataFile(source, /^data:image\/(?:png|jpeg|webp);base64,/) : null
+  if (reviewed.has(kind) && image.size > 11_000_000) throw Error('Choose a picture up to 11 MB.')
   if (kind === 'remove') {
     const model = request.cutout ?? 'General Use (Light)'
     if (!['General Use (Light)', 'Portrait', 'Matting'].includes(model))
@@ -148,16 +164,27 @@ export async function runMedia(request, client) {
     remove: data.image,
     style: data.images?.[0],
   }[kind]
-  if (kind === 'train' || kind === 'style') return { status, url: resultUrl(output) }
+  if (reviewed.has(kind) || kind === 'train' || kind === 'style') return { status, url: resultUrl(output) }
   if (!/^https:\/\//.test(output?.url)) throw Error('Result unavailable. Check the provider queue.')
   return { status, url: output.url }
 }
 export default {
   id: 'media',
   contract: 'fal-media/1',
-  version: '1.1.0',
+  version: '1.2.0',
+  pricing: true,
   async run(input, env) {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
+    if (input.workflow !== true && reviewed.has(input.kind)) {
+      if (input.action === 'rate') return mediaRate(input.kind, env.FAL_KEY)
+      if (input.action === 'submit') {
+        if (input.confirmed !== true || !input.price)
+          throw Error('Review the fal rate and confirm this paid request first.')
+        const live = await mediaRate(input.kind, env.FAL_KEY)
+        if (['endpoint', 'metered', 'currency', 'unit', 'rate'].some(key => live[key] !== input.price[key]))
+          throw Error('The fal rate changed. Review your request again.')
+      }
+    }
     const { createFalClient } = await import('@fal-ai/client')
     const client = createFalClient({ credentials: env.FAL_KEY, fetch: trainingTransfer(input, oneSubmission()), retry: { maxRetries: 0 } })
     if (input.kind === 'references' || input.kind === 'layout')

@@ -15,8 +15,9 @@ import { chatInputs } from './agent-inputs.js'
 import { draftText, writerId, writerLabel, writerApproval } from '../local/writer/draft.js'
 import { del, get, set } from 'idb-keyval'
 import { concepts, categories } from './discover.js'
-import { photos } from '../photos.js'
+import { photos, teapot } from '../photos.js'
 import { providerHistory } from './provider-history.js'
+import { rateLabel } from './hosted-images.js'
 import { transferFields, bindTransfer } from './video-transfer.js'
 import { mountPaidDirection } from './video-direction.js'
 
@@ -28,6 +29,19 @@ const modes = {
   train: ['Style training', 'FLUX · Style training', 14],
   mesh: ['Image to 3D', 'TRELLIS', 12],
   remove: ['Cut out a subject', 'BiRefNet v2', 5],
+}
+const mediaGuide = {
+  mesh: ['Turn a picture into a textured 3D model you can download.', 'trellis'],
+  remove: ['Remove the background and save a transparent PNG.', 'birefnet/v2'],
+  speech: ['Read your script aloud in a US English voice.', 'kokoro/american-english'],
+}
+function priceForReview(price, characters) {
+  if (price.metered) return 'fal charges for processing time. The total is unknown.'
+  const per = /^(?:1,?000 )?characters?$/i
+  if (!characters || !per.test(price.unit)) return rateLabel(price)
+  const amount = characters * price.rate / (price.unit.startsWith('1') ? 1000 : 1)
+  return 'Estimated ' + price.currency + ' ' + Number(amount.toPrecision(5)) + ' at ' +
+    price.currency + ' ' + price.rate + ' per ' + price.unit + '. Final usage may vary.'
 }
 export const dataURL = (file) =>
   new Promise((resolve, reject) => {
@@ -58,6 +72,7 @@ export function media(ctx) {
     toast,
   } = ctx
   const [heading, model, picture] = modes[id]
+  const guide = mediaGuide[id]
   const image = ['animate', 'mesh', 'remove'].includes(id)
   const face = id === 'motion-transfer'
   const clip = face || ['animate', 'film'].includes(id)
@@ -73,6 +88,7 @@ export function media(ctx) {
     <form class="studioPanel" hidden>
     <div class="row"><b>${model}</b><span class="space"></span><button type="button" id="pairMedia">Set up fal</button></div>
     ${image ? '<div class="row"><button type="button" id="mediaAsset">Select asset</button><button type="button" id="mediaUpload">Upload</button><img id="mediaThumb" hidden alt="Input"></div>' : ''}
+    ${guide && image ? '<button type="button" id="mediaSample">Use teapot example</button>' : ''}
     ${prompt ? '<textarea aria-label="Prompt" required maxlength="2000" rows="4"></textarea><button type="button" id="mediaExample">Use example</button>' : ''}
     ${face ? transferFields(id) : ''}
     ${id === 'mesh' ? '<label>Texture size<select name="texture"><option>512</option><option selected>1024</option><option>2048</option></select></label>' : ''}
@@ -81,6 +97,7 @@ export function media(ctx) {
     ${clip && !face ? `<label>Length<select name="frames"><option value="49">3 s</option><option value="81" selected>5 s</option><option value="129">8 s</option><option value="161">10 s</option></select></label><label>Resolution<select name="resolution">${image ? '' : '<option>480p</option>'}<option>580p</option><option>720p</option></select></label>` : ''}
     ${id === 'speech' ? '<label>Voice<select name="voice"><option value="af_heart">Heart</option><option value="af_bella">Bella</option><option value="am_michael">Michael</option><option value="am_echo">Echo</option></select></label><label>Reading speed<select name="speed"><option value="0.75">Slower</option><option selected value="1">Natural</option><option value="1.25">Faster</option></select></label>' : ''}
     <small>You need a fal key for paid jobs. Set it up above. Only confirmed requests send your selected files and settings. Provider rates apply.</small>
+    ${guide ? `<small><a href="https://fal.ai/models/fal-ai/${guide[1]}/api" target="_blank" rel="noreferrer">Check pricing on fal ↗</a></small>` : ''}
     <button class="primary" type="submit">Review request →</button>
     </form>
     <div class="jobList"><h2>Recent jobs</h2><div id="mediaJobs"></div></div>
@@ -90,7 +107,7 @@ export function media(ctx) {
   banner.style.backgroundImage =
     'linear-gradient(15deg,#09090bec,transparent 95%),url("' + photos[picture] + '")'
   banner.querySelector('h1').textContent = heading
-  banner.querySelector('p').textContent = model + ' · Paid requests need a fal key.'
+  banner.querySelector('p').textContent = (guide ? guide[0] + ' ' : '') + model + ' · Paid requests need a fal key.'
   const open = () => {
     form.hidden = false
     banner.hidden = true
@@ -147,7 +164,8 @@ export function media(ctx) {
     }
     $('mediaAsset').onclick = () => assets(choose)
     $('mediaUpload').onclick = () => upload(choose)
-    if (routeData?.frame) {
+    if (guide) $('mediaSample').onclick = () => choose(teapot)
+    if (clip && routeData?.frame) {
       state.source = routeData.frame
       field('ratio').value = routeData.ratio
       const nearest = [3, 5, 8, 10].reduce((a, b) =>
@@ -170,16 +188,20 @@ export function media(ctx) {
     form.setAttribute('aria-busy', 'true')
     let sending = false
     try {
+      const session = guide && runner.mediaSession()
       const request = {
         kind: id,
         action: 'submit',
-        prompt: state.prompt?.trim(),
+        prompt: prompt ? state.prompt?.trim() : undefined,
         ratio: field('ratio')?.value,
         voice: field('voice')?.value,
         path: field('path')?.value,
       }
       if (direction) request.prompt = direction.resolve(request.prompt)
-      if (id === 'speech') request.speed = +field('speed').value
+      if (id === 'speech') {
+        if (!/[a-z0-9]/i.test(request.prompt || '')) throw Error('Enter English words or numbers.')
+        request.speed = +field('speed').value
+      }
       if (id === 'remove') request.cutout = field('cutout').value
       if (id === 'mesh' && field('texture').value !== '1024') request.texture = +field('texture').value
       if (clip && !face)
@@ -190,9 +212,30 @@ export function media(ctx) {
       if (face) Object.assign(request, await transfer.read())
       if (image) {
         if (!state.source) throw Error('Choose a reference image.')
-        const file = await (await fetch(state.source)).blob()
+        const file = await (await fetch(state.source, { signal })).blob()
         if (file.size > 11000000) throw Error('Use an image under 11 MB.')
+        if (guide) {
+          if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw Error('Use a PNG, JPEG or WebP picture.')
+          const bitmap = await createImageBitmap(file).catch(() => { throw Error('Choose a readable picture.') })
+          bitmap.close()
+        }
         request.source = await dataURL(file)
+      }
+      let review
+      if (guide) {
+        const characters = id === 'speech' ? Array.from(request.prompt).length : null
+        const settings = id === 'speech'
+          ? field('voice').selectedOptions[0].text + ' · ' + request.speed + '× speed · ' + characters + ' characters'
+          : id === 'mesh' ? field('texture').value + ' px texture'
+          : field('cutout').selectedOptions[0].text + ' · Transparent PNG'
+        let rate = 'The exact fee is unknown. Check pricing on fal.'
+        if (session.pricing) {
+          button.textContent = 'Checking price…'
+          signal.throwIfAborted()
+          request.price = await session.send({ action: 'rate', kind: id })
+          rate = priceForReview(request.price, characters)
+        }
+        review = model + ' · ' + settings + '\n' + rate
       }
       if (
         signal.aborted ||
@@ -207,21 +250,25 @@ export function media(ctx) {
             heading +
             ' using ' +
             model +
-            '? This is a paid request. The exact fee is unknown.',
+            '? This is a paid request. ' + (review
+              ? '\n' + review + '\nConfirm you have permission to send this ' + (image ? 'picture.' : 'text.')
+              : 'The exact fee is unknown.'),
         )
       )
         return
       sending = true
-      const job = await runner.media({ ...request, confirmed: true })
+      const job = await (session ? session.send : runner.media)({ ...request, confirmed: true })
       toast('Submitted · ' + job.requestId)
       await remember({
         ...job, status: 'Submitted', startedAt: Date.now(),
+        ...(review && { review }),
         ...(face && { keepSound: request.keepSound }),
         ...(direction && { direction: direction.snapshot() }),
       })
     } catch (e) {
       toast(e.message + (sending ? ' Check your fal history before trying again.' : ''))
     } finally {
+      if (guide) button.textContent = 'Review request →'
       button.disabled = form.inert = false
       form.removeAttribute('aria-busy')
     }

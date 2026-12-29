@@ -568,6 +568,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       : { action: 'inspect' }, signal)
   }
   redraw.media = (input, signal) => request('media', input, signal)
+  redraw.mediaSession = () => ({ send: redraw.graphSession(), pricing: status?.mediaPricing === true })
   redraw.agent = (input, signal) => request('agent', input, signal)
   $('settings').addEventListener('close', () => {
     if ($('settings').open) return
