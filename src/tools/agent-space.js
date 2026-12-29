@@ -77,8 +77,9 @@ export function addBot(data, card) {
 export function teamProject() {
   try {
     const item = JSON.parse(sessionStorage.getItem('openkrea-team-project'))
-    if (item?.id && typeof item.name === 'string' && typeof item.notes === 'string')
-      return { id: item.id, name: item.name.slice(0, 100), notes: item.notes.slice(0, 1600), workspace: item.workspace }
+    if (typeof item?.id === 'string' && item.id && typeof item.name === 'string' && typeof item.notes === 'string')
+      return { id: item.id, name: item.name.slice(0, 100), notes: item.notes.slice(0, 1600),
+        workspace: item.workspace, userId: item.userId, revision: item.revision }
   } catch {}
 }
 
@@ -95,7 +96,7 @@ export function briefFor(data, message, team) {
     data.memory && 'My preferences: ' + data.memory,
     ...notes.map(n => n.kind + ' · ' + n.name + ': ' + n.text),
     project && 'Project ' + project.name + ': ' + project.notes,
-    team && 'Team project ' + team.name + ': ' + team.notes,
+    team && 'Team project ' + team.name + (team.notes && team.notes !== prompt ? ': ' + team.notes : ''),
     bot?.memory && 'Assistant memory: ' + bot.memory,
   ].filter(Boolean)
   const content = context.length ? context.join('\n') + '\nRequest: ' + prompt : prompt
@@ -123,6 +124,15 @@ export function reserve(data, scope, count) {
       throw Error(target.name + ' has too few actions left. Increase its budget or use fewer steps.')
   }
   for (const target of targets) target.used += count
+}
+
+// Return only the actions that never started after a stop or a failure.
+export function releaseUnused(data, scope, count) {
+  if (!Number.isInteger(count) || count < 1 || count > 10) throw Error('Check the unused action count.')
+  for (const [items, id] of [[data.bots, scope.bot], [data.projects, scope.project]]) {
+    const item = items.find(item => item.id === id)
+    if (item) item.used = Math.max(0, item.used - count)
+  }
 }
 
 export function remember(data, scope, text) {

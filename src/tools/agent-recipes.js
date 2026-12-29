@@ -22,6 +22,8 @@ export function recommendation(text, photo) {
 }
 export function plannerPrompt(request, output, photo) {
   const options = outputs.filter(([id]) => photo || ['speech','icon','picture'].includes(id))
+  if (output !== 'auto' && !options.some(([id]) => id === output))
+    throw Error('Attach a picture before planning this result.')
   const allowed = output === 'auto' ? options.map(([id, description]) => id + ' for ' + description).join(', ') : output
   return 'Choose one action from ' + allowed + '. Return exactly two lines. First line is the action code only. Second is a short English caption, spoken script or visual prompt under 160 characters.\n' +
     (photo ? 'Photo: ' + photo.text + '\n' : '') + request

@@ -1,8 +1,8 @@
-import { briefFor, permission, reserve, teamProject } from './agent-space.js'
+import { briefFor, permission, reserve } from './agent-space.js'
 
 // The runner stores a reviewed text snapshot. Later changes to notes, tools,
 // permission settings or attachments never expand the scope of an existing job.
-export async function schedulePanel({ runner, store, change, host, element, input, choice, card,
+export async function schedulePanel({ runner, store, change, host, element, input, choice, card, team,
   line, button, dialog, signal, say, brief, put, save, protect }) {
   element(host, 'p', 'Have a local chat model draft text while this tab is closed. Keep the paired app and Ollama open. No provider charges. Each scheduled draft reserves one action.')
   if (!runner.connected()) {
@@ -102,7 +102,7 @@ export async function schedulePanel({ runner, store, change, host, element, inpu
   button(form, 'Review schedule', async () => {
     if (changing) throw Error('Wait for the current schedule change to finish.')
     if (!name.value.trim() || !text.value.trim()) throw Error('Enter a name and request.')
-    const scope = briefFor(store.data, text.value, teamProject())
+    const scope = briefFor(store.data, text.value, team.project)
     if (scope.team) throw Error('Detach the team project before scheduling a private draft.')
     const once = repeat.value === 'once'
     const when = new Date(at.value)
