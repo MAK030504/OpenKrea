@@ -1,6 +1,5 @@
 import { inspectTracks } from './transfer-tracks.js'
 import { transferReview } from './transfer-review.js'
-import './video-transfer.css'
 
 const descriptions = {
   lipsync: 'Match a speaker’s mouth to a new voice recording. Try a short introduction filmed facing the camera.',

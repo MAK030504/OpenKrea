@@ -13,20 +13,24 @@ import {
 } from 'lucide'
 import { chatInputs } from './agent-inputs.js'
 import { draftText, writerId, writerLabel, writerApproval } from '../local/writer/draft.js'
-import { del, get, set, update } from 'idb-keyval'
+import { del, get, set } from 'idb-keyval'
 import { concepts, categories } from './discover.js'
 import { photos } from '../photos.js'
+import { providerHistory } from './provider-history.js'
+import { transferFields, bindTransfer } from './video-transfer.js'
+import { mountPaidDirection } from './video-direction.js'
 
 const modes = {
-  lipsync: ['Video Lipsync', 'Sync Lipsync v2', 12],
-  recast: ['Video Recast', 'Kling O1 · Video edit', 5],
+  'motion-transfer': ['Motion transfer', 'Kling 2.6 Pro · Motion control', 5],
+  lipsync: ['Lip sync', 'Sync Lipsync v2', 12],
+  recast: ['Replace a person', 'Kling O1 · Video edit', 5],
   film: ['Text to video', 'Wan 2.2 · 14B', 4],
   animate: ['Animate a photo', 'Wan 2.2 · 5B', 6],
   speech: ['Text to speech', 'Kokoro · US English', 1],
   train: ['Style training', 'FLUX · Style training', 14],
   mesh: ['Image to 3D', 'TRELLIS', 12],
   remove: ['Cut out a subject', 'BiRefNet v2', 5],
-  style: ['Generate with LoRA', 'FLUX · Custom weights', 10],
+  style: ['Use a trained style', 'FLUX · Custom weights', 10],
 }
 const dataURL = (file) =>
   new Promise((resolve, reject) => {
@@ -35,54 +39,48 @@ const dataURL = (file) =>
     reader.onerror = reject
     reader.readAsDataURL(file)
   })
-export function media({
-  screen,
-  $,
-  id,
-  runner,
-  db,
-  assets,
-  upload,
-  state,
-  save,
-  signal,
-  go,
-  src,
-  routeData,
-  openTool,
-  badge,
-  toast,
-  keep,
-  allFiles,
-  filesReady,
-  storeFiles,
-}) {
+export function media(ctx) {
+  const {
+    screen,
+    $,
+    id,
+    runner,
+    db,
+    assets,
+    upload,
+    state,
+    signal,
+    src,
+    routeData,
+    badge,
+    toast,
+  } = ctx
   const [heading, model, picture] = modes[id]
   const image = ['animate', 'mesh', 'remove'].includes(id)
-  const face = ['recast', 'lipsync'].includes(id)
+  const face = ['recast', 'lipsync', 'motion-transfer'].includes(id)
   const clip = face || ['animate', 'film'].includes(id)
   const prompt = ['speech', 'style', 'animate', 'film'].includes(id)
   const train = id === 'train'
+  const example = {
+    film: 'An overhead view of a blue canoe crossing a clear lake.',
+    animate: 'The wind lifts the curtains and the light moves across the room.',
+    speech: 'Welcome to our walking tour. Our first stop is the old observatory.',
+    style: 'A terracotta vase filled with sweet peas, painted in my saved style.',
+  }[id]
   screen.innerHTML = `<div class="nodeLanding mediaStudio">
     <div class="banner"><h1></h1><p></p><button class="primary" id="composeMedia">${train ? 'Prepare images' : 'Create new'}</button></div>
     <form class="studioPanel" hidden>
     <div class="row"><b>${model}</b><span class="space"></span><button type="button" id="pairMedia">Set up fal</button></div>
     ${image ? '<div class="row"><button type="button" id="mediaAsset">Select asset</button><button type="button" id="mediaUpload">Upload</button><img id="mediaThumb" hidden alt="Input"></div>' : ''}
-    ${prompt ? '<textarea aria-label="Prompt" required placeholder="Enter your text…" maxlength="2000" rows="4"></textarea>' : ''}
-    ${
-      face
-        ? `<label>Source video<input type="file" name="video" required accept="video/mp4,video/quicktime${id === 'lipsync' ? ',video/webm' : ''}"></label>
-    <video controls playsinline hidden id="faceVideo"></video>
-    ${id === 'lipsync' ? '<label>Speech track<input type="file" name="audio" required accept="audio/wav,audio/mpeg,audio/ogg,audio/mp4,audio/aac"></label><audio id="faceAudio" hidden controls></audio>' : '<small>MP4 or MOV · 3–10 seconds · 720–2160 px per side · 24–60 fps</small><label>Reference portrait<input type="file" name="portrait" required accept="image/png,image/jpeg,image/webp"></label><label>Person to replace<input name="target" required maxlength="300" placeholder="The presenter"></label><label>Directions<textarea maxlength="1000" name="extra" placeholder="Optional"></textarea></label><label><input type="checkbox" name="portraitRights" required> I have permission to upload and use this portrait.</label>'}
-    <small>Combined inputs must be under 11 MB. Use only authorized footage and voices.</small>
-    <label><input type="checkbox" name="rights" required> Everyone shown or heard agreed to this upload and edit.</label>`
-        : ''
-    }
+    ${prompt ? '<textarea aria-label="Prompt" required maxlength="2000" rows="4"></textarea><button type="button" id="mediaExample">Use example</button>' : ''}
+    ${face ? transferFields(id) : ''}
+    ${id === 'mesh' ? '<label>Texture size<select name="texture"><option>512</option><option selected>1024</option><option>2048</option></select></label>' : ''}
+    ${id === 'remove' ? '<label>Subject<select name="cutout"><option value="General Use (Light)">Any subject</option><option value="Portrait">Portrait</option><option value="Matting">Fine edges</option></select></label>' : ''}
     ${clip && !face ? '<label>Aspect ratio<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>' : ''}
     ${clip && !face ? `<label>Length<select name="frames"><option value="49">3 s</option><option value="81" selected>5 s</option><option value="129">8 s</option><option value="161">10 s</option></select></label><label>Resolution<select name="resolution">${image ? '' : '<option>480p</option>'}<option>580p</option><option>720p</option></select></label>` : ''}
-    ${id === 'speech' ? '<label>Voice<select name="voice"><option>af_heart</option><option>af_bella</option><option>am_michael</option><option>am_echo</option></select></label>' : ''}
-    ${id === 'style' ? '<label>LoRA weights<input name="path" type="url" required placeholder="https://fal.media/…"></label>' : ''}
-    <small>Hosted by fal. Inputs leave your device only after confirmation. Provider rates apply.</small>
+    ${id === 'speech' ? '<label>Voice<select name="voice"><option value="af_heart">Heart</option><option value="af_bella">Bella</option><option value="am_michael">Michael</option><option value="am_echo">Echo</option></select></label><label>Reading speed<select name="speed"><option value="0.75">Slower</option><option selected value="1">Natural</option><option value="1.25">Faster</option></select></label>' : ''}
+    ${id === 'style' ? '<label>Style strength<input name="scale" type="number" min="0.1" max="2" step="0.1" value="1" required></label><label>Style link from fal<input name="path" type="url" required placeholder="https://fal.media/…"></label>' : ''}
+    <small>You need a fal key for paid jobs. Set it up above. Only confirmed requests send your selected files and settings. Provider rates apply.</small>
     <button class="primary" type="submit">Review request →</button>
     </form>
     <div class="jobList"><h2>Recent jobs</h2><div id="mediaJobs"></div></div>
@@ -92,7 +90,7 @@ export function media({
   banner.style.backgroundImage =
     'linear-gradient(15deg,#09090bec,transparent 95%),url("' + photos[picture] + '")'
   banner.querySelector('h1').textContent = heading
-  banner.querySelector('p').textContent = model + ' · fal'
+  banner.querySelector('p').textContent = model + ' · Paid requests need a fal key.'
   const open = () => {
     form.hidden = false
     banner.hidden = true
@@ -119,46 +117,29 @@ export function media({
     form.replaceChildren()
     return import('./training.js').then(({ training }) => {
       if (!signal.aborted) return training({
-        $, form, open, runner, db, save, signal, openTool, toast, dataURL, allFiles, filesReady, storeFiles,
+        ...ctx, form, open, dataURL,
       })
     })
   }
   $('pairMedia').onclick = () => runner.pair('fal')
   const field = (name) => form.elements.namedItem(name)
-  if (face) {
-    open()
-    const previews = new Map()
-    for (const input of form.querySelectorAll('input[type=file]'))
-      input.onchange = () => {
-        field('rights').checked = false
-        if (field('portraitRights')) field('portraitRights').checked = false
-        const el =
-          input.name === 'video' ? $('faceVideo') : input.name === 'audio' ? $('faceAudio') : null
-        if (!el) return
-        if (previews.has(el)) URL.revokeObjectURL(previews.get(el))
-        el.hidden = !input.files.length
-        if (!el.hidden) {
-          const url = URL.createObjectURL(input.files[0])
-          previews.set(el, url)
-          el.src = url
-        }
-      }
-    signal.addEventListener('abort', () => previews.forEach((url) => URL.revokeObjectURL(url)), {
-      once: true,
-    })
-  }
-  const guard = (fn) => async () => {
-    try {
-      await fn()
-    } catch (e) {
-      toast(e.message)
-    }
-  }
+  if (face) open()
+  const transfer = face && bindTransfer({ id, form, signal, dataURL, toast })
   if (prompt) {
     const box = form.querySelector('textarea')
+    box.placeholder = example
     box.value = state.prompt || ''
+    $('mediaExample').onclick = () => {
+      const prefix = id === 'style' && routeData?.trigger ? routeData.trigger + ' ' : ''
+      box.value = prefix + example
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+      box.focus()
+    }
     box.oninput = () => (state.prompt = box.value)
   }
+  const direction = clip && !face && mountPaidDirection({
+    prompt: form.querySelector('textarea'), db, signal, getFrame: () => image && state.source, image,
+  })
   if (id === 'style' && routeData?.weights) {
     field('path').value = routeData.weights
     if (routeData.trigger) {
@@ -187,75 +168,15 @@ export function media({
       choose(src || state.source)
     }
   }
-  const key = 'jobs-' + id
-  const store = (job) =>
-    update(
-      key,
-      (items = []) => [job, ...items.filter((x) => x.requestId !== job.requestId)].slice(0, 100),
-      db,
-    )
-  const tasks = $('mediaJobs')
-  async function refresh() {
-    const entries = (await get(key, db)) || []
-    if (signal.aborted) return
-    tasks.textContent = entries.length ? '' : 'Your request IDs will be saved in this browser.'
-    for (const entry of entries) {
-      const row = document.createElement('div')
-      row.className = 'studioPanel'
-      const label = document.createElement('b')
-      label.textContent = entry.status + ' · ' + entry.requestId
-      row.append(label)
-      if (entry.url) {
-        const download = document.createElement('a')
-        download.href = entry.url
-        download.target = '_blank'
-        download.rel = 'noreferrer'
-        download.textContent = 'Open provider result ↗'
-        row.append(download)
-        if (clip || id === 'speech') {
-          const player = document.createElement(clip ? 'video' : 'audio')
-          player.src = entry.url
-          player.controls = true
-          player.preload = 'none'
-          row.append(player)
-        }
-        if (id === 'remove' || id === 'style') {
-          const img = new Image()
-          img.src = entry.url
-          img.alt = 'Generated result'
-          const add = document.createElement('button')
-          add.textContent = 'Save to Files'
-          add.onclick = guard(async () => {
-            const response = await fetch(entry.url, { credentials: 'omit' })
-            const file = await response.blob()
-            if (!response.ok || !/^image\/(png|jpeg|webp)$/.test(file.type))
-              throw Error('Download this image directly from the provider.')
-            keep(await dataURL(file), heading)
-            go('files')
-          })
-          row.append(img, add)
-        }
-      } else
-        for (const action of ['status', 'cancel']) {
-          const button = document.createElement('button')
-          button.textContent = action === 'status' ? 'Check status' : 'Request cancellation'
-          button.onclick = guard(async () => {
-            if (!runner.hostedReady('fal')) return runner.pair('fal')
-            const result = await runner.media({ kind: id, requestId: entry.requestId, action })
-            await store({ ...entry, ...result })
-            refresh()
-          })
-          row.append(button)
-        }
-      tasks.append(row)
-    }
-  }
-  refresh().catch(() => toast('Job history is unavailable.'))
+  const remember = providerHistory(ctx, { clip, transfer, heading, dataURL })
   form.onsubmit = async (event) => {
     event.preventDefault()
     if (!runner.hostedReady('fal')) return runner.pair('fal')
     const button = form.querySelector('[type=submit]')
-    button.disabled = true
+    if (button.disabled) return
+    button.disabled = form.inert = true
+    form.setAttribute('aria-busy', 'true')
+    let sending = false
     try {
       const request = {
         kind: id,
@@ -265,36 +186,17 @@ export function media({
         voice: field('voice')?.value,
         path: field('path')?.value,
       }
+      if (direction) request.prompt = direction.resolve(request.prompt)
+      if (id === 'speech') request.speed = +field('speed').value
+      if (id === 'style') request.scale = +field('scale').value
+      if (id === 'remove') request.cutout = field('cutout').value
+      if (id === 'mesh' && field('texture').value !== '1024') request.texture = +field('texture').value
       if (clip && !face)
         Object.assign(request, {
           frames: +field('frames').value,
           resolution: field('resolution').value,
         })
-      if (face) {
-        const clip = field('video').files[0],
-          second = field(id === 'recast' ? 'portrait' : 'audio').files[0]
-        if (!clip || !second || clip.size + second.size > 11000000)
-          throw Error('Select files under 11 MB total.')
-        if (!field('rights').checked) throw Error('Confirm permission first.')
-        if (id === 'recast') {
-          const video = $('faceVideo')
-          if (
-            !Number.isFinite(video.duration) ||
-            video.duration < 3 ||
-            video.duration > 10.05 ||
-            Math.min(video.videoWidth, video.videoHeight) < 720 ||
-            Math.max(video.videoWidth, video.videoHeight) > 2160
-          )
-            throw Error('Use a 3–10 second video between 720 and 2160 pixels per side.')
-          if (!field('portraitRights').checked) throw Error('Confirm portrait permission first.')
-          request.people = [
-            { image: await dataURL(second), target: field('target').value, rights: true },
-          ]
-          request.prompt = field('extra').value
-        } else request.audio = await dataURL(second)
-        request.video = await dataURL(clip)
-        request.rights = true
-      }
+      if (face) Object.assign(request, await transfer.read())
       if (image) {
         if (!state.source) throw Error('Choose a reference image.')
         const file = await (await fetch(state.source)).blob()
@@ -318,14 +220,19 @@ export function media({
         )
       )
         return
+      sending = true
       const job = await runner.media({ ...request, confirmed: true })
       toast('Submitted · ' + job.requestId)
-      await store({ ...job, status: 'Submitted' })
-      await refresh()
+      await remember({
+        ...job, status: 'Submitted', startedAt: Date.now(),
+        ...(face && { keepSound: request.keepSound }),
+        ...(direction && { direction: direction.snapshot() }),
+      })
     } catch (e) {
-      toast(e.message)
+      toast(e.message + (sending ? ' Check your fal history before trying again.' : ''))
     } finally {
-      button.disabled = false
+      button.disabled = form.inert = false
+      form.removeAttribute('aria-busy')
     }
   }
 }

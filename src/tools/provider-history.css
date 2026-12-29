@@ -1,0 +1,20 @@
+#mediaJobs article {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#mediaJobs article > .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#mediaJobs article :is(video, img) {
+  max-width: 100%;
+  max-height: min(480px, 60vh);
+  object-fit: contain;
+  border-radius: 10px;
+}
+#mediaJobs article audio {
+  max-width: 100%;
+}
+.mediaStudio form[aria-busy=true] {
+  opacity: .8;
+}
