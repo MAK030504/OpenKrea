@@ -8,6 +8,7 @@ import { resultPlayers, attachMedia, mediaReady } from './graph-files.js'
 import './graph-media.css'
 import { graphLayout } from './graph-layout.js'
 import { graphHistory } from './graph-history.js'
+import { graphSharing } from './graph-share.js'
 import { graphProject, graphSession } from './graph-project.js'
 import { studioShortcuts } from './studio-shortcuts.js'
 import { archiveProject, draftEntries, draftForm, readProject } from './graph-history-file.js'
@@ -35,7 +36,7 @@ export async function graph({
   upload,
   db,
   toast,
-  signal,
+  signal: routeSignal,
   go,
   routeData,
   sendPrompt,
@@ -46,6 +47,8 @@ export async function graph({
   allFiles,
   params,
 }) {
+  const access = new AbortController()
+  const signal = AbortSignal.any([routeSignal, access.signal])
   // Drawflow checks the first class name when choosing between pan and node drag.
   screen.innerHTML = `<div class="graphDesk"><div class="parent-drawflow graphCanvas"></div>
    <div class="graphTools"><b>Add node</b></div>
@@ -291,6 +294,7 @@ export async function graph({
         spec.fields,
     )
     const el = node(id)
+    el.querySelector('.graphLabel').dataset.step = '#' + id
     el.querySelector('.graphLabel button').onclick = () => flow.removeNodeId('node-' + id)
     decoratePorts({ node: el, modules, type, source: +id, nodes, create, wire, screen, note })
     if (spec.local || spec.hosted) {
@@ -354,7 +358,7 @@ export async function graph({
       display()
       const select = async (src) => {
         pendingImages++
-        choose.disabled = imageFile.disabled = true
+        picture.disabled = choose.disabled = imageFile.disabled = true
         try {
           const image = new Image()
           image.src = src
@@ -367,7 +371,7 @@ export async function graph({
           return note('Could not open that image. Choose another picture.')
         } finally {
           pendingImages--
-          choose.disabled = imageFile.disabled = false
+          picture.disabled = choose.disabled = imageFile.disabled = false
         }
         execute()
       }
@@ -377,6 +381,18 @@ export async function graph({
       imageFile.textContent = 'Upload'
       imageFile.onclick = () => upload(select)
       choose.after(imageFile)
+      // The picture itself is a larger upload target on touch screens.
+      const picture = document.createElement('button')
+      picture.type = 'button'
+      picture.title = 'Upload photo'
+      picture.dataset.picture = ''
+      picture.style.cssText = 'display:block;width:100%;padding:0;margin:0;background:transparent'
+      picture.onclick = imageFile.onclick
+      for (const event of ['mousedown', 'touchstart'])
+        picture.addEventListener(event, (e) => e.stopPropagation())
+      const canvas = el.querySelector('canvas')
+      canvas.replaceWith(picture)
+      picture.append(canvas)
     }
     if (type === 'output') {
       const keepImage = el.querySelector('.drawflow_content_node > button')
@@ -424,6 +440,7 @@ export async function graph({
     { entries, layout: savedLayout, form, view: savedView, sources: media = new Map(), renders },
     { replay = false, timeline } = {},
   ) {
+    invalidatePreview()
     progress.clear(true)
     loading = true
     try {
@@ -558,8 +575,48 @@ export async function graph({
     invalidatePreview()
     note('Graph changed · Run to validate')
   })
-  let projectId = routeData?.id ?? crypto.randomUUID(),
-    shared = {}
+  let projectId = routeData?.id ?? crypto.randomUUID()
+  const team = document.createElement('button')
+  team.setAttribute('aria-haspopup', 'dialog')
+  projectFiles.after(team)
+  const sharing = graphSharing({
+    screen, signal, toast, go, button: team, save, restore, record: projectRecord, focus: focusStep,
+    selected(steps) {
+      const group = mount.querySelectorAll('.drawflow-node.groupSelected')
+      const selection = group.length ? group : mount.querySelectorAll('.drawflow-node.selected')
+      const card = mount.querySelector('.discussionTarget') ?? (selection.length === 1 && selection[0])
+      if (!card) return
+      const id = Number(card.id.slice(5))
+      const label = modules[flow.getNodeFromId(id).name].label
+      return steps.find(n => n.id === id && n.label === label)?.id
+    },
+    revoke() {
+      if (signal.aborted) return
+      access.abort()
+      screen.replaceChildren()
+      toast('Team access changed. Open the project again from your workspace.')
+      go('workspace?tab=projects')
+    },
+  })
+  function focusStep(id, label) {
+    const card = node(id)
+    if (!card || (label && modules[flow.getNodeFromId(id).name].label !== label)) return false
+    mount.querySelector('.discussionTarget')?.classList.remove('discussionTarget')
+    const top = $('.graphTools').offsetHeight + 28
+    const available = Math.max(0, mount.clientHeight - top - actions.offsetHeight - 80)
+    const zoom = Math.max(flow.zoom_min, Math.min(1, available / card.offsetHeight,
+      (mount.clientWidth - 44) / card.offsetWidth))
+    position({
+      zoom,
+      x: mount.clientWidth / 2 - (card.offsetLeft + card.offsetWidth / 2) * zoom,
+      y: top + available / 2 - (card.offsetTop + card.offsetHeight / 2) * zoom,
+    })
+    card.classList.add('discussionTarget')
+    return true
+  }
+  mount.addEventListener('pointerdown', () => {
+    mount.querySelector('.discussionTarget')?.classList.remove('discussionTarget')
+  }, { signal })
   function editing() {
     const entries = snapshot()
     return {
@@ -648,9 +705,10 @@ export async function graph({
     ready()
     const entries = draftEntries(snapshot())
     const project = {
-      ...shared, id: projectId, name: title.value.trim() || 'Untitled workflow', entries,
+      ...(local ? { ...sharing.reference(), id: projectId, at: Date.now() } : {}),
+      name: title.value.trim() || 'Untitled workflow', entries,
       form: draftForm(entries, appForm),
-      layout: layout.save(), view: view(), at: Date.now(),
+      layout: layout.save(), view: view(),
     }
     const renders = local ? graphRenders(entries, sources, cache, runner.checkpoint()) : new Map()
     return graphProject(
@@ -671,32 +729,51 @@ export async function graph({
       save.disabled = false
     }
   }
-  async function restore(saved, file) {
+  async function restore(saved, file, stop = signal) {
     if (importing || running) return
-    if (pendingImages || mount.querySelector('input[type=file]:disabled')) return note('Wait for your media to finish loading.')
+    if (pendingImages || mount.querySelector('input[type=file]:disabled')) {
+      const message = 'Wait for your media to finish loading.'
+      if (stop !== signal) throw Error(message)
+      return note(message)
+    }
     importing = true
-    $('.graphDesk').inert = true
+    const desk = $('.graphDesk')
+    desk.inert = true
     try {
-      let record = file ? await readProject(file, signal) : saved || (await get('graph-v1', db))
-      if (record?.lastProject)
-        record = (await get(projectsKey, db))?.find((project) => project.id === record.lastProject)
-      const rows = Array.isArray(record) ? record : record?.entries
-      if (signal.aborted) return
-      if (!rows) return note('Save a graph first.')
-      const timeline = await graphSession({ ...record, entries: rows }, signal)
-      signal.throwIfAborted()
+      let record = file ? await readProject(file, stop) : saved
+      if (!record) {
+        // Older saves may have a full draft here, or just a library entry.
+        const marker = await get('graph-v1', db)
+        const projects = (await get(projectsKey, db)) || []
+        record = (marker?.lastProject && projects.find(p => p.id === marker.lastProject)) ||
+          projects[0] || (marker?.lastProject ? undefined : marker)
+      }
+      if (stop.aborted) return
+      if (!record) return note('Save a graph first.')
+      const timeline = await graphSession(Array.isArray(record) ? { entries: record } : record, stop)
+      if (record.fromTeam) await sharing.verify(record, stop)
+      stop.throwIfAborted()
+      const { sharedId, sharedRevision, sharedWorkspace, sharedUser } = record
       projectId = record.id || crypto.randomUUID()
-      const { sharedId, sharedRevision, sharedWorkspace } = record
-      shared = sharedId ? { sharedId, sharedRevision, sharedWorkspace } : {}
-      title.value = (record.name || 'Untitled workflow').slice(0, title.maxLength)
+      title.value = timeline.states[timeline.index].name
+      sharing.connect(sharedId ? { sharedId, sharedRevision, sharedWorkspace, sharedUser } : {}, record.fromTeam)
       await open(timeline.states[timeline.index], { timeline })
+      if (signal.aborted) return
       keepHistory.checked = !!record.undo
+      if (record.focusNode) focusStep(record.focusNode)
       if (file) toast('Project opened as a new copy. Save it to keep it here.')
+      return true
     } catch (e) {
+      if (stop.aborted) return
+      if (stop !== signal) throw e
+      if (saved?.fromTeam) {
+        toast(e.message)
+        return go('workspace?tab=projects')
+      }
       note(e.message)
     } finally {
       importing = false
-      if (!signal.aborted) $('.graphDesk').inert = false
+      desk.inert = false
     }
   }
   const files = document.createElement('dialog')
