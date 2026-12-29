@@ -1,3 +1,4 @@
+import { cancelLocalJob } from '../workflows/queue.mjs';
 import { maskedGraph, selection } from '../workflows/masked-edit.mjs';
 import { composeZImage, zImage, zImageAvailable } from '../workflows/z-image.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -48,7 +49,8 @@ function imageGraph({ model, prompt, width, height, seed, strength, quality }, u
   };
 }
 
-async function generate(input, pause) {
+async function generate(input, pause, signal) {
+  signal?.throwIfAborted();
   const mask = selection(input);
   let uploaded, region;
   if (input.image) {
@@ -67,17 +69,24 @@ async function generate(input, pause) {
   }
   const prompt=graph(input,uploaded,region);
   const save=Object.keys(prompt).find(id=>prompt[id].class_type==='SaveImage');
+  signal?.throwIfAborted();
   const { prompt_id } = await request(base + '/prompt', json({ prompt }));
   if (!prompt_id) throw Error('ComfyUI rejected this checkpoint or graph.');
-  for (let i = 0; i < 600; i++) {
-    await wait(pause);
-    const entry = (await request(base + '/history/' + encodeURIComponent(prompt_id)))[prompt_id];
-    if (!entry) continue;
-    if (entry.status?.status_str === 'error') throw Error('The picture could not finish. Close other GPU apps, then try a smaller size.');
-    const file = entry.outputs?.[save]?.images?.[0];
-    if (file) return base + '/view?' + new URLSearchParams({ filename: file.filename, subfolder: file.subfolder || '', type: 'output' });
+  try {
+    for (let i = 0; i < 600; i++) {
+      await wait(pause, undefined, { signal });
+      const entry = (await request(base + '/history/' + encodeURIComponent(prompt_id)))[prompt_id];
+      signal?.throwIfAborted();
+      if (!entry) continue;
+      if (entry.status?.status_str === 'error') throw Error('The picture could not finish. Close other GPU apps, then try a smaller size.');
+      const file = entry.outputs?.[save]?.images?.[0];
+      if (file) return base + '/view?' + new URLSearchParams({ filename: file.filename, subfolder: file.subfolder || '', type: 'output' });
+    }
+    throw Error('ComfyUI timed out. Check its queue before retrying.');
+  } catch (error) {
+    if (signal?.aborted) await cancelLocalJob(prompt_id);
+    throw error;
   }
-  throw Error('ComfyUI timed out. Check its queue before retrying.');
 }
 
 export default {

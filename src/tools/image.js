@@ -64,7 +64,7 @@ export function imageView({
       <div class="modelbar"><button id="pickModel"><span>Model</span> <b id="currentModel"></b>${ico(ChevronDown)}</button></div>
       <div class="library imageFeed"><div id="imageSessions" aria-label="Saved sessions"></div><div id="imageHistory"></div></div>
       <div class="composer imageComposer">
-        <div id="job" role="status"></div>
+        <div class="row"><span id="job" role="status"></span><button id="stopImages" hidden>Stop generation</button></div>
         <div id="referencePanel">
           <div id="references"></div>
           <button id="dropMix" title="Download reference PNG"></button>
@@ -103,7 +103,8 @@ export function imageView({
   let images = [],
     revision = 0,
     ready = false,
-    busy = false
+    busy = false,
+    batch
   const description = $('description')
   const pixel = () => runner.pixel()
   const local = () => runner.mode() === 'comfyui'
@@ -363,6 +364,11 @@ export function imageView({
   window.addEventListener('enginechange', refresh, { signal })
   window.addEventListener('image-history-change', sessions.draw, { signal })
   $('submit').onclick = () => submit()
+  const stop = $('stopImages')
+  stop.onclick = () => {
+    stop.disabled = true
+    batch?.abort()
+  }
   async function submit(previous) {
     if (busy || signal.aborted) return
     const withImage = !!state.refs.length
@@ -391,6 +397,8 @@ export function imageView({
           referenceCount: 0,
         })
       // Keep the original IDs even when multiple files have identical pixels.
+      batch = new AbortController()
+      stop.hidden = stop.disabled = false
       const generationContext = previous?.generationContext
         ? { ...previous.generationContext }
         : privateInputs(runner, state.refs, listFiles())
@@ -414,19 +422,23 @@ export function imageView({
         generationContext.referenceMix = { width: data.width, height: data.height, png: data.image }
       }
       for (let i = 0; i < +count; i++) {
+        batch.signal.throwIfAborted()
+        if (modelChoice(runner) !== model || runner.checkpoint() !== generationContext.checkpoint)
+          throw Error('The model changed. Select the original model to continue.')
         const seed = (initial + i) % 2147483648
         $('job').textContent = 'Generating ' + (i + 1) + ' of ' + count + ' · Seed ' + seed
         const image = sprite
           ? await drawSprite({
               prompt,
               seed,
-              signal,
+              signal: AbortSignal.any([signal, batch.signal]),
               onProgress(percent, label) {
                 $('job').textContent =
                   label + ' · ' + percent + '% · Image ' + (i + 1) + ' of ' + count
               },
             })
-          : await runner.local({ ...data, seed })
+          : await runner.local({ ...data, seed, signal: batch.signal })
+        batch.signal.throwIfAborted()
         const recipe = {
           ...group,
           draft,
@@ -453,8 +465,11 @@ export function imageView({
         $('desk').scrollTop = 0
       }
     } catch (err) {
-      if (!signal.aborted) toast(err.message)
+      if (!signal.aborted)
+        toast(batch?.signal.aborted ? 'Stopped waiting. Earlier variations are in Files. Check the local queue if still running.' : err.message)
     } finally {
+      batch = null
+      stop.hidden = true
       if (busy && !signal.aborted) {
         $('job').textContent = ''
         busy = false

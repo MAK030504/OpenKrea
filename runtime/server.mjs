@@ -104,7 +104,12 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (busy || state.installing) return reply(409, { error: 'Wait for the current job to finish.' });
       busy = true;
-      try { return reply(200, { image: await deps.generate(input) }); }
+      const controller = new AbortController();
+      if (input.provider === 'comfyui') {
+        res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+        if (res.destroyed) controller.abort();
+      }
+      try { return reply(200, { image: await deps.generate(input, undefined, controller.signal) }); }
       finally { busy = false; }
     } catch (e) { return reply(400, { error: e.message || 'Request failed.' }); }
   });

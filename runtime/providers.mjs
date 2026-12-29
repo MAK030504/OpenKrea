@@ -11,10 +11,10 @@ const hosted = {
 export const keys = Object.freeze(Object.fromEntries(Object.entries(hosted).map(([id, value]) => [id, value.key])));
 
 export function createProviders(selected, env = process.env) {
-  async function generate(input, pause = 1500) {
+  async function generate(input, pause = 1500, signal) {
     const { provider, prompt } = input;
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) throw Error('Enter a prompt of 1–2000 characters.');
-    if (provider === 'comfyui') return readImage(await selected.comfyui.generate(input, pause), comfyOrigin);
+    if (provider === 'comfyui') return readImage(await selected.comfyui.generate(input, pause, signal), comfyOrigin);
     if (typeof provider !== 'string' || !Object.hasOwn(hosted, provider) || !env[keys[provider]]) throw Error('Provider key is missing.');
     if (input.image || input.mask !== undefined) throw Error('Reference images require ComfyUI.');
     const { origin, scheme, key } = hosted[provider];
