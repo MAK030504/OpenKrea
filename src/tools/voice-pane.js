@@ -1,3 +1,4 @@
+import { voiceDesign } from './voice-design.js'
 import { speak } from '../local/voice/client.ts'
 import { saveRecording } from './audio-files.js'
 
@@ -27,6 +28,9 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       <div class="voiceModes"></div>
       <textarea id="voiceText" aria-label="English script" required maxlength="1200" rows="2" placeholder="Write an English voiceover…"></textarea>
       <div class="voiceControls">
+        <select data-cast aria-label="Voice mode" id="voiceMode">
+          <option value="single">One voice</option><option value="design">Design voice</option><option value="dialogue">Dialogue</option>
+        </select>
         <select aria-label="Voice" id="localVoice">
           <option value="af_heart">Heart</option><option value="af_bella">Bella</option>
           <option value="am_michael">Michael</option><option value="am_adam">Adam</option>
@@ -34,14 +38,29 @@ export function voicePane(ctx, host, tabs, edit, mix) {
         <label>Speed<input type="range" id="voiceSpeed" min="0.6" max="1.6" step="0.05" value="1">
           <output id="speedNote" for="voiceSpeed">1×</output></label>
         <span class="space"></span>
-        <span class="voiceBadge">Kokoro · Free</span>
+        <span class="voiceBadge" id="voiceCost"></span>
         <a href="#speech?provider=fal">Use fal · Paid</a>
         <button type="submit" class="primary" id="makeSpeech" title="Generate speech" aria-label="Generate speech">↑</button>
         <button type="button" hidden id="stopSpeech">Stop</button>
       </div>
+      <section id="voiceDirection" hidden>
+        <p id="voiceHint"></p>
+        <div class="row">
+          <label>Second voice <select data-cast id="secondVoice"></select></label>
+          <label id="weightLabel">Second voice share <input data-cast type="range" id="voiceWeight" min="1" max="99" value="50"><output id="voiceBalance"></output></label>
+          <button type="button" data-cast id="dialogueExample">Try example dialogue</button>
+        </div>
+        <label><input data-cast type="checkbox" id="voiceConsent"> I have permission to use this script and these voices.</label>
+      </section>
+      <div class="row voiceDraft">
+        <a href="#audio?mode=clone">Use an authorized recording · Paid</a>
+      </div>
       <div id="voiceProgress" role="status"></div>
       <div class="voiceResult" hidden>
-        <audio id="voicePlayer" aria-label="Speech preview" controls></audio>
+        <div class="voiceComparison">
+          <label hidden>First voice <audio id="voiceOriginal" aria-label="First voice" controls></audio></label>
+          <label><span id="voiceResultTitle">Speech</span><audio id="voicePlayer" aria-label="Speech preview" controls></audio></label>
+        </div>
         <div class="row">
           <button type="button" id="downloadSpeech">Download WAV</button>
           <button type="button" id="keepSpeech">Save to Files</button>
@@ -60,7 +79,8 @@ export function voicePane(ctx, host, tabs, edit, mix) {
     stop = $('stopSpeech'),
     status = $('voiceProgress')
   const player = $('voicePlayer'),
-    output = player.parentElement
+    original = $('voiceOriginal'),
+    output = host.querySelector('.voiceResult')
   const cards = host.querySelector('.voiceCards')
   const preview = new Audio()
   let sampleURL
@@ -100,7 +120,8 @@ export function voicePane(ctx, host, tabs, edit, mix) {
     pick.onclick = () => {
       script.value = text
       voice.value = name
-      update()
+      $('voiceMode').value = 'single'
+      design.change()
       script.focus()
     }
     cards.append(card)
@@ -117,15 +138,19 @@ export function voicePane(ctx, host, tabs, edit, mix) {
     state.voice = voice.value
     $('speedNote').textContent = Number(speed.value).toFixed(2) + '×'
   }
-  form.oninput = update
-  update()
+  const design = voiceDesign(ctx, form, update, (message) => { status.textContent = message })
   function release() {
+    original.pause()
+    if (original.src) URL.revokeObjectURL(original.src)
+    original.removeAttribute('src')
+    original.parentElement.hidden = true
     player.pause()
     player.removeAttribute('src')
     if (url) URL.revokeObjectURL(url)
     url = undefined
   }
   function working(value) {
+    design.working(value)
     for (const el of [script, voice, speed, run, ...cards.querySelectorAll('button')])
       el.disabled = value
     stop.hidden = !value
@@ -154,7 +179,8 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       toast('Storage full. Download your speech instead.')
     }
   }
-  player.onplay = pauseSample
+  player.onplay = () => { pauseSample(); original.pause() }
+  original.onplay = () => { pauseSample(); player.pause() }
   $('motionSpeech').onclick = () => openTool('motion-studio', { audio })
   player.onloadedmetadata = () => {
     $('motionSpeech').disabled = player.duration > 45
@@ -169,13 +195,18 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       script.focus()
       return
     }
-    await generate(text, voice.value, Number(speed.value))
+    try {
+      await generate(text, voice.value, Number(speed.value), null, design.direction())
+    } catch (error) {
+      status.textContent = error.message
+    }
   }
-  async function generate(text, speaker, pace, example) {
+  async function generate(text, speaker, pace, example, direction) {
     if (active || signal.aborted) return
     pauseSample()
     const controller = (active = new AbortController())
     player.pause()
+    original.pause()
     working(true)
     if (example) {
       example.play.textContent = '■'
@@ -183,7 +214,7 @@ export function voicePane(ctx, host, tabs, edit, mix) {
       example.play.setAttribute('aria-label', 'Stop preview')
     }
     try {
-      const next = await speak({
+      const request = {
         text,
         voice: speaker,
         speed: pace,
@@ -192,7 +223,8 @@ export function voicePane(ctx, host, tabs, edit, mix) {
         onStatus: (message) => {
           if (!controller.signal.aborted) status.textContent = message
         },
-      })
+      }
+      const next = await speak({ ...request, direction })
       controller.signal.throwIfAborted()
       if (example) {
         preview.src = sampleURL = URL.createObjectURL(next)
@@ -202,7 +234,16 @@ export function voicePane(ctx, host, tabs, edit, mix) {
         status.textContent = 'Playing ' + example.title
         return
       }
+      const compare = direction?.mode === 'design' && await speak({
+        ...request, onStatus: (note) => { status.textContent = 'First voice · ' + note },
+      })
+      controller.signal.throwIfAborted()
       release()
+      if (compare) {
+        original.src = URL.createObjectURL(compare)
+        original.parentElement.hidden = false
+      }
+      $('voiceResultTitle').textContent = compare ? 'Designed voice' : direction ? 'Dialogue' : 'Speech'
       audio = next
       url = URL.createObjectURL(audio)
       player.src = url
@@ -223,6 +264,7 @@ export function voicePane(ctx, host, tabs, edit, mix) {
   return () => {
     active?.abort()
     player.pause()
+    original.pause()
     pauseSample()
   }
 }

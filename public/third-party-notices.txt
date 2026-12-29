@@ -1096,6 +1096,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Kokoro voice design adapts the style-vector calculation from
+https://github.com/thewh1teagle/kokoro-onnx/blob/7b80126c31069cb145a7abf3935f37dd9362a3c6/examples/with_blending.py
+Copyright (c) 2025 github.com/thewh1teagle, MIT, licenses/kokoro-onnx.txt
+
+Audio history uses JavaScript Undo Manager with an ES module export.
+https://github.com/ArthurClemens/JavaScript-Undo-Manager/tree/08a78b86641b3b554b8180d4aca6f76c983f2c56
+Copyright (c) 2010-2015 Arthur Clemens, MIT, licenses/audio-undo.txt
+
 Local agent inputs (optional downloads), Apache-2.0, see licenses/transformers.txt
 Whisper tiny.en by OpenAI, ONNX export by Xenova
 https://huggingface.co/Xenova/whisper-tiny.en/tree/79fb389fc764e7c395bd330e9531d9d32ada7049

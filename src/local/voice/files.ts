@@ -14,13 +14,13 @@ export const voices = {
 // CMUdict, BSD-like. Only the word list is used.
 export const dictionary = { url: 'https://cdn.jsdelivr.net/gh/cmusphinx/cmudict@74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict', size: 3618488, sha256: '81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22' };
 
-/** The desktop launcher can expose these three exact, checksum-pinned files. */
+/** The desktop launcher can expose these exact, checksum-pinned files. */
 export function speechFiles(id: keyof typeof voices, local = false) {
   const source = (file: FileSpec, path: string) => local ? { ...file, localPath: '/__models/kokoro/' + path } : file;
   const model = source(weights, 'onnx/model_quantized.onnx');
   return {
     dictionary: source(dictionary, 'cmudict.dict'),
-    voice: id === 'af_heart' ? source(voices.af_heart, 'voices/af_heart.bin') : voices[id],
+    voice: source(voices[id], 'voices/' + id + '.bin'),
     kokoro: { ...kokoro, files: { webgpu: model, wasm: model } }
   };
 }

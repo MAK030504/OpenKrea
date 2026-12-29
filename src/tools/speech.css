@@ -380,3 +380,46 @@
     flex-basis: 70px;
   }
 }
+#voiceDirection, .voiceDraft, .voiceComparison {
+  margin-top: 12px;
+  color: #d4d4db;
+  font-size: 13px;
+}
+#voiceDirection {
+  background: #161618;
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+#voiceDirection p { margin: 0; }
+#voiceDirection input { vertical-align: middle; }
+.voiceDraft button, .voiceDraft a { padding: 6px; font-size: 12px; }
+.voiceDraft a { color: #d4c5ff; }
+.voiceComparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+.voiceComparison audio { margin-top: 6px; }
+.soundCreate {
+  width: min(calc(100% - 24px), 760px);
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.soundCreate .studioPanel { margin: 0 auto 12px; max-width: 100%; }
+.soundCreate :is(textarea, video, audio) { width: 100%; max-height: 300px; }
+.soundCreate :is(input, label) { min-width: 0; max-width: 100%; }
+.soundCreate :is(.outputActions, label) { display:flex; flex-wrap:wrap; gap: 8px; }
+.soundCreate p { line-height: 1.5; }
+.soundCreate a { color: #cebfff; }
+.soundCreate input[type=number] { width: 80px; }
+.voiceComparison label { display: block; min-width: 0; }
+#voiceDirection label { flex-wrap:wrap; }
+@media (max-width:800px) {
+  .soundModes, .voiceModes { max-width: 100%; overflow-x: auto; }
+  .soundModes button { padding-inline: 6px; font-size: 12px; }
+  .voiceModes button { flex: none; }
+}
+.audioDraft { margin-top: 8px; }
+.audioDraft button { font-size: 12px; padding: 7px 9px; }

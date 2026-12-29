@@ -1,4 +1,5 @@
-interface Speech { text: string; voice: string; speed: number; signal?: AbortSignal; onStatus?: (note: string) => void; localFiles?: boolean }
+import type { Direction } from './design.ts'
+interface Speech { direction?: Direction; text: string; voice: string; speed: number; signal?: AbortSignal; onStatus?: (note: string) => void; localFiles?: boolean }
 interface Reply { status?: string; blob?: Blob; error?: string }
 
 let worker: Worker | undefined;
@@ -8,7 +9,7 @@ const release = () => { worker?.terminate(); worker = undefined; };
 const stopped = () => new DOMException('Stopped.', 'AbortError');
 
 /** Keep one warm session. Stopping a running job also stops any download or WASM call. */
-export function speak({ text, voice, speed, signal, onStatus, localFiles }: Speech): Promise<Blob> {
+export function speak({ text, voice, speed, direction, signal, onStatus, localFiles }: Speech): Promise<Blob> {
   if (typeof Worker === 'undefined' || !globalThis.crypto?.subtle || typeof WebAssembly === 'undefined') return Promise.reject(new Error('Browser speech needs a recent browser on HTTPS or localhost.'));
   if (signal?.aborted) return Promise.reject(stopped());
   onStatus?.('Waiting for the voice');
@@ -36,7 +37,7 @@ export function speak({ text, voice, speed, signal, onStatus, localFiles }: Spee
           else if (data.blob) finish(undefined, data.blob);
           else finish(new Error(data.error || 'The voice made no sound.'));
         };
-        worker.postMessage({ text, voice, speed, localFiles });
+        worker.postMessage({ text, voice, speed, direction, localFiles });
       } catch { failed(); }
     }));
   });
