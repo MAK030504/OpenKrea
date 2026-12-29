@@ -3,6 +3,8 @@ import argparse
 from hashlib import sha256
 import io
 from pathlib import Path
+import posixpath
+import re
 import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
@@ -17,6 +19,48 @@ PLATFORMS = {
     'windows-x64': ('win-x64', 'zip', '4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366'),
     'linux-x64': ('linux-x64', 'tar.xz', 'd97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2')
 }
+
+
+PROJECT = f'https://github.com/imagine-art/{NAME}/blob/main/'
+
+
+def desktop_guide(platform, site):
+    suffix = {'windows': 'cmd', 'mac': 'command', 'linux': 'sh'}[platform.split('-')[0]]
+    browser = NAME == 'OpenHiggsfield'
+    title = NAME + (' browser studio' if browser else '')
+    guide = PROJECT + ('browser-studio/' if browser else '') + 'README.md'
+    screens = ' · [Screen guide](site/screen-guide/index.html)' if 'screen-guide/index.html' in site else ''
+    return f"""# {title}
+
+1. Extract the whole folder. Open **Start {NAME}.{suffix}** and keep its window open.
+2. Choose a browser tool to get started. For local AI images, open ComfyUI and review the model size before downloading.
+3. To finish, save or download your work and close the launcher window.
+
+For a paid provider, close the launcher first. Open **Start with provider.{suffix}**, choose the service and enter your key only in the private prompt. Check the selected model and costs before running a job.
+
+[Launcher and model setup](runtime/README.md){screens} · [Source guide]({guide})
+
+An independent ImagineArt project. [Apache 2.0 license](LICENSE) · [Node.js license](NODE-LICENSE.txt) · [Browser notices](site/third-party-notices.txt)
+
+The [original README and credits](PROJECT-README.txt) refer to the source checkout. External models and tools have their own terms.
+""".encode()
+
+
+def check_guides(archive, source):
+    root = NAME + '/'
+    files = set(archive.namelist())
+    if archive.read(root + 'PROJECT-README.txt') != source.read(root + 'README.md'):
+        raise ValueError('Missing original README text and credits')
+    for guide in ('README.md', 'runtime/README.md'):
+        text = archive.read(root + guide).decode()
+        for href in re.findall(r'\]\(([^\s)]+)\)', text):
+            path = href.split('#')[0]
+            if path.startswith(PROJECT):
+                source.getinfo(root + path[len(PROJECT):])
+            elif path and not path.startswith(('https://', 'http://')):
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(guide), path))
+                if root + target not in files:
+                    raise ValueError(f'Broken portable link in {guide}: {href}')
 
 
 def engine(platform, cache):
@@ -47,6 +91,13 @@ def create(directory, platform, cache):
         def add(name, data, executable=False):
             if '..' in Path(name).parts or name.startswith('/') or '\\' in name:
                 raise ValueError(name)
+            if name == 'README.md':
+                # Retain the source guide byte for byte, including all credits.
+                add('PROJECT-README.txt', data)
+                data = desktop_guide(platform, site.namelist())
+            elif name == 'runtime/README.md':
+                # Only the source checkout contains docs/.
+                data = data.replace(b'](../docs/', ('](' + PROJECT + 'docs/').encode())
             item = ZipInfo(NAME+'/'+name)
             item.create_system = 3
             item.external_attr = (0o100755 if executable else 0o100644) << 16
@@ -92,6 +143,8 @@ def create(directory, platform, cache):
     with ZipFile(filename) as result:
         if result.testzip() or not all(NAME+'/'+f in result.namelist() for f in ['site/index.html','runtime/launch.mjs']):
             raise ValueError('Invalid release archive')
+        with ZipFile(directory / f'{NAME}-source.zip') as source:
+            check_guides(result, source)
     print(sha256(filename.read_bytes()).hexdigest(), filename.name, flush=True)
 
 
