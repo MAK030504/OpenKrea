@@ -28,6 +28,10 @@ import { builtinTools } from './tools/index.js'
 import { createRegistry } from './tools/registry.js'
 import { toolStart } from './tools/tool-start.js'
 
+const workspaceScreens = import.meta.glob('./tools/{projects,styles}.js')
+const workspaceLink = (tab, title) =>
+  workspaceScreens['./tools/' + tab + '.js'] ? '<a href="#workspace?tab=' + tab + '">' + title + '</a>' : ''
+
 const ico = (s) => createElement(s).outerHTML
 const escape = (s) =>
   String(s)
@@ -223,12 +227,14 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
           '<a href="#nodes?tab=apps" data-tool="apps">' +
           badge('apps') +
           'Run apps</a>' +
-          '<a href="#workspace?tab=projects">Shared projects</a><a href="#workspace?tab=publish">Share apps</a>' +
+          workspaceLink('projects', 'Shared projects') +
+          '<a href="#workspace?tab=publish">Share apps</a>' +
           '<p>My graphs</p><button id="newNode">' +
           ico(Plus) +
           'Start a graph</button><div id="projectLinks"></div>'
         : training
-          ? nav('train') + nav('style') + '<a href="#workspace?tab=styles">Style library</a><p>Your trained styles</p><div id="trainedLinks"></div>'
+          ? nav('train') + nav('style') + workspaceLink('styles', 'Style library') +
+            '<p>Your trained styles</p><div id="trainedLinks"></div>'
           : registry.ids
               .slice(0, 7)
               .map((id) =>

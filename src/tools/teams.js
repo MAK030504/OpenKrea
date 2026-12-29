@@ -38,7 +38,7 @@ function card(parent, title, body) {
   return node
 }
 
-export async function teams({ root, api, me, refresh, signal, go }) {
+export async function teams({ root, api, me, refresh, signal, go, workspaceTabs = [] }) {
   const panel = control('div', '', 'teamManager')
   const notice = control('p')
   notice.setAttribute('role', 'status')
@@ -47,7 +47,7 @@ export async function teams({ root, api, me, refresh, signal, go }) {
   const params = new URLSearchParams(location.hash.split('?')[1])
   const invite = params.get('invite')
   function changed(clearInvite = false) {
-    sessionStorage.removeItem('openkrea-team-project')
+    // Workspace refresh clears any project belonging to a different session.
     if (clearInvite && invite) history.replaceState(null, '', '#workspace?tab=teams')
     refresh()
   }
@@ -238,8 +238,10 @@ export async function teams({ root, api, me, refresh, signal, go }) {
   }
   const directory = card(panel, 'Members · ' + members.length,
     'Admins can invite and remove members. Only the owner can change roles or transfer ownership.')
-  if (admin) directory.append(control('p', 'Before removing someone, open shared projects and transfer their work to another member.'))
-  directory.append(button('Open shared projects', () => go('workspace?tab=projects')))
+  if (workspaceTabs.includes('projects')) {
+    if (admin) directory.append(control('p', 'Before removing someone, open shared projects and transfer their work to another member.'))
+    directory.append(button('Open shared projects', () => go('workspace?tab=projects')))
+  }
   for (const person of members) {
     const line = control('div', '', 'teamRow')
     const name = control('span')

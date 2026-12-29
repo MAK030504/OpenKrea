@@ -24,6 +24,7 @@ export async function connections({ screen, signal, runner, openTool }) {
   const dialog = view.querySelector('dialog')
   let active = {}
   let session
+  let selectedService
   let checking = false
   let unavailable = false
   const connected = grant => grant && grant.permission !== 'block' && grant.until > Date.now()
@@ -31,6 +32,7 @@ export async function connections({ screen, signal, runner, openTool }) {
   function close() {
     session?.abort()
     session = undefined
+    selectedService = undefined
     dialog.replaceChildren()
     if (dialog.open) dialog.close()
   }
@@ -110,6 +112,7 @@ export async function connections({ screen, signal, runner, openTool }) {
   }
 
   function manage(id, spec) {
+    selectedService = id
     const controller = session = new AbortController()
     const stop = AbortSignal.any([signal, controller.signal])
     const request = (action, data) => call({ id, action, ...data }, stop)
@@ -118,7 +121,7 @@ export async function connections({ screen, signal, runner, openTool }) {
     dialog.innerHTML = `<div class="row"><h2 id="connectionTitle"></h2><button data-close>Close</button></div>
       <p class="connectionRead"></p>
       <form autocomplete="off">
-        <p>Connecting reads this preview once. Every later request starts with your permission.</p>
+        <p>Connecting reads this preview once. Later reads ask for approval unless you change the permission.</p>
         <details><summary>Advanced · account setup</summary>
           <p class="connectionSteps"></p><a class="connectionGuide" target="_blank" rel="noopener noreferrer">Open setup guide ↗</a>
           <div class="connectionFields">
@@ -200,7 +203,10 @@ export async function connections({ screen, signal, runner, openTool }) {
         text.textContent = row
         draft.textContent = 'Use in draft'
         draft.onclick = () => {
-          if (!grant || grant.permission === 'block' || grant.until <= Date.now()) return close()
+          if (!connected(grant)) {
+            close()
+            return refresh()
+          }
           openTool('agent', { brief: spec.name + ' · ' + spec.read + '\n' + row })
         }
         item.append(text, draft)
@@ -279,10 +285,15 @@ export async function connections({ screen, signal, runner, openTool }) {
   }
   const timer = setInterval(() => {
     if (!Object.values(active).some(grant => grant.until <= Date.now())) return
-    close()
-    for (const [id, grant] of Object.entries(active)) if (grant.until <= Date.now()) delete active[id]
+    const expired = []
+    for (const [id, grant] of Object.entries(active)) {
+      if (grant.until > Date.now()) continue
+      if (selectedService === id) close()
+      delete active[id]
+      expired.push(connectors[id]?.name || id)
+    }
     draw()
-    status.textContent = 'A connection expired. Connect again to read more.'
+    status.textContent = 'Access expired for ' + expired.join(', ') + '. Connect again to read more.'
   }, 1000)
   signal.addEventListener('abort', () => clearInterval(timer), { once: true })
   await refresh()

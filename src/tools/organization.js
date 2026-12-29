@@ -64,13 +64,14 @@ export async function organization({ root, api, signal, me, refresh }) {
     const run = (button, action) => async event => {
       event.preventDefault()
       if (button.disabled) return
-      button.disabled = true
+      const controls = button.closest('[data-provision]')?.querySelectorAll('button') || [button]
+      for (const control of controls) control.disabled = true
       status.textContent = ''
       try { await action() } catch (error) {
         status.textContent = error.message
         status.scrollIntoView({ block: 'nearest' })
       } finally {
-        if (button.isConnected) button.disabled = false
+        for (const control of controls) control.disabled = false
       }
     }
     const click = (selector, action) => { el(selector).onclick = run(el(selector), action) }
@@ -114,10 +115,16 @@ export async function organization({ root, api, signal, me, refresh }) {
         } finally { toggle.disabled = false }
       }
     }
-    el('[data-status]').textContent = data.verified
-      ? [data.domain + ' verified', data.signIn ? 'Sign-in enabled' : 'Sign-in off',
-        data.provisioning ? 'Provisioning enabled' : 'Provisioning off'].join(' · ')
-      : 'The owner can verify a company domain to set up sign-in and automatic account updates.'
+    function showProvisioning(enabled) {
+      data.provisioning = enabled
+      el('[data-status]').textContent = data.verified
+        ? [data.domain + ' verified', data.signIn ? 'Sign-in enabled' : 'Sign-in off',
+          enabled ? 'Provisioning enabled' : 'Provisioning off'].join(' · ')
+        : 'The owner can verify a company domain to set up sign-in and automatic account updates.'
+      el('[data-token]').textContent = enabled ? 'Replace provisioning token' : 'Create provisioning token'
+      el('[data-revoke]').hidden = !enabled
+    }
+    showProvisioning(data.provisioning)
     el('[data-claim]').hidden = !owner || data.verified
     el('[data-verify]').hidden = !owner || data.verified || !data.challenge
     el('[data-config]').hidden = !owner || !data.verified || !data.secure
@@ -160,29 +167,30 @@ export async function organization({ root, api, signal, me, refresh }) {
       await api('/organization/provider', { enabled: false })
       await render('Company sign-in disabled.')
     })
-    el('[data-token]').textContent = data.provisioning ? 'Replace provisioning token' : 'Create provisioning token'
-    el('[data-revoke]').hidden = !data.provisioning
     click('[data-token]', async () => {
       if (data.provisioning && !confirm('Invalidate the previous token and issue a replacement?')) return
       const { token } = await api('/organization/token', { enabled: true })
       if (signal.aborted || !root.isConnected) return
-      data.provisioning = true
-      el('[data-status]').textContent = el('[data-status]').textContent.replace('Provisioning off', 'Provisioning enabled')
-      el('[data-token]').textContent = 'Replace provisioning token'
-      el('[data-revoke]').hidden = false
+      showProvisioning(true)
       el('[data-secret]').hidden = false
       el('[name=secret]').value = token
       el('[name=secret]').select()
     })
-    click('[data-dismiss]', async () => {
+    function hideToken() {
       el('[name=secret]').value = ''
       el('[data-secret]').hidden = true
-      await render('Token hidden. Use your directory to provision accounts.')
+    }
+    click('[data-dismiss]', async () => {
+      hideToken()
+      status.textContent = 'Token hidden. Use your directory to provision accounts.'
     })
     click('[data-revoke]', async () => {
       if (!confirm('Stop new directory updates? Existing member access stays unchanged.')) return
       await api('/organization/token', { enabled: false })
-      await render('Provisioning disabled.')
+      if (signal.aborted || !root.isConnected) return
+      hideToken()
+      showProvisioning(false)
+      status.textContent = 'Provisioning disabled.'
     })
   }
   await render()
