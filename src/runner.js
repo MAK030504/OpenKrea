@@ -1,3 +1,4 @@
+import { hostedImages, reviewHosted } from './tools/hosted-images.js'
 import { dimensions } from './tools/references.js'
 import { liveFrame } from './tools/live-frame.js'
 const names = {
@@ -282,6 +283,39 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   redraw.mode = () => active
   redraw.checkpoint = () => model
   redraw.connected = () => !!status
+  redraw.hostedReady = (provider) =>
+    typeof provider === 'string' &&
+    Object.hasOwn(hostedImages, provider) &&
+    !!status?.providers?.includes(provider)
+  redraw.hosted = async ({ provider, prompt, id, index, count, signal }) => {
+    if (!redraw.hostedReady(provider))
+      throw Error('Connect a runner with this provider configured.')
+    if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 1200)
+      throw Error('Review the hosted prompt.')
+    if (pending) throw Error('Wait for the current job to finish.')
+    const session = token
+    await reviewHosted({ provider, prompt, id, index, count, signal })
+    signal.throwIfAborted()
+    if (session !== token || !redraw.hostedReady(provider) || pending)
+      throw Error('The runner changed. Review your settings and run again.')
+    pending = true
+    clearTimeout(redrawTimer)
+    $('engine').disabled = $('connect').disabled = $('generate').disabled = true
+    try {
+      const result = await request('generate', { provider, prompt })
+      const image = await decode(result.image)
+      // Keep the paid original available even if the user navigated away mid-request.
+      window.dispatchEvent(
+        new CustomEvent('new-image', { detail: { src: image.src, title: prompt } }),
+      )
+      return image
+    } catch (error) {
+      throw Error(error.message + ' Check your provider history before retrying.')
+    } finally {
+      pending = false
+      $('engine').disabled = $('connect').disabled = $('generate').disabled = false
+    }
+  }
   redraw.media = (input) => request('media', input)
   redraw.agent = (input) => request('agent', input)
   $('settings').addEventListener('close', () => {

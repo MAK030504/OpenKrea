@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bot, Search } from 'lucide'
+import { hostedImages } from './hosted-images.js'
 import { photos } from '../photos.js'
 
 // Every entry opens a configured studio route. Choosing a model never submits a job.
@@ -21,9 +22,23 @@ export const catalog = [
     'comfyui',
     'v1-5-pruned-emaonly.safetensors',
   ],
-  ['FLUX.1 Schnell', 'image', 'fal', 'Text to image', 10, 'fal'],
-  ['FLUX.1 Schnell', 'image', 'Replicate', 'Text to image', 15, 'replicate'],
-  ['ImagineArt 1.5', 'image', 'ImagineArt', 'Text to image', 2, 'imagineart'],
+  [hostedImages.fal.model, 'image', hostedImages.fal.name, 'Text to image', 10, 'fal'],
+  [
+    hostedImages.replicate.model,
+    'image',
+    hostedImages.replicate.name,
+    'Text to image',
+    15,
+    'replicate',
+  ],
+  [
+    hostedImages.imagineart.model,
+    'image',
+    hostedImages.imagineart.name,
+    'Text to image',
+    2,
+    'imagineart',
+  ],
   ['Wan 2.2 · 14B', 'film', 'fal', 'Text to video', 4],
   ['Wan 2.2 · 5B', 'animate', 'fal', 'Image to video', 6],
   ['Kling O1', 'recast', 'fal', 'Video recast', 5],

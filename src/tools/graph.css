@@ -207,3 +207,52 @@
 .graphDesk :is(.graph-generate, .graph-redraw) .graphLabel {
   color: #6940c7;
 }
+.graphDesk .graph-hosted {
+  border-color: #e7ae58;
+}
+.graphDesk .graph-hosted .graphLabel,
+.graphDesk .hostedChoice {
+  color: #914806;
+}
+.graphDesk .hostedChoice {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.graphDesk .hostedChoice select {
+  width: 100%;
+  font-size: 11px;
+  padding-inline: 4px;
+}
+.graphDesk [data-fresh] {
+  width: 100%;
+  margin-top: 5px;
+}
+.graphDesk .drawflow_content_node :is(input, textarea, select) {
+  color-scheme: light;
+}
+.graphPrompts {
+  max-height: 85dvh;
+  overflow: auto;
+}
+.graphPrompts h2 {
+  margin-top: 0;
+}
+.graphPrompts .row {
+  justify-content: end;
+  margin-top: 16px;
+}
+.graphPrompts .localPrompt {
+  display: grid;
+  gap: 10px;
+  padding-block: 16px;
+  border-bottom: 1px solid #ddd3;
+}
+.graphPrompts .localPrompt label {
+  display: grid;
+  gap: 6px;
+}
+.graphPrompts .localPrompt :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+}

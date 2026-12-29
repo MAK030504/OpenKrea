@@ -1,10 +1,26 @@
 import { render, looks } from '../art.js'
 import { option } from './controls.js'
+import { hostedImages, hostedLabel } from './hosted-images.js'
 import { liveFrame } from './live-frame.js'
 
-const promptFields = `<label>Prompt<textarea aria-label="Prompt" maxlength="1200" rows="3" placeholder="Describe the image"></textarea></label>
-  <label>Seed<input name="seed" type="number" min="0" max="2147483647" value="1" required></label>`
+const promptInput = `<label>Prompt<textarea aria-label="Prompt" maxlength="1200" rows="3" placeholder="Describe the image"></textarea></label>`
+const promptFields =
+  promptInput +
+  `<label>Seed<input name="seed" type="number" min="0" max="2147483647" value="1" required></label>`
 export const modules = {
+  hosted: {
+    label: 'Hosted image',
+    inputs: 0,
+    hosted: true,
+    fields:
+      '<label class="hostedChoice">Paid · Text only<select name="hostedModel" aria-label="Hosted image model">' +
+      Object.keys(hostedImages)
+        .map((id) => '<option value="' + id + '">' + hostedLabel(id) + '</option>')
+        .join('') +
+      '</select></label>' +
+      promptInput +
+      '<button data-fresh disabled>New image on next run</button>',
+  },
   generate: { label: 'Text to image', inputs: 0, local: true, fields: promptFields },
   redraw: {
     label: 'AI redraw',
@@ -40,6 +56,8 @@ export const modules = {
   output: { label: 'Image output', inputs: 1, fields: '<button>Save image</button>' },
 }
 
+export const isGenerator = (n) => !!(modules[n.type].local || modules[n.type].hosted)
+
 export function order(nodes) {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const result = [],
@@ -63,7 +81,7 @@ export function order(nodes) {
   }
   if (!nodes.some((n) => n.type === 'output')) throw Error('Add an image output.')
   nodes.filter((n) => n.type === 'output').forEach(visit)
-  const unused = nodes.find((n) => modules[n.type].local && !finished.has(n))
+  const unused = nodes.find((n) => isGenerator(n) && !finished.has(n))
   if (unused) throw Error('Connect node #' + unused.id + ' to an image output.')
   nodes.forEach(visit)
   return result
@@ -108,9 +126,15 @@ export function portableGraph(nodes) {
     if (![n.x, n.y].every((x) => Number.isFinite(x) && Math.abs(x) < 100000))
       throw Error('Invalid position.')
     const node = { id: n.id, x: n.x, y: n.y, type: n.type, parents: n.parents.map((p) => [...p]) }
-    if (modules[n.type].local) {
+    if (isGenerator(n)) {
       if (typeof n.value !== 'string' || !n.value.trim() || n.value.length > 1200)
         throw Error('Enter a prompt up to 1200 characters for node #' + n.id + '.')
+      if (modules[n.type].hosted) {
+        hostedLabel(n.provider)
+        node.provider = n.provider
+        node.value = n.value.trim()
+        return node
+      }
       if (!Number.isInteger(n.seed) || n.seed < 0 || n.seed > 2147483647)
         throw Error('Choose an integer seed from 0 to 2147483647.')
       node.value = n.value
@@ -139,42 +163,83 @@ export function portableGraph(nodes) {
 export const projectsKey = 'workflow-projects-v1'
 export const releaseKey = 'workflow-apps-v1'
 
-export function localFields(el, n) {
+export function promptControls(el, n, cache, discard) {
   el.querySelector('textarea').value = n.value || ''
-  el.querySelector('[name=seed]').value = n.seed ?? 1
-  if (n.type === 'redraw') el.querySelector('[name=strength]').value = n.strength ?? 60
+  if (n.type === 'hosted') {
+    el.querySelector('[name=hostedModel]').value = n.provider || 'fal'
+    const fresh = el.querySelector('[data-fresh]')
+    if (!cache) return fresh.remove()
+    fresh.onclick = () => {
+      cache.delete(n.id)
+      fresh.disabled = true
+      discard()
+    }
+  } else {
+    el.querySelector('[name=seed]').value = n.seed ?? 1
+    if (n.type === 'redraw') el.querySelector('[name=strength]').value = n.strength ?? 60
+  }
 }
 
-export function readLocal(el) {
+export function readPrompt(el) {
+  const value = el.querySelector('textarea').value
+  const provider = el.querySelector('[name=hostedModel]')
+  if (provider) return { value, provider: provider.value }
   return {
-    value: el.querySelector('textarea').value,
+    value,
     seed: el.querySelector('[name=seed]').valueAsNumber,
     strength: el.querySelector('[name=strength]')?.valueAsNumber,
   }
 }
 
+function cacheKey(n, checkpoint) {
+  return JSON.stringify([
+    n.type,
+    n.value,
+    n.seed,
+    n.strength,
+    n.provider,
+    modules[n.type].local && checkpoint,
+  ])
+}
+
 // Validate every input before queuing the first job. Only explicit Run actions may
-// dispatch local requests. Browser effects can recompute from a cached generation.
+// dispatch requests. Browser effects can recompute from a cached generation.
 export async function renderGraph({
   entries,
   sources,
   runner,
   cache = new Map(),
   signal,
-  allowGPU = false,
+  allowGeneration = false,
   note,
   onUpdate,
 }) {
   const sorted = order(portableGraph(entries))
   if (sorted.some((n) => n.type === 'input' && !sources.has(n.id)))
     throw Error('Choose an image for each input first.')
+  signal.throwIfAborted()
   const checkpoint = runner.checkpoint()
+  const paid = sorted.filter(
+    (n) => n.type === 'hosted' && cache.get(n.id)?.key !== cacheKey(n, checkpoint),
+  )
+  // Check every required backend before asking to pay for any individual node.
+  if (allowGeneration && paid.length) {
+    const missing = paid.find((n) => !runner.hostedReady(n.provider))
+    if (missing) {
+      runner.pair(missing.provider)
+      throw Error('Connect ' + hostedLabel(missing.provider) + ' and run again.')
+    }
+    if (sorted.some((n) => modules[n.type].local) && (runner.mode() !== 'comfyui' || !checkpoint)) {
+      runner.pair('comfyui')
+      throw Error('Choose a local ComfyUI checkpoint before reviewing paid requests.')
+    }
+  }
   for (const n of sorted) {
     signal.throwIfAborted()
     const inputs = n.parents.map(([id]) => cache.get(id).canvas)
     const source = sources.get(n.id)
     const local = modules[n.type].local
-    const key = JSON.stringify([n.type, n.value, n.seed, n.strength, local && checkpoint])
+    const key = cacheKey(n, checkpoint)
     const previous = cache.get(n.id)
     if (
       previous?.key === key &&
@@ -183,8 +248,27 @@ export async function renderGraph({
     )
       continue
     let generated
-    if (local) {
-      if (!allowGPU) throw Error('Run graph to render with local ComfyUI.')
+    if (n.type === 'hosted') {
+      if (!allowGeneration)
+        throw Error(
+          'Run graph to review ' +
+            paid.length +
+            ' paid image request' +
+            (paid.length === 1 ? '' : 's') +
+            '.',
+        )
+      note('Hosted image #' + n.id + ' · ' + hostedLabel(n.provider))
+      generated = await runner.hosted({
+        provider: n.provider,
+        prompt: n.value,
+        id: n.id,
+        index: paid.indexOf(n) + 1,
+        count: paid.length,
+        signal,
+      })
+      signal.throwIfAborted()
+    } else if (local) {
+      if (!allowGeneration) throw Error('Run graph to render with local ComfyUI.')
       if (runner.mode() !== 'comfyui' || !checkpoint || checkpoint !== runner.checkpoint()) {
         runner.pair('comfyui')
         throw Error('Choose a local ComfyUI checkpoint, then run again.')

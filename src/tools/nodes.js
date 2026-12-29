@@ -7,7 +7,7 @@ export function nodes(context) {
   screen.innerHTML =
     '<div class="nodeLanding"><div class="banner"><h1>' +
     badge('nodes') +
-    'Node Editor</h1><p>Build reusable image workflows with local ComfyUI, filters and print effects.</p><button class="primary" id="workflow">New Workflow ' +
+    'Node Editor</h1><p>Build reusable image workflows with ComfyUI, hosted image models and browser effects.</p><button class="primary" id="workflow">New Workflow ' +
     ico(ArrowRight) +
     '</button></div><div class="library"><div id="projectTabs"></div><button id="resume">Open last workflow</button><button id="freeform">Freeform graph editor →</button></div></div>'
   const tabs = $('projectTabs')

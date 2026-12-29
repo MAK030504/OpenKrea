@@ -34,6 +34,18 @@ In **Agent**, filter templates by category, edit the draft and send it to a pair
 
 In **Enhancer**, choose the **Creative details** model or open the details section after selecting a picture. Write a prompt and set **AI strength** before choosing **Generate details**. This sends a padded, checkpoint-sized image and prompt to local ComfyUI. Apply a checkpoint and click again if prompted. **Resemblance** blends with the original or upscaled source, while **Match color** combines source hue and saturation with generated luminosity. **Clear details** removes this layer. The generated layer may change content and is resized to the editor output. The 4096 px maximum output edge still applies. The separate browser RDN model works without ComfyUI.
 
+## Hosted images in workflows
+
+1. Configure your own [provider keys on the local runner](../README.md#generate-from-text-with-your-own-api-key). For a single fal image, open **Node Editor → Templates → Hosted print**. For two independent outputs, choose **Provider comparison**. The comparison starts with Replicate and ImagineArt. Look for the **Paid images** label.
+2. Choose **Prompts** to edit all generation settings, including on phones. Each **Hosted image** node accepts a text prompt up to 1,200 characters. Choose FLUX.1 Schnell on fal or Replicate, or ImagineArt 1.5. You can connect the result to filters, blending, a local **AI redraw** or any number of image outputs. For a mixed workflow, select a local ComfyUI checkpoint in Engines.
+3. Choose **Run graph**. If setup opens, pair your runner, apply the settings and run again. The studio checks the graph, image inputs and available providers before asking you to pay. The runner reports configured providers. Only a real submission can verify key validity and provider availability.
+4. Read the model, provider, request number and prompt in each review. **Send paid request** approves one image. The exact fee is unknown. Only the prompt is sent to the provider. Cancel or press Escape to stop before sending that request. Previous approvals still apply to jobs already submitted.
+5. Files receives each successful original and its prompt. Use **Save image** on an output to keep the processed 1024 × 1024 version. If you switch tools, the current request may still complete and reach Files while the page stays open. Later nodes stop. If a request fails or times out, check the provider’s history before retrying.
+6. An unchanged provider and prompt reuse the last image for that node while the graph or app stays open. Changing a filter costs no additional request. **New image on next run** clears that node’s cache and requires another review when you run. Reopening the graph or switching app versions also clears the cache.
+7. **Save as app** creates a local version. In **Apps**, edit prompts and providers for one run, choose **Run app**, then save, enhance or use its outputs in Image. The exported JSON includes saved prompts and provider identifiers. It excludes input images, cached results, credentials and previous approvals. Review prompt text before sharing.
+
+The [browser tests](../tests/hosted-nodes.spec.js) use simulated runner responses. These nodes support the three listed text-to-image adapters. Paid image references, custom model URLs, per-provider price estimates and automatic retries are unavailable.
+
 ## Local generation in workflows
 
 1. Open **Node Editor → Templates → Local prompt study** or **Sketch variations**. The first graph sends text through a local checkpoint and applies a browser print effect. The second redraws the current canvas or a chosen asset. **New project** opens a freeform editor with browser nodes.
@@ -41,7 +53,7 @@ In **Enhancer**, choose the **Creative details** model or open the details secti
 3. Change a downstream filter to reuse cached generated pixels. A changed source, seed, prompt, strength or checkpoint requires another run. The graph workspace uses square 1024 px images. Local inference uses the selected checkpoint budget of 512 or 1024 px. Saving and reopening a project preserves image inputs and settings. Generated pixels must be saved separately via **Save image**.
 4. Choose **Save as app**. In Apps, select fresh input pictures and optionally edit prompts and seeds for a single run. Choose **Run app**, then **Save to Files**, **Enhance** or **Use in Image**. Exported app JSON includes prompts and parameters. Review these before sharing. It excludes image inputs, provider credentials and checkpoint files.
 
-Only the two Run actions can initiate generation. Imports, wiring, project saves and app versioning stay local to the browser. Leaving the tool prevents subsequent nodes from running. An already submitted ComfyUI job may finish and retain files. Hosted publication, shared projects, provider nodes, variable graph dimensions and video pipelines remain open. [Workflow tests](../tests/workflows.spec.js) use simulated runner responses.
+Only the two Run actions can initiate generation. Imports, wiring, project saves and app versioning stay local to the browser. Leaving the tool prevents subsequent nodes from running. An already submitted ComfyUI job may finish and retain files. Hosted publication, shared projects, custom endpoints, variable graph dimensions and video pipelines remain open. [Workflow tests](../tests/workflows.spec.js) use simulated runner responses.
 
 ## Website and HTML brand import
 

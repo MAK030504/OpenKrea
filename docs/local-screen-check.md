@@ -12,7 +12,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-81 checks passed across 51 browser cases, 19 runner tests, eight module tests and three notebook checks. Live camera and screen inputs used synthetic media. Real GPU speed remains unmeasured. [See evidence and remaining differences](browser-review.md).
+90 checks passed across 58 browser cases, 19 runner tests, ten module tests and three notebook checks. Seven [hosted workflow cases](../tests/hosted-nodes.spec.js) used simulated runner responses to check payment review, caching, app reuse and recovery. Live camera and screen inputs used synthetic media. Real GPU speed remains unmeasured. [See evidence and remaining differences](browser-review.md).
 
 ### Hardware recommendation
 

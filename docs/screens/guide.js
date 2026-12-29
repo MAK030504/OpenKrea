@@ -43,7 +43,7 @@ function show(i, move = true) {
   $('home').href = hosted ? '../' : '../local-screen-check.md'
   $('home').textContent = hosted ? '← ' + name : '← ' + name + ' screen index'
   $('github').href =
-    'https://github.com/imagine-art/' + name + '/blob/studio-preview-20261229/docs/local-screen-check.md'
+    'https://github.com/imagine-art/' + name + '/blob/main/docs/local-screen-check.md'
   $('prev').disabled = i === 0
   $('next').disabled = i === rows.length - 1
   $('copy').textContent = hosted ? 'Copy link' : 'Copy route'

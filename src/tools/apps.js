@@ -2,8 +2,9 @@ import { get, update } from 'idb-keyval'
 import {
   renderGraph,
   modules,
-  localFields,
-  readLocal,
+  promptControls,
+  readPrompt,
+  isGenerator,
   portableGraph,
   projectsKey,
   releaseKey,
@@ -64,6 +65,41 @@ templates.unshift(
   },
 )
 
+templates.push(
+  {
+    name: 'Hosted print',
+    photo: 12,
+    entries: [
+      {
+        id: 1,
+        type: 'hosted',
+        provider: 'fal',
+        value: 'Sunlit lemon branches in a ceramic vase on a linen tablecloth',
+        x: 35,
+        y: 50,
+        parents: [],
+      },
+      { id: 2, type: 'print', value: 'Riso', x: 310, y: 100, parents: [[1]] },
+      { id: 3, type: 'output', x: 585, y: 100, parents: [[2]] },
+    ],
+  },
+  {
+    name: 'Provider comparison',
+    photo: 7,
+    entries: ['replicate', 'imagineart'].flatMap((provider, i) => [
+      {
+        id: 1 + i * 2,
+        type: 'hosted',
+        provider,
+        value: 'A mountain observatory under a dark sky full of stars',
+        x: 45,
+        y: 35 + i * 485,
+        parents: [],
+      },
+      { id: 2 + i * 2, type: 'output', x: 365, y: 100 + i * 485, parents: [[1 + i * 2]] },
+    ]),
+  },
+)
 export async function projectTabs(ctx, host) {
   const { db, signal, openTool, go, toast } = ctx
   const [projects = [], apps = []] = await Promise.all([get(projectsKey, db), get(releaseKey, db)])
@@ -90,7 +126,8 @@ export async function projectTabs(ctx, host) {
         row.entries.length +
         ' nodes' +
         (row.version ? ' · v' + row.version : '') +
-        (row.entries.some((n) => modules[n.type].local) ? ' · ComfyUI' : '')
+        (row.entries.some((n) => modules[n.type].local) ? ' · ComfyUI' : '') +
+        (row.entries.some((n) => modules[n.type].hosted) ? ' · Paid images' : '')
       el.onclick = () => (i === 1 ? openTool('apps', row) : openTool('graph', row))
       grid.append(el)
     }
@@ -191,7 +228,8 @@ export async function apps(ctx) {
   function run(row) {
     panel.innerHTML =
       '<div class="appInputs"><h2>Inputs</h2><button class="primary" data-run>Run app</button></div><div class="appOutput"><p>Choose your inputs to render locally.</p></div>'
-    const inputs = new Map(),
+    const cache = new Map(),
+      inputs = new Map(),
       button = $('[data-run]'),
       result = $('.appOutput')
     for (const [index, n] of row.entries.filter((n) => n.type === 'input').entries()) {
@@ -202,10 +240,13 @@ export async function apps(ctx) {
         '</b><img hidden alt="Selected image"><div class="row"><button>Select asset</button><button>Upload</button></div>'
       const img = group.querySelector('img')
       const select = async (src) => {
+        const selected = new Image()
+        selected.src = src
+        await selected.decode()
+        if (signal.aborted || !group.isConnected) return
         img.src = src
-        await img.decode()
         img.hidden = false
-        inputs.set(n.id, img)
+        inputs.set(n.id, selected)
       }
       const [pick, add] = group.querySelectorAll('button')
       pick.onclick = () => assets(select)
@@ -213,16 +254,40 @@ export async function apps(ctx) {
       button.before(group)
     }
     const fields = new Map()
-    for (const n of row.entries.filter((n) => modules[n.type].local)) {
+    for (const n of row.entries.filter(isGenerator)) {
       const group = document.createElement('div')
       group.className = 'localPrompt'
       group.innerHTML =
-        '<b>' + modules[n.type].label + ' · local ComfyUI</b>' + modules[n.type].fields
-      localFields(group, n)
+        '<b>#' +
+        n.id +
+        ' · ' +
+        modules[n.type].label +
+        (modules[n.type].hosted ? ' · Paid' : ' · local ComfyUI') +
+        '</b>' +
+        modules[n.type].fields
+      promptControls(
+        group,
+        n,
+        cache,
+        () => (result.textContent = 'Run app to review a new paid request.'),
+      )
       button.before(group)
       fields.set(n.id, group)
     }
-    if (fields.size)
+    const paid = row.entries.filter((n) => modules[n.type].hosted).length
+    result.setAttribute('aria-live', 'polite')
+    if (paid) {
+      const warning = document.createElement('p')
+      warning.className = 'providerWarning'
+      warning.textContent =
+        paid +
+        ' hosted image ' +
+        (paid === 1 ? 'node' : 'nodes') +
+        '. Each new image needs paid confirmation. Only the displayed prompt goes to each provider. Unchanged requests reuse this session’s results.'
+      button.before(warning)
+      result.textContent =
+        'Review your prompts, then run the app. Edits do not change the saved version.'
+    } else if (fields.size)
       result.textContent =
         'Run app sends the displayed prompts and connected images to local ComfyUI. Edits apply to this run only.'
     button.onclick = async () => {
@@ -231,14 +296,19 @@ export async function apps(ctx) {
       library.inert = true
       try {
         const entries = row.entries.map((n) =>
-          fields.has(n.id) ? { ...n, ...readLocal(fields.get(n.id)) } : n,
+          fields.has(n.id) ? { ...n, ...readPrompt(fields.get(n.id)) } : n,
         )
         const canvases = await renderGraph({
           entries,
           sources: inputs,
+          cache,
+          onUpdate: (id) => {
+            const fresh = fields.get(id)?.querySelector('[data-fresh]')
+            if (fresh) fresh.disabled = false
+          },
           runner,
           signal,
-          allowGPU: true,
+          allowGeneration: true,
           note,
         })
         if (signal.aborted) return

@@ -2284,3 +2284,54 @@ body[data-tool='enhancer'] .properties {
     font-size: 32px;
   }
 }
+.hostedReview {
+  width: min(472px, 92vw);
+  max-height: 88dvh;
+  overflow: auto;
+  border-radius: 20px;
+}
+.hostedReview h2 {
+  margin: 8px 0 14px;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.hostedReview strong,
+.hostedReview small,
+.providerWarning,
+.appInputs .hostedChoice {
+  color: #ffca7b;
+}
+.hostedReview p,
+.providerWarning {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.hostedReview p {
+  color: #d2d2d2;
+}
+.hostedReview pre {
+  padding: 14px;
+  border: 1px solid #38383a;
+  background: #101011;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 32dvh;
+  overflow: auto;
+  font: inherit;
+}
+.hostedReview .row {
+  justify-content: end;
+  flex-wrap: wrap;
+}
+.appInputs .hostedChoice select {
+  max-width: 100%;
+  min-width: 0;
+  color: white;
+}
+.appInputs .localPrompt {
+  grid-template-columns: minmax(0, 1fr);
+}
+.appInputs .localPrompt label {
+  grid-template-columns: minmax(0, 1fr);
+}

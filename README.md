@@ -17,6 +17,8 @@
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-Local_GPU-FFFFFF?style=flat-square&labelColor=141418)](#use-your-own-gpu)
 [![Discord](https://img.shields.io/badge/Discord-Join_Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ETFn9MzWvG)
 
+[**Open the studio**](https://imagine-art.github.io/OpenKrea/) · [Browse desktop and mobile screens](https://imagine-art.github.io/OpenKrea/screen-guide/)
+
 [Start drawing](#start-drawing) · [Pick a local model](#use-your-own-gpu) · [Use an API key](#generate-from-text-with-your-own-api-key) · [GitHub Pages](#github-pages) · [Roadmap](#roadmap)
 
 </div>
@@ -41,10 +43,10 @@ Try **Video → Try example** to edit three shots without an account or model do
 
 ## Start drawing
 
-Use Node.js 22.12 or newer. These commands open the preview pictured above. If you already have this branch, start at `npm ci`.
+Use Node.js 22.12 or newer. If you already have the latest release, start at `npm ci`.
 
 ```sh
-git clone --branch studio-preview-20261229 --single-branch https://github.com/imagine-art/OpenKrea.git
+git clone https://github.com/imagine-art/OpenKrea.git
 cd OpenKrea
 npm ci
 npm run dev
@@ -122,6 +124,8 @@ Choose the provider in **Engines**, paste only the local pairing token, click **
 
 Keep provider keys in the runner environment. Pair only with a trusted studio page. Stop the runner to revoke the session token.
 
+To use a provider in a workflow, open **Node Editor → Templates → Hosted print** or **Provider comparison**. Choose **Prompts** to edit each model and its text. **Run graph** asks you to review each new paid request separately. Files keeps the original image and prompt. You can adjust downstream filters and reuse the result while the graph stays open. [Learn how to mix hosted images with local ComfyUI and saved apps](docs/creative-tools.md#hosted-images-in-workflows).
+
 ## Use a private Colab notebook
 
 In **Image → Colab**, download the [notebook](runtime/Studio-Colab.ipynb) and **Export image job**. The JSON contains the styled prompt, size, seed, redraw strength and your optional blended reference. Keep it private.
@@ -162,7 +166,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 - **Realtime** captures a webcam or shared screen. **Enhancer** offers tiled neural upscaling and optional prompt-guided ComfyUI details with color matching. **Files** supports named collections and ZIP handoff.
 - **Home** has ten brief templates, a searchable local image gallery and 14 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu to pair a runner.
-- **Node Editor → Templates** includes Local prompt study and Sketch variations. Combine ComfyUI text generation or redraw with browser filters and blending. Choose **Run graph** for local generation. **Save as app** makes a reusable version with editable prompts and fresh image inputs. [See the workflow guide](docs/creative-tools.md#local-generation-in-workflows).
+- **Node Editor → Templates** has nine starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
 - **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
 

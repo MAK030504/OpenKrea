@@ -106,7 +106,7 @@ export const builtinTools = {
   },
   nodes: {
     contract: 1,
-    version: '1.2.0',
+    version: '1.3.0',
     label: 'Node Editor',
     icon: Workflow,
     color: '#0076ed',
@@ -160,7 +160,7 @@ export const builtinTools = {
   },
   apps: {
     contract: 1,
-    version: '1.1.0',
+    version: '1.2.0',
     label: 'Apps',
     icon: Grid2X2,
     color: '#167bfb',
@@ -172,7 +172,7 @@ export const builtinTools = {
   },
   graph: {
     contract: 1,
-    version: '1.2.0',
+    version: '1.3.0',
     label: 'Freeform nodes',
     projectMenu: true,
     icon: Network,

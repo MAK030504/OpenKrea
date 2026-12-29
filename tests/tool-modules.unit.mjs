@@ -111,12 +111,62 @@ test('opening a local graph, invalid inputs and a route change cannot queue GPU 
   await assert.rejects(
     renderGraph({
       ...context,
-      allowGPU: true,
+      allowGeneration: true,
       entries: [...entries, { type: 'input', id: 4, x: 10, y: 20, parents: [] }],
     }),
     /Choose an image/,
   )
   controller.abort()
-  await assert.rejects(renderGraph({ ...context, allowGPU: true }), { name: 'AbortError' })
+  await assert.rejects(renderGraph({ ...context, allowGeneration: true }), { name: 'AbortError' })
+  assert.equal(calls, 0)
+})
+
+const hostedGraph = () => [
+  { id: 1, x: 0, y: 0, type: 'hosted', provider: 'fal', value: 'White ceramic vase', parents: [] },
+  { id: 2, x: 250, y: 0, type: 'output', parents: [[1]] },
+]
+test('hosted app import restricts provider IDs and omits credentials, inputs and forged approvals', () => {
+  const entries = hostedGraph()
+  Object.assign(entries[0], {
+    endpoint: 'https://other.example',
+    token: 'private',
+    image: 'secret',
+    confirmed: true,
+    model: 'other',
+    seed: 1,
+  })
+  assert.deepEqual(portableGraph(entries), hostedGraph())
+  for (const provider of ['__proto__', 'toString', 'comfyui', '', null, ['fal'], {}, 'unknown']) {
+    assert.throws(
+      () => portableGraph([{ ...entries[0], provider }, entries[1]]),
+      /supported hosted/,
+    )
+  }
+  for (const value of ['   ', 'a'.repeat(1201), 42]) {
+    assert.throws(() => portableGraph([{ ...entries[0], value }, entries[1]]), /prompt/)
+  }
+  assert.throws(() => portableGraph([{ ...entries[0], parents: [[2]] }, entries[1]]), /port/)
+  assert.throws(() => portableGraph([...entries, { ...entries[0], id: 3 }]), /Connect node/)
+})
+
+test('loading hosted nodes or validating bad inputs cannot start a paid request or open pairing', async () => {
+  const entries = hostedGraph()
+  let calls = 0
+  const runner = {
+    checkpoint: () => '',
+    hostedReady: () => true,
+    pair: () => calls++,
+    hosted: () => calls++,
+  }
+  const context = { entries, runner, sources: new Map(), signal: new AbortController().signal }
+  await assert.rejects(renderGraph(context), /Run graph to review 1 paid image request/)
+  await assert.rejects(
+    renderGraph({
+      ...context,
+      allowGeneration: true,
+      entries: [...entries, { id: 3, type: 'input', x: 0, y: 0, parents: [] }],
+    }),
+    /Choose an image/,
+  )
   assert.equal(calls, 0)
 })

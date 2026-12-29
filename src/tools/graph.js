@@ -2,8 +2,8 @@ import Drawflow from 'drawflow'
 import { get, set, update } from 'idb-keyval'
 import {
   modules,
-  localFields,
-  readLocal,
+  promptControls,
+  readPrompt,
   renderGraph,
   portableGraph,
   processNode,
@@ -33,7 +33,7 @@ export async function graph({
   screen.innerHTML = `<div class="graphDesk"><div class="graphCanvas"></div>
    <div class="graphTools"><b>Add node</b></div>
    <div class="graphActions"><button>−</button><button>Fit</button><button>+</button>
-   <input aria-label="Project name" maxlength="65" value="Untitled workflow"><button>Save graph</button><button>Restore</button><button>Run graph</button><button>Save as app</button></div>
+   <input aria-label="Project name" maxlength="65" value="Untitled workflow"><button>Save graph</button><button>Restore</button><button data-prompts hidden>Prompts</button><button>Run graph</button><button>Save as app</button></div>
    <div role="status"></div></div>`
   const $ = (s) => screen.querySelector(s),
     mount = $('.graphCanvas'),
@@ -47,7 +47,7 @@ export async function graph({
     cache = new Map()
   flow.start()
   flow.zoom_min = 0.28
-  const [minus, fit, plus, save, load, run, release] =
+  const [minus, fit, plus, save, load, prompts, run, release] =
     screen.querySelectorAll('.graphActions button')
   const snapshot = () =>
     nodes().map((n) => ({
@@ -55,16 +55,16 @@ export async function graph({
       x: n.pos_x,
       y: n.pos_y,
       type: n.name,
-      ...(modules[n.name].local
-        ? readLocal(node(n.id))
+      ...(modules[n.name].local || modules[n.name].hosted
+        ? readPrompt(node(n.id))
         : { value: node(n.id).querySelector('select,input')?.value }),
       parents: Object.values(n.inputs).map((p) => p.connections.map((c) => +c.node)),
     }))
   let running = false
-  async function execute(allowGPU = false) {
+  async function execute(allowGeneration = false) {
     if (running || signal.aborted) return false
     const desk = $('.graphDesk')
-    if (allowGPU) desk.inert = running = true
+    if (allowGeneration) desk.inert = running = true
     try {
       const entries = snapshot()
       await renderGraph({
@@ -73,9 +73,14 @@ export async function graph({
         cache,
         runner,
         signal,
-        allowGPU,
+        allowGeneration,
         note,
-        onUpdate: (id, canvas) => node(id).querySelector('canvas').replaceWith(canvas),
+        onUpdate: (id, canvas) => {
+          const el = node(id)
+          el.querySelector('canvas').replaceWith(canvas)
+          const fresh = el.querySelector('[data-fresh]')
+          if (fresh) fresh.disabled = false
+        },
       })
       note('Rendered ' + entries.length + ' nodes · 1024 × 1024')
       return true
@@ -83,10 +88,50 @@ export async function graph({
       note(e.message)
       return false
     } finally {
-      if (allowGPU) desk.inert = running = false
+      if (allowGeneration) desk.inert = running = false
     }
   }
   run.onclick = () => execute(true)
+  prompts.onclick = () => {
+    const panel = document.createElement('dialog')
+    panel.className = 'graphPrompts'
+    panel.innerHTML =
+      '<h2>Edit prompts</h2><p>Review each model and prompt before running. Applying edits stays in this browser.</p><div></div><div class="row"><button>Cancel</button><button class="primary">Apply edits</button></div>'
+    const [cancel, apply] = panel.querySelectorAll('button')
+    const changes = []
+    for (const entry of snapshot()) {
+      const spec = modules[entry.type]
+      if (!spec.local && !spec.hosted) continue
+      const group = document.createElement('section')
+      group.className = 'localPrompt'
+      group.innerHTML =
+        '<b>#' +
+        entry.id +
+        ' · ' +
+        spec.label +
+        (spec.hosted ? ' · Paid' : ' · ComfyUI') +
+        '</b>' +
+        spec.fields
+      promptControls(group, entry)
+      panel.querySelector('div').append(group)
+      changes.push(() => {
+        const el = node(entry.id)
+        for (const input of group.querySelectorAll('input,textarea,select')) {
+          el.querySelector(input.name ? '[name=' + input.name + ']' : 'textarea').value =
+            input.value
+        }
+      })
+    }
+    cancel.onclick = () => panel.close()
+    apply.onclick = () => {
+      changes.forEach((change) => change())
+      panel.close()
+      execute()
+    }
+    panel.addEventListener('close', () => panel.remove(), { once: true })
+    screen.append(panel)
+    panel.showModal()
+  }
   function add(entry) {
     const { type, x, y, value } = entry
     const spec = modules[type]
@@ -105,8 +150,10 @@ export async function graph({
     )
     const el = node(id)
     el.querySelector('.graphLabel button').onclick = () => flow.removeNodeId('node-' + id)
-    if (spec.local) localFields(el, entry)
-    else if (value != null) el.querySelector('input,select').value = value
+    if (spec.local || spec.hosted) {
+      prompts.hidden = false
+      promptControls(el, { ...entry, id }, cache, () => execute())
+    } else if (value != null) el.querySelector('input,select').value = value
     for (const field of el.querySelectorAll('textarea,input,select'))
       field.onchange = () => execute()
     if (type === 'input') {
@@ -133,6 +180,7 @@ export async function graph({
   function open(entries) {
     loading = true
     flow.clear()
+    prompts.hidden = true
     sources.clear()
     cache.clear()
     const ids = new Map(entries.map((n) => [n.id, add(n)]))
@@ -169,6 +217,7 @@ export async function graph({
   flow.on('nodeRemoved', (id) => {
     sources.delete(+id)
     cache.delete(+id)
+    prompts.hidden = !mount.querySelector('textarea')
   })
   flow.on('connectionCreated', () => {
     if (!loading) execute()
