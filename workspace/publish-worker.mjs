@@ -1,12 +1,14 @@
 // Keep the canvas adapter and input bytes inside one short-lived form run.
+import { once } from 'node:events'
+import { localEdge } from '../src/tools/model-choice.js'
 import { parentPort, workerData } from 'node:worker_threads'
 import { readFile } from 'node:fs/promises'
 import { photos } from '../src/photos.js'
 import { renderGraph } from '../src/tools/pipeline.js'
 
-const { entries, images, outputs } = workerData
+const { entries, images, outputs, checkpoint } = workerData
 const sources = new Map()
-if (images.length) {
+if (images.length || checkpoint) {
   const { createCanvas, loadImage } = await import('@napi-rs/canvas')
   const { imageSize } = await import('image-size')
   globalThis.HTMLCanvasElement = createCanvas(1, 1).constructor
@@ -34,7 +36,18 @@ if (images.length) {
 const cache = new Map()
 await renderGraph({
   entries, sources, cache, signal: new AbortController().signal,
-  runner: { checkpoint: () => '' }, allowGeneration: true,
+  allowGeneration: true, note() {},
+  runner: {
+    checkpoint: () => checkpoint, mode: () => 'comfyui', localSize: () => localEdge(checkpoint),
+    async local({ signal, ...request }) {
+      signal.throwIfAborted()
+      const pending = once(parentPort, 'message')
+      parentPort.postMessage({ local: request })
+      const [result] = await pending
+      const { loadImage } = await import('@napi-rs/canvas')
+      return loadImage(Buffer.from(result.split(',')[1], 'base64'))
+    },
+  },
 })
 parentPort.postMessage(outputs.map(({ id, key, label }) => {
   const value = cache.get(id).value

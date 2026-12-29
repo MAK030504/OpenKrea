@@ -26,6 +26,7 @@ function setup(t) {
   const apps = installPublish(app, db, {
     session: c => people[c.req.header('test-user')],
     billing: {
+      quote: (me, model) => assert.equal(model, 'local:comfyui'),
       reserve: (me, model) => { ledger.push([me.userId, model]); return 'r' },
       settle: (id, state) => ledger.push([id, state]),
     },
@@ -121,4 +122,51 @@ test('only reviewed steps run, with a real PNG input and downloadable output', a
   assert.equal(outputs[0].kind, 'image')
   const size = imageSize(Buffer.from(outputs[0].value.split(',')[1], 'base64'))
   assert.deepEqual([size.type, size.width, size.height], ['png', 1024, 1024])
+})
+
+test('an image-model form pins the installed model and rejects anonymous grants', async t => {
+  const { request, apps, people, ledger } = setup(t)
+  const checkpoint = 'study.safetensors'
+  const canvas = createCanvas(48, 48)
+  canvas.getContext('2d').fillRect(0, 0, 48, 48)
+  let submits = 0
+  // Intercept the adapter before any local discovery. No model or server is started.
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const path = new URL(url).pathname
+    if (path === '/system_stats') return Response.json({ devices: [] })
+    if (path === '/object_info/CheckpointLoaderSimple') return Response.json({
+      CheckpointLoaderSimple: { input: { required: { ckpt_name: [[checkpoint]] } } },
+    })
+    if (path.startsWith('/object_info/')) return Response.json({})
+    if (path === '/prompt') {
+      submits++
+      const { prompt } = JSON.parse(init.body)
+      assert.equal(prompt[1].inputs.ckpt_name, checkpoint)
+      assert.equal(prompt[2].inputs.text, 'Copper bell')
+      return Response.json({ prompt_id: 'sample' })
+    }
+    if (path === '/history/sample') return Response.json({
+      sample: { outputs: { 7: { images: [{ filename: 'result.png' }] } } },
+    })
+    if (path === '/view') return new Response(canvas.toBuffer('image/png'), { headers: { 'content-type': 'image/png' } })
+    throw Error('Unexpected model request')
+  })
+  const entries = [
+    { id: 1, type: 'generate', seed: 7, value: 'Flower', x: 0, y: 1, parents: [] },
+    { id: 2, type: 'output', x: 2, y: 3, parents: [[1]] },
+  ]
+  const data = { entries, id: 'study', version: 1, name: 'Study' }
+  assert.equal((await request('', data)).status, 400)
+  assert.equal((await request('', { ...data, checkpoint: 'unknown' })).status, 409)
+  const { id } = await (await request('', { ...data, checkpoint })).json()
+  assert.equal((await request('/access/' + id, { access: 'link' })).status, 400)
+  await request('/access/' + id, { access: 'workspace' })
+  const form = apps.appInfo(people.b, id)
+  assert.equal(form.localImage, true)
+  assert.ok(!JSON.stringify(form).includes(checkpoint))
+  assert.equal(submits, 0)
+  const { outputs } = await apps.run(people.b, id, { field1: 'Copper bell' })
+  assert.equal(outputs[0].kind, 'image')
+  assert.equal(submits, 1)
+  assert.deepEqual(ledger[1], ['b', 'local:comfyui'])
 })

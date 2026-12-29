@@ -47,3 +47,6 @@
 }
 .publishPanel summary { cursor: pointer; }
 .publishPanel details > :is(div, p) { margin-top: 10px; }
+.publishPanel [hidden] { display: none; }
+.publishPanel [data-model] { display: grid; gap: 10px; }
+.publishPanel [data-model][hidden] { display: none; }

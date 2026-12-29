@@ -1,6 +1,8 @@
 import { get } from 'idb-keyval'
 import { releaseKey, starterGraph, portableGraph } from './pipeline.js'
 import { portableForm } from './app-schema.js'
+import { publishable } from './publish-options.js'
+import { localModels } from './model-choice.js'
 import './publish.css'
 
 const example = { name: 'Blue print', id: 'example-print', entries: starterGraph, version: 1 }
@@ -13,9 +15,17 @@ export async function publish({ root, api, signal, db, openTool }) {
     <p>Let people run a saved form without seeing your workflow.</p>
     <section class="publishBox">
       <label>App version<select aria-label="App to host"></select></label>
-      <p>Hosting sends this version’s workflow and defaults to your workspace server. It starts private. Uploaded files stay on your device.</p>
+      <section data-model hidden>
+        <p>This version needs the workspace computer’s image model. Only signed-in members can run it.</p>
+        <button data-load>Find installed models</button>
+        <label hidden>Image model<select aria-label="Workspace image model"></select></label>
+        <details hidden><summary>Advanced · Model files</summary><ul></ul></details>
+        <a href="#workspace?tab=billing">Workspace model setup</a>
+      </section>
+      <p data-unsupported hidden>This version uses steps that can only run in <a href="#apps">Apps</a>.</p>
+      <p>Hosting sends this version’s workflow and defaults to your workspace server. It starts private. Input files are sent only when someone runs the form.</p>
       <div><button class="primary" data-host>Host privately</button><button data-open>Edit a copy</button><a href="#apps">Import an app</a></div>
-      <small>Use text and picture effects. Model, video, audio and 3D jobs run in the studio.</small>
+      <small>Host text, picture effects and local image generation. Use the studio for other tools.</small>
     </section>
     <p role="status" aria-live="polite"></p>
     <h3>Hosted versions</h3><div class="publishedList"></div>`
@@ -46,9 +56,41 @@ export async function publish({ root, api, signal, db, openTool }) {
       } finally {
         panel.setAttribute('aria-busy', 'false')
         button.disabled = false
+        updateChoice()
       }
     }
   }
+
+  const model = panel.querySelector('[data-model]')
+  const picker = model.querySelector('select')
+  const host = panel.querySelector('[data-host]')
+  function updateChoice() {
+    const { entries } = chosen()
+    const unsupported = entries.some(n => !publishable.has(n.type))
+    panel.querySelector('[data-unsupported]').hidden = !unsupported
+    model.hidden = unsupported || !entries.some(n => n.type === 'generate' || n.type === 'redraw')
+    host.disabled = unsupported || (!model.hidden && !picker.value)
+  }
+  picker.onchange = select.onchange = updateChoice
+  updateChoice()
+  task(model.querySelector('button'), async () => {
+    const { models } = await api('/publish/models')
+    picker.replaceChildren(new Option('Choose a model', ''))
+    picker.parentElement.hidden = !models.length
+    model.querySelector('details').hidden = !models.length
+    const names = model.querySelector('ul')
+    names.replaceChildren()
+    models.forEach((file, index) => {
+      const known = localModels.find(item => item.file === file)
+      const name = known ? known.name + ' · ' + known.license : 'Custom model ' + (index + 1)
+      picker.add(new Option(name, file))
+      const item = document.createElement('li')
+      item.textContent = name + ' · ' + file
+      names.append(item)
+    })
+    if (!models.length) status.textContent = 'No image models found. Check workspace model setup.'
+    updateChoice()
+  })
 
   function showLinks(where, row, token) {
     const url = new URL('/api/publish/embed/' + encodeURIComponent(row.id), location.origin)
@@ -118,7 +160,9 @@ export async function publish({ root, api, signal, db, openTool }) {
       article.append(current)
       const access = document.createElement('select')
       access.setAttribute('aria-label', 'Who can run ' + title.textContent)
-      for (const [value, label] of Object.entries(accessNames)) access.add(new Option(label, value))
+      for (const [value, label] of Object.entries(accessNames)) {
+        if (value !== 'link' || !row.localImage) access.add(new Option(label, value))
+      }
       access.value = row.access
       const controls = document.createElement('div')
       const change = document.createElement('button')
@@ -159,11 +203,12 @@ export async function publish({ root, api, signal, db, openTool }) {
     const { name, entries, form } = chosen()
     openTool('graph', { name: name + ' copy', entries, form })
   }
-  task(panel.querySelector('[data-host]'), async () => {
+  task(host, async () => {
     const row = chosen()
     const entries = portableGraph(row.entries)
     await api('/publish', {
       name: row.name, id: row.id, projectId: row.projectId, version: row.version,
+      checkpoint: model.hidden ? undefined : picker.value,
       entries, form: portableForm(entries, row.form, { strict: true }),
     })
     await show()

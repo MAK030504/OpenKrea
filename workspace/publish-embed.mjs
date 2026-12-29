@@ -65,6 +65,8 @@ async function viewer() {
   try {
     const app = await request('form')
     document.querySelector('h1').textContent = document.title = app.name + ' · v' + app.version
+    if (app.localImage) document.getElementById('intro').textContent =
+      'This version uses the workspace computer’s image model. Your inputs go to the workspace server.'
     for (const field of app.fields) {
       if (field.kind === 'output') continue
       const label = add(inputs, 'label')

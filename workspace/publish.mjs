@@ -1,17 +1,16 @@
-// The hosted form executes only the studio's reviewed, on-device text and
-// picture operations. A release stores settings, never input media or keys.
+// Reuse the studio's reviewed text, picture and local image operations.
+// A release stores settings, never input media or keys.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
 import { HTTPException } from 'hono/http-exception'
+import { comfyOrigin, readImage } from '../runtime/transport.mjs'
 import { photos } from '../src/photos.js'
 import { portableGraph } from '../src/tools/pipeline.js'
 import { formSchema, validateField } from '../src/tools/app-schema.js'
 import { embed } from './publish-embed.mjs'
 
-const allowed = new Set([
-  'text', 'split', 'join', 'textOut', 'input', 'output', 'caption', 'overlay', 'mask',
-  'resize', 'cutout', 'print', 'blend', 'tone', 'blur', 'saturation', 'invert',
-])
+import { publishable } from '../src/tools/publish-options.js'
+
 const digest = token => createHash('sha256').update(token).digest('hex')
 const fail = (status, message) => { throw new HTTPException(status, { message }) }
 const denied = () => fail(404, 'This form is private or the link has expired. Ask the publisher for access.')
@@ -38,25 +37,31 @@ function snapshot(data) {
   } catch {
     fail(400, 'Check the app inputs and connections in the editor, then save another version.')
   }
-  if (entries.some(n => !allowed.has(n.type)))
-    fail(400, 'Use text and picture effects only. Run model, 3D, video or audio steps in the studio.')
+  if (entries.some(n => !publishable.has(n.type)))
+    fail(400, 'Use text, picture effects or local image generation. Other tools run in the studio.')
   if (fields.filter(f => f.kind === 'output' && f.visible).length > 4)
     fail(400, 'Show up to four results in your form.')
-  return { project, name: name.trim(), version, body: JSON.stringify({ entries, fields }) }
+  let checkpoint
+  if (entries.some(n => n.type === 'generate' || n.type === 'redraw')) {
+    if (typeof data.checkpoint !== 'string' || !data.checkpoint || data.checkpoint.length > 512)
+      fail(400, 'Choose an installed image model before hosting this version.')
+    checkpoint = data.checkpoint
+  }
+  return { project, name: name.trim(), version, checkpoint, body: JSON.stringify({ entries, fields, checkpoint }) }
 }
 
 function unpack(row) {
-  const { entries, fields } = JSON.parse(row.body)
+  const { entries, fields, checkpoint } = JSON.parse(row.body)
   let visible = 0
   // No port IDs, hidden defaults, graph properties or source keys cross this boundary.
   for (const f of fields) if (f.visible) f.publicKey = 'field' + (++visible)
-  return { entries, fields }
+  return { entries, fields, checkpoint }
 }
 
 function description(row) {
-  const { fields } = unpack(row)
+  const { fields, checkpoint } = unpack(row)
   return {
-    id: row.id, name: row.name, version: row.version,
+    id: row.id, name: row.name, version: row.version, localImage: !!checkpoint,
     fields: fields.filter(f => f.visible).map(f => ({
       key: f.publicKey, kind: f.kind, label: f.label, description: f.description,
       ...(f.kind === 'output' ? {} : {
@@ -69,7 +74,7 @@ function description(row) {
 }
 
 function bind(row, values) {
-  const { entries, fields } = unpack(row)
+  const { entries, fields, checkpoint } = unpack(row)
   if (!values || typeof values !== 'object' || Array.isArray(values))
     fail(400, 'Provide form values.')
   const images = [], outputs = []
@@ -98,21 +103,23 @@ function bind(row, values) {
     }
   }
   if (extra.size) fail(400, 'Send only the fields shown in this form.')
-  return { entries, images, outputs }
+  return { entries, images, outputs, checkpoint }
 }
 
-function render(data, signal) {
+function render(data, signal, generate) {
   signal?.throwIfAborted()
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./publish-worker.mjs', import.meta.url), {
       workerData: data, resourceLimits: { maxOldGenerationSizeMb: 128 },
     })
     let finished = false
-    const timeout = setTimeout(() => finish(new Error('Timeout')), 30000)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => finish(new Error('Timeout')), data.checkpoint ? 900000 : 30000)
     const cancel = () => finish(signal.reason)
     function finish(error, value) {
       if (finished) return
       finished = true
+      controller.abort()
       clearTimeout(timeout)
       signal?.removeEventListener('abort', cancel)
       worker.removeAllListeners('message')
@@ -121,7 +128,16 @@ function render(data, signal) {
       else resolve(value)
     }
     signal?.addEventListener('abort', cancel, { once: true })
-    worker.once('message', data => finish(null, data))
+    worker.on('message', async message => {
+      if (Array.isArray(message)) return finish(null, message)
+      if (!data.checkpoint || !message.local) return finish(new Error('Unexpected step'))
+      try {
+        const image = await generate(message.local, controller.signal)
+        if (!finished) worker.postMessage(image)
+      } catch (error) {
+        finish(error)
+      }
+    })
     worker.once('error', finish)
     worker.once('exit', () => finish(new Error('Worker ended')))
   })
@@ -162,6 +178,18 @@ export function installPublish(app, db, auth) {
     return row
   }
 
+  const localService = async actor => {
+    auth.billing.quote(actor, 'local:comfyui')
+    const { default: adapter } = await import('../runtime/adapters/comfyui.mjs')
+    const { models } = await adapter.inventory()
+    return { adapter, models }
+  }
+  async function checkModel(actor, checkpoint) {
+    const { adapter, models } = await localService(actor)
+    if (!models.includes(checkpoint)) fail(409, 'Open the workspace image service and check the installed model.')
+    return adapter
+  }
+
   let busy = false
   async function run(me, id, fields, signal, token, recheck) {
     const row = authorize(me, id, token)
@@ -171,7 +199,23 @@ export function installPublish(app, db, auth) {
     const receipt = auth.billing.reserve(actor, 'workspace-app', 1)
     busy = true
     try {
-      const outputs = await render(data, signal)
+      const outputs = await render(data, signal, async (request, jobSignal) => {
+        if (token !== undefined) denied()
+        const adapter = await checkModel(actor, data.checkpoint)
+        jobSignal.throwIfAborted()
+        authorize(recheck ? recheck() : me, id)
+        const imageReceipt = auth.billing.reserve(actor, 'local:comfyui', 1)
+        try {
+          const url = await adapter.generate({ ...request, model: data.checkpoint }, 1500, jobSignal)
+          const result = await readImage(url, comfyOrigin)
+          jobSignal.throwIfAborted()
+          auth.billing.settle(imageReceipt, 'completed')
+          return result
+        } catch {
+          auth.billing.settle(imageReceipt, jobSignal.aborted ? 'cancelled' : 'failed')
+          fail(422, 'Image generation stopped. Check the workspace image service and try again.')
+        }
+      })
       authorize(recheck ? recheck() : me, id, token)
       auth.billing.settle(receipt, 'completed')
       return { outputs }
@@ -185,9 +229,16 @@ export function installPublish(app, db, auth) {
     }
   }
 
+  app.get('/publish/models', async c => {
+    const { models } = await localService(auth.session(c))
+    auth.session(c)
+    return c.json({ models })
+  })
+
   app.get('/publish', c => {
     const me = auth.session(c)
-    const mine = db.prepare(`SELECT id,name,version,access,created FROM published_apps
+    const mine = db.prepare(`SELECT id,name,version,access,created,
+      json_type(body, '$.checkpoint') IS NOT NULL AS localImage FROM published_apps
       WHERE workspace=? AND owner=? ORDER BY created DESC`).all(me.workspace, me.userId)
     const owned = new Set(mine.map(row => row.id))
     return c.json({ mine, shared: list(me).filter(row => !owned.has(row.id)) })
@@ -196,7 +247,11 @@ export function installPublish(app, db, auth) {
   app.post('/publish', async c => {
     const data = await read(c)
     const me = auth.session(c)
-    const { project, name, version, body } = snapshot(data)
+    const { project, name, version, body, checkpoint } = snapshot(data)
+    if (checkpoint) {
+      await checkModel(me, checkpoint)
+      auth.session(c)
+    }
     const id = randomUUID()
     const result = db.prepare(`INSERT INTO published_apps
       (id,workspace,owner,project,version,name,body,created) VALUES(?,?,?,?,?,?,?,?)
@@ -210,6 +265,8 @@ export function installPublish(app, db, auth) {
     const { access } = await read(c)
     const me = auth.session(c)
     if (!['private', 'workspace', 'link'].includes(access)) fail(400, 'Choose who can run this form.')
+    if (access === 'link' && unpack(authorize(me, c.req.param('id'))).checkpoint)
+      fail(400, 'Only signed-in members can run a model on the workspace computer.')
     const token = access === 'link' ? randomBytes(32).toString('base64url') : undefined
     const result = db.prepare(`UPDATE published_apps SET access=?, grantHash=?
       WHERE id=? AND workspace=? AND owner=?`).run(access, token ? digest(token) : null,
