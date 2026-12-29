@@ -11,6 +11,7 @@ export const abilities = {
   print: 'Apply a print effect',
   caption: 'Add text to a picture',
   cutout: 'Cut out a subject',
+  motion: 'Animate a camera move',
   schedule: 'Schedule a local draft',
 }
 export const starters = [

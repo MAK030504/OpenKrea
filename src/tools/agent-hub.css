@@ -109,3 +109,6 @@
   #agentHub nav button { padding: 6px 9px; font-size: 12px }
   #agentHub input, #agentHub textarea { font-size: 16px }
 }
+#agentHub video { width: 100%; max-height: 42dvh }
+#agentHub .agentLine input[type=checkbox] { width: 18px; height: 18px; accent-color: #70d9ae }
+#agentHub .agentLine small { margin-inline-start: auto }

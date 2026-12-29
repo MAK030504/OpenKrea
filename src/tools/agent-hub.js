@@ -110,6 +110,10 @@ export async function assistantHub(ctx) {
     host.replaceChildren()
     say('')
     const current = { ...ui, signal: stop }
+    if (name === 'Plan') {
+      const { planPanel } = await import('./agent-plan.js')
+      if (!stop.aborted) await planPanel(current)
+    }
     if (name === 'Context') contextPanel(current)
     if (name === 'Bots') botPanel(current)
     if (name === 'Projects') projectPanel(current)
@@ -120,14 +124,14 @@ export async function assistantHub(ctx) {
     if (!dialog.open) dialog.showModal()
     return show(tab)
   }
-  for (const name of ['Context', 'Bots', 'Projects', 'Routines'])
+  for (const name of ['Plan', 'Context', 'Bots', 'Projects', 'Routines'])
     button(nav, name, () => show(name))
   dialog.querySelector('[data-close]').onclick = () => dialog.close()
   dialog.onclose = () => {
     pane?.abort()
     if (location.hash === '#bots') history.replaceState(null, '', '#agent')
   }
-  $('agentHubOpen').onclick = protect(() => open('Context'))
+  $('agentHubOpen').onclick = protect(() => open('Plan'))
   marker.onclick = protect(() => open('Context'))
   $('agentBots').onclick = protect(() => open('Bots'))
   signal.addEventListener('abort', () => { pane?.abort(); dialog.remove() }, { once: true })

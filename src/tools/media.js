@@ -254,6 +254,7 @@ export async function agent({
   keep,
   save,
   openAsset,
+  openVideo,
   storeFiles,
   allFiles,
 }) {
@@ -419,7 +420,7 @@ export async function agent({
   }
   const { assistantHub } = await import('./agent-hub.js')
   if (signal.aborted) return
-  const hub = await assistantHub({ $, screen, signal, db, runner, save, keep, openAsset, openTool, storeFiles, allFiles,
+  const hub = await assistantHub({ $, screen, signal, db, runner, save, keep, openAsset, openVideo, openTool, storeFiles, allFiles,
     toast, brief, inputs, currentDraft: () => history.at(-1)?.content || '' })
   if (signal.aborted) return
   draw()
