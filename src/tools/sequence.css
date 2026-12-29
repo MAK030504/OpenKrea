@@ -227,3 +227,35 @@
     flex: 0 0 100%;
   }
 }
+.seqPanel {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #19191d;
+  font-size: 13px;
+  & summary { cursor: pointer; }
+  & summary span, & small, & p { color: #babcc2; line-height: 1.5; }
+  & .seqTools, & label, & small { margin-top: 10px; }
+  & label, & small { display: block; }
+  & input:not([type=color]), & select { flex: 1 1 138px; max-width: 100%; }
+  & textarea {
+    display: block;
+    width: 100%;
+    resize: vertical;
+    margin-top: 6px;
+    background: #27282b;
+    border-radius: 10px;
+    border: 1px solid #353538;
+    padding: 8px;
+    color: inherit;
+    font: inherit;
+  }
+  & [data-photos] > div {
+    display: grid;
+    gap: 3px;
+    & button { font-size: 12px; padding: 4px; }
+    & img { width: 84px; height: 55px; object-fit: cover; border-radius: 6px; }
+    &:first-child button:first-child { border-color: #afb4fe; }
+  }
+  & [data-pinned] button { overflow-wrap: anywhere; max-width: 100%; }
+}

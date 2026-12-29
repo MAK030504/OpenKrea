@@ -2,6 +2,8 @@ import { get, set, update } from 'idb-keyval'
 import { loadImage } from './references.js'
 import { cameras, shot, drawSequence, dimensions, encodeSequence, locate } from './shot-render.js'
 import { sequenceAudio } from './sequence-audio.js'
+import { sequenceElements, shotDirections } from './sequence-elements.js'
+import { sceneHistory } from './scene-history.js'
 import './sequence.css'
 const project = 'video-sequence-v1'
 const options = (items) => items.map((item) => '<option>' + item + '</option>').join('')
@@ -56,7 +58,7 @@ export async function sequence({
     return openTool('video')
   }
   screen.innerHTML = `<div class="sequence">
-    <div class="seqTools"><button data-back>← Video</button><input aria-label="Sequence name" maxlength="60"><button data-store>Save project</button>
+    <div class="seqTools"><button data-back>← Video</button><input aria-label="Sequence name" maxlength="60"><button data-undo>Undo</button><button data-redo>Redo</button><button data-store>Save project</button>
       <select aria-label="Frame ratio">${options(['16:9', '9:16', '1:1'])}</select>
       <select aria-label="Resolution"><option value="360">360p</option><option value="720">720p</option><option value="1080">1080p</option></select>
       <select aria-label="Format"><option value="webm">WebM</option><option value="mp4">MP4</option></select>
@@ -67,6 +69,7 @@ export async function sequence({
       <div class="seqTransport"><button data-play>Play</button><input aria-label="Sequence time" type="range" min="0" step="0.01"><output></output><button data-still>Save frame</button></div>
       <div class="seqStrip" aria-label="Shots"></div>
       <div class="seqTools"><button data-add>+ Add shot</button><button data-upload>Upload</button><button data-duplicate>Duplicate</button><button data-earlier>Earlier</button><button data-later>Later</button><button data-delete>Remove</button></div>
+      <details class="seqPanel" data-elements></details>
       <details class="seqSound"></details>
      </div>
      <section class="seqProps">
@@ -103,7 +106,17 @@ export async function sequence({
     end = 0,
     raf,
     job,
-    result
+    result,
+    history
+  const record = () => history?.remember()
+  const elements = await sequenceElements({
+    host: btn('elements'), current, db, assets, upload, signal, toast, record,
+    replace: (src) => pick((apply) => apply(src), true),
+  }).catch(() => {
+    if (!signal.aborted) btn('elements').textContent = 'Scene references unavailable. Check browser storage.'
+    return () => {}
+  })
+  if (signal.aborted) return
   const audio = sequenceAudio({
     host: $('.seqSound'),
     data,
@@ -137,6 +150,7 @@ export async function sequence({
   }
   function tick(t, isolated = false) {
     seek.value = t
+    data.cursor = { selected, end, time: t, isolated }
     audio.position((1000 * t) / total())
     $('.seqTransport output').textContent = t.toFixed(1) + ' / ' + total() + ' s'
     const i = isolated ? selected : locate(shots, t).index
@@ -177,6 +191,7 @@ export async function sequence({
   const cameraIndex = (i) => (i === 0 ? end : 1 + i + end * 2)
   function selectShot(i) {
     selected = i
+    elements()
     end = 0
     stop()
     $('.seqProps h2').textContent = 'Shot ' + (i + 1) + ' of ' + shots.length
@@ -199,7 +214,7 @@ export async function sequence({
       const b = document.createElement('button')
       b.innerHTML = '<img alt=""><span>' + (index + 1) + ' · ' + s.seconds + ' s</span>'
       b.firstElementChild.src = s.src
-      b.onclick = () => selectShot(index)
+      b.onclick = () => { selectShot(index); history.cursor() }
       strip.append(b)
     })
     selectShot(i)
@@ -211,6 +226,7 @@ export async function sequence({
   name.value = data.name
   name.oninput = () => {
     data.name = name.value
+    record()
   }
   for (const [i, el] of [...toolbar.querySelectorAll('select')].entries()) {
     const key = ['ratio', 'edge', 'format'][i]
@@ -218,6 +234,7 @@ export async function sequence({
     el.onchange = () => {
       data[key] = i === 1 ? +el.value : el.value
       refresh(selected)
+      record()
     }
   }
   ends.forEach(
@@ -227,6 +244,7 @@ export async function sequence({
         end = i
         camera()
         tick(offset() + end * current().seconds, true)
+        history.cursor()
       }),
   )
   ranges.forEach(
@@ -234,6 +252,7 @@ export async function sequence({
       (r.oninput = () => {
         current().camera[cameraIndex(i)] = +r.value
         current().move = 'Custom'
+        record()
         change()
         camera()
         tick(offset() + end * current().seconds, true)
@@ -246,6 +265,7 @@ export async function sequence({
     change()
     camera()
     tick(offset() + current().seconds / 2, true)
+    record()
   }
   btn('reset').onclick = () => {
     btn('move').value = 'Still'
@@ -254,28 +274,34 @@ export async function sequence({
   btn('time').onchange = () => {
     current().seconds = +btn('time').value
     refresh(selected)
+    record()
   }
   btn('join').onchange = () => {
     current().transition = btn('join').value
     change()
     tick(offset() + current().seconds - 0.25)
+    record()
   }
   btn('caption').oninput = () => {
     current().caption = btn('caption').value
     change()
     tick(offset())
+    record()
   }
   btn('duplicate').onclick = () => {
     shots.splice(selected + 1, 0, structuredClone(current()))
     refresh(selected + 1)
+    record()
   }
   btn('delete').onclick = () => {
     shots.splice(selected, 1)
     refresh(Math.min(shots.length - 1, selected))
+    record()
   }
   function move(by) {
     shots.splice(selected + by, 0, shots.splice(selected, 1)[0])
     refresh(selected + by)
+    record()
   }
   btn('earlier').onclick = () => move(-1)
   btn('later').onclick = () => move(1)
@@ -289,6 +315,7 @@ export async function sequence({
         if (replace) current().src = src
         else if (shots.length < 16) shots.push(shot(src))
         refresh(replace ? selected : shots.length - 1)
+        record()
       } catch {
         toast('Could not open image.')
       }
@@ -322,6 +349,7 @@ export async function sequence({
   seek.oninput = () => {
     stop()
     tick(+seek.value)
+    history.cursor()
   }
   btn('back').onclick = () => openTool('video')
   btn('store').onclick = async () => {
@@ -338,12 +366,15 @@ export async function sequence({
   }
   btn('wan').onclick = () => {
     const s = current()
+    const prompt = [s.caption, shotDirections(s), s.move === 'Custom' ? '' : s.move + ' camera']
+      .filter(Boolean).join(', ')
+    if (prompt.length > 2000) return note('Shorten the directions or guidelines to 2,000 characters.')
     openTool('animate', {
       frame: s.src,
       compose: true,
       ratio: data.ratio,
       seconds: s.seconds,
-      prompt: [s.caption, s.move === 'Custom' ? '' : s.move + ' camera'].filter(Boolean).join(', '),
+      prompt,
     })
   }
   btn('render').onclick = async () => {
@@ -408,5 +439,29 @@ export async function sequence({
     },
     { once: true },
   )
-  refresh(0)
+  function resume(cursor) {
+    refresh(Math.min(cursor?.selected || 0, shots.length - 1))
+    if (!cursor) return
+    end = cursor.end
+    camera()
+    tick(cursor.time, cursor.isolated)
+  }
+  resume(data.cursor)
+  history = sceneHistory({
+    signal,
+    undo: btn('undo'),
+    redo: btn('redo'),
+    read: () => ({
+      ...data, tracks: undefined,
+      shots: shots.map((s) => ({ ...s, camera: [...s.camera] })),
+    }),
+    restore(saved) {
+      const { name: title, ratio, edge, format } = saved
+      Object.assign(data, { name: title, ratio, edge, format })
+      name.value = title
+      toolbar.querySelectorAll('select').forEach((el, i) => (el.value = [ratio, edge, format][i]))
+      shots.splice(0, shots.length, ...saved.shots.map((s) => ({ ...s, camera: [...s.camera] })))
+      resume(saved.cursor)
+    },
+  })
 }
