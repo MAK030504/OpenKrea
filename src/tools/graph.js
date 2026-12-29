@@ -421,9 +421,17 @@ export async function graph({
   const mediaPicker = document.createElement('dialog')
   mediaPicker.className = 'graphMediaPicker'
   mediaPicker.setAttribute('aria-label', 'Media nodes')
-  mediaPicker.innerHTML =
-    '<div class="row"><b>Media steps</b><button>Close</button></div><p>Connect matching ports. First use may download 124 MB for Speech or 4.6 MB for Find subject. Set up Wan in Video. Choose Run graph to start.</p><section></section>'
+  mediaPicker.innerHTML = `<div class="row"><b>Media steps</b><button>Close</button></div>
+    <p>Connect matching colors, then choose Run graph.</p>
+    <div class="row"><strong>Paid · Requires a fal key</strong><button data-provider>Model setup</button></div>
+    <section data-paid aria-label="Paid steps"></section>
+    <p>On this device · First use may download 124 MB for Speech, 367 MB for Local writer or 4.6 MB for Find subject. Set up Wan in Video.</p>
+    <section data-local aria-label="On this device"></section>`
   mediaPicker.querySelector('button').onclick = () => mediaPicker.close()
+  mediaPicker.querySelector('[data-provider]').onclick = () => {
+    mediaPicker.close()
+    runner.pair('fal')
+  }
   screen.append(mediaPicker)
   const mediaButton = document.createElement('button')
   mediaButton.textContent = '+ Media'
@@ -436,7 +444,7 @@ export async function graph({
       create(type)
     }
     const container = Object.hasOwn(mediaNodes, type)
-      ? mediaPicker.querySelector('section')
+      ? mediaPicker.querySelector(spec.paid ? '[data-paid]' : '[data-local]')
       : $('.graphTools')
     container.append(button)
   }
@@ -607,7 +615,7 @@ export async function graph({
       projectId = record.id || crypto.randomUUID()
       const { sharedId, sharedRevision, sharedWorkspace } = record
       shared = sharedId ? { sharedId, sharedRevision, sharedWorkspace } : {}
-      title.value = record.name || 'Untitled workflow'
+      title.value = (record.name || 'Untitled workflow').slice(0, title.maxLength)
       open(entries, record.layout, form, projectView(record.view), media)
       if (file) toast('Project opened as a new copy. Save it to keep it here.')
     } catch (e) {

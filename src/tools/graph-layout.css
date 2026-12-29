@@ -141,3 +141,12 @@
 .graphArchive .row {
   flex-wrap: wrap;
 }
+.graphMediaPicker [data-paid] {
+  margin-top: 8px;
+}
+.graphMediaPicker .row:has([data-provider]) {
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #ffca7b;
+  font-size: 14px;
+}

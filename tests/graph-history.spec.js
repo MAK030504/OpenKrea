@@ -110,3 +110,20 @@ test('mobile projects preserve a recording and reject damaged files without repl
   await expect(audio).toHaveJSProperty('duration', 1)
   await expect(action(page, 'Run graph')).toBeInViewport()
 })
+
+test('Media separates paid steps and opens fal setup without submitting a job', async ({ page }) => {
+  const submissions = []
+  await page.route('http://127.0.0.1:8789/**', route => {
+    submissions.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('./#graph?blank=1')
+  await action(page, '+ Media').click()
+  const picker = page.getByRole('dialog', { name: 'Media nodes' })
+  await expect(picker).toContainText('Paid · Requires a fal key')
+  await expect(picker.locator('[data-paid] button')).toHaveText(['+ Reference edit', '+ Lip sync', '+ Motion transfer'])
+  await action(picker, 'Model setup').click()
+  await expect(page.locator('#provider')).toHaveValue('fal')
+  await expect(page.locator('.drawflow-node')).toHaveCount(0)
+  expect(submissions).toEqual([])
+})

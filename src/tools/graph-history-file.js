@@ -24,9 +24,12 @@ export function draftEntries(entries) {
         parents.some(p => !Array.isArray(p) || p.length > 1)) invalid()
     ids.set(id, type)
     const result = { id, type, x, y, parents }
-    if (typeof entry.value === 'string' && entry.value.length <= 1200 &&
-        /<(textarea|input|select)/.test(modules[type].fields) &&
-        !['clip', 'recording'].includes(type)) result.value = entry.value
+    if (modules[type].paid && !modules[type].choices.includes(entry.value)) invalid()
+    if (entry.value != null && /<(textarea|input|select)/.test(modules[type].fields) &&
+        !['clip', 'recording'].includes(type)) {
+      if (typeof entry.value !== 'string' || entry.value.length > 1200) invalid()
+      result.value = entry.value
+    }
     if (type === 'hosted') {
       hostedLabel(entry.provider)
       result.provider = entry.provider
@@ -52,7 +55,7 @@ export function draftEntries(entries) {
 // only configured fields, without creating invalid empty defaults on save.
 export function draftForm(entries, form) {
   if (form === undefined) return
-  if (!Array.isArray(form)) invalid()
+  if (!Array.isArray(form) || form.length > 128 || form.some(f => !f || typeof f !== 'object')) invalid()
   const extra = { id: -1, type: 'output' }
   const key = f => [f.id, f.type, f.key].join('/')
   const configured = new Set(form.map(key))
@@ -118,6 +121,7 @@ export async function readProject(file, signal) {
     const mime = saved.entries[i].media
     if (!mime && node.type !== 'input') continue
     const content = files['source-' + node.id]
+    seen.delete('source-' + node.id)
     if (!content || typeof mime !== 'string') invalid()
     const blob = new Blob([content], { type: mime })
     if (node.type === 'input' && mime === 'image/png') {
@@ -140,5 +144,6 @@ export async function readProject(file, signal) {
       node.sound = blob
     } else invalid()
   }
+  if (seen.size !== 1) invalid()
   return { name: saved.name, entries, form, layout: saved.layout, view: projectView(saved.view) }
 }

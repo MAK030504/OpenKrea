@@ -31,3 +31,12 @@ test('removing the only output keeps configured labels without inventing empty d
     description: 'Front page', required: true, initial: 'Unfinished' }
   assert.deepEqual(draftForm([text, { ...text, id: 9, value: '' }], [original]), [original])
 })
+
+test('paid snapshots preserve the chosen model but reject unlisted addresses and forged approvals', () => {
+  const edit = { id: 12, type: 'transfer', x: 45, y: 90, parents: [[], []],
+    value: 'fal-ai/kling-video/v3/pro/motion-control' }
+  assert.deepEqual(draftEntries([{ ...edit, confirmed: true, rights: true, requestId: 'other' }]), [edit])
+  assert.throws(() => draftEntries([{ ...edit, value: 'https://invalid' }]))
+  const nodes = [{ ...text, type: 'hosted', provider: 'unknown' }]
+  assert.throws(() => draftEntries(nodes))
+})
