@@ -1,0 +1,36 @@
+name: Refresh public model rates
+on:
+  schedule:
+    - cron: '27 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: refresh-model-rates
+
+jobs:
+  rates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: next
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Read public prices and refresh the model table
+        run: node rates/fetch-rates.mjs
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          base: next
+          branch: automation/model-rates
+          add-paths: |
+            rates/rates.json
+            README.md
+          commit-message: Refresh model rates from public provider pages
+          title: Update public model rates
+          body: Review the prices, billing units, model settings and source links before merging.
