@@ -107,7 +107,11 @@ try {
       trigger: project.trigger, steps: project.steps, rights: true, captions,
       source: encode(blob.type, Buffer.from(await blob.arrayBuffer())),
     })
-    await job('style', { prompt: project.trigger + ' a ceramic pitcher in afternoon light', path, scale: 1 })
+    const trainer = await readFile(join(root, 'train.id'), 'utf8')
+    await job('style', {
+      prompt: project.trigger + ' a ceramic pitcher in afternoon light', trainer, path, scale: 1,
+    })
+    console.log('Compare the pitcher in media-check/style.png with the style of the three originals.')
   } else {
     const source = encode('image/png', await input('object.png'))
     await job('mesh', { source, texture: 1024 })

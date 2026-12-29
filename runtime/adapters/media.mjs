@@ -1,4 +1,4 @@
-import { trainingTransfer, videoTraining } from './training.mjs'
+import { trainingTransfer, videoTraining, resultUrl } from './training.mjs'
 import { styleSettings } from './direct-controls.mjs'
 import { graphRate, graphQueue, oneSubmission } from './graph-fal.mjs'
 import { runContinuation, continuationEndpoints } from './continuation.mjs'
@@ -39,7 +39,9 @@ function buildInput(request) {
   )
     throw Error('Write a prompt of up to 2000 characters.')
   if (kind === 'train') {
-    if (rights !== true || !/^[a-z0-9_]{2,32}$/i.test(trigger || '') || ![500, 1000, 1500].includes(steps))
+    if (rights !== true || typeof trigger !== 'string' || !/^[a-z0-9_]{2,32}$/i.test(trigger) ||
+        ![500, 1000, 1500].includes(steps) ||
+        (request.captions !== undefined && typeof request.captions !== 'boolean'))
       throw Error('Check dataset rights, trigger and training steps.')
     return {
       images_data_url: dataFile(source, /^data:application\/zip;base64,UEs/),
@@ -103,6 +105,14 @@ export async function runMedia(request, client) {
   if (action === 'submit') {
     if (request.confirmed !== true) throw Error('Confirm provider charges before sending.')
     const input = buildInput(request)
+    // We also support manually supplied fal links. For jobs opened from
+    // training, bind the reviewed link to the original FLUX receipt first.
+    if (kind === 'style' && request.trainer !== undefined) {
+      if (!validRequestId(request.trainer)) throw Error('Reopen the completed FLUX training job.')
+      const { data } = await client.queue.result(endpoints.train, { requestId: request.trainer })
+      if (resultUrl(data?.diffusers_lora_file) !== input.loras[0].path)
+        throw Error('The weights do not match this training job. Check its result on fal.')
+    }
     const { request_id } = await client.queue.submit(endpoint, { input })
     if (!validRequestId(request_id)) throw Error('The request ID is missing. Check the fal queue before submitting again.')
     return { requestId: request_id }
@@ -119,6 +129,7 @@ export async function runMedia(request, client) {
   if (status !== 'COMPLETED')
     return { status, ...(status === 'IN_QUEUE' && Number.isInteger(queue_position) && { position: queue_position }) }
   const { data } = await client.queue.result(endpoint, params)
+  if (kind === 'style' && data.has_nsfw_concepts?.[0]) return { status: 'FAILED' }
   const output = {
     train: data.diffusers_lora_file,
     mesh: data.model_mesh,
@@ -137,6 +148,7 @@ export async function runMedia(request, client) {
     remove: data.image,
     style: data.images?.[0],
   }[kind]
+  if (kind === 'train' || kind === 'style') return { status, url: resultUrl(output) }
   if (!/^https:\/\//.test(output?.url)) throw Error('Result unavailable. Check the provider queue.')
   return { status, url: output.url }
 }
