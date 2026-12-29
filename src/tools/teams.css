@@ -1,0 +1,45 @@
+.teamManager {
+  max-width: 860px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.teamManager section {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  background: var(--panel);
+}
+.teamManager :is(p,h3,h4) { margin: 0 0 10px; }
+.teamManager p:empty { display: none; }
+.teamManager :is(p,small) { color: #b8bbc6; }
+.teamManager [role=status] { color: #f6c17b; }
+.teamManager :is(input,select,label,form) { min-width: 0; max-width: 100%; }
+.teamManager :is(.teamRow,.teamInvite,form) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.teamManager .teamRow {
+  align-items: center;
+  border-top: 1px solid var(--edge);
+  padding: 12px 0;
+}
+.teamManager :is(label,span) {
+  flex: 1 1 175px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.teamManager .teamRow span { font-size: 15px; min-width: 0; }
+.teamManager .teamRow label { flex-basis: 130px; }
+.teamManager .teamInvite:not(:empty) { margin: 12px 0; }
+.teamManager summary { padding: 10px 0; cursor: pointer; color: #91baff; }
+.teamManager button { white-space: normal; }
+@media (max-width: 600px) {
+  .teamManager label { flex-basis: 100%; }
+  .teamManager .teamRow span { flex-basis: 100%; }
+}
