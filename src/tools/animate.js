@@ -2,6 +2,7 @@ import { Upload } from 'lucide'
 import { photos } from '../photos.js'
 import { entryNav } from './asset-entry.js'
 import { localVideo } from './local-video.js'
+import { videoDraft } from './video-provider.js'
 import { drawSequence, shot } from './shot-render.js'
 import { loadImage } from './references.js'
 import './geometry.css'
@@ -34,18 +35,19 @@ export function animate(context) {
           <div class="motionTools">
             <button id="motionPick">Files</button>
             <select id="motionModel" aria-label="Video method">
-              <option value="local">Wan 2.1 · Local</option><option value="camera">Camera · Browser</option><option value="paid">Wan 2.2 · Paid</option>
+              <option value="imagineart">ImagineArt · Paid</option>
+              <option value="local" selected>Wan 2.1 · Local</option><option value="camera">Camera · Browser</option><option value="paid">Wan 2.2 · Paid</option>
             </select>
             <button id="motionAction"></button>
           </div>
         </div>
-        <p id="motionNote">Check the local video options to see how your picture guides the clip.</p>
+        <p id="motionNote"><span></span> <a href="#rates?kind=video" target="_blank" rel="noopener noreferrer">Compare rates ↗</a></p>
       </div>
     </div>
     <section class="entryTips">
       <h2>Make a clip from one picture</h2>
       <div><button id="pickAnimate">Choose from Files</button> <button id="useMotionExample">Use example photo</button><p>Use a PNG, JPEG or WebP. Try the camera buttons to see a three-second preview. Choose Camera to adjust the shot, add sound and export in Video.</p>
-      <p>Choose Wan to describe the action. Compatible local setups let you add timed pictures and sound. The paid option asks before your picture leaves this device.</p><button id="motionJobs">Review saved fal jobs ↗</button></div>
+      <p>Choose ImagineArt or Wan to describe the action. Compatible local setups let you add timed pictures and sound. Both paid options ask before your picture leaves this device.</p><button id="motionJobs">Review saved fal jobs ↗</button></div>
     </section>
   </div>`
   entryNav(screen.querySelector('.assetEntry'), ico)
@@ -104,15 +106,17 @@ export function animate(context) {
     $('useMotionExample').hidden = !!frame
     $('motionSource').textContent = !frame || photos.includes(frame) ? 'Example' : 'Image'
     action.textContent = frame
-      ? { local: 'Review local video', camera: 'Edit camera clip', paid: 'Review paid draft' }[
+      ? { imagineart: 'Open ImagineArt', local: 'Review local video', camera: 'Edit camera clip', paid: 'Review paid draft' }[
           method.value
         ]
       : 'Choose a photo'
-    $('motionNote').textContent = {
+    $('motionNote').firstElementChild.textContent = {
+      imagineart: 'Choose a model and review your picture and description. Sending needs a paid ImagineArt key.',
       local: 'Check the local video options to see how your picture guides the clip.',
       camera: 'Only the selected camera move is used. Choose Wan to use a description.',
       paid: 'Wan 2.2 needs your paid fal key. Review the picture and description before sending.',
     }[method.value]
+    $('motionNote').lastElementChild.hidden = !['paid', 'imagineart'].includes(method.value)
     for (const btn of motionButtons) btn.setAttribute('aria-pressed', btn.textContent === move)
   }
   for (const [i, btn] of motionButtons.entries())
@@ -162,6 +166,14 @@ export function animate(context) {
   $('motionJobs').onclick = () => openTool('animate', { compose: true })
   action.onclick = async () => {
     if (!frame) return upload(show)
+    if (method.value === 'imagineart') {
+      try {
+        openTool('imagineart', videoDraft('video', { source: frame, prompt: prompt.value }))
+      } catch (error) {
+        toast(error.message)
+      }
+      return
+    }
     if (method.value === 'camera') return openTool('video', { frames: [frame], move })
     if (method.value === 'paid')
       return openTool('animate', {

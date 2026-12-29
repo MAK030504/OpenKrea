@@ -2,6 +2,7 @@ import { get, set } from 'idb-keyval'
 import { sceneHistory } from './scene-history.js'
 import { directedJobs } from './directed-jobs.js'
 import { transferFields, bindTransfer } from './video-transfer.js'
+import { imagineChoice } from './video-provider.js'
 import { resolveStyle } from './style-access.js'
 import exampleSpeech from '../../docs/runs/speech/output.wav?url'
 import './directed-media.css'
@@ -50,7 +51,7 @@ export async function directedMedia(ctx) {
         <button type="button" data-example>${lip ? 'Try sample speech' : 'Use example directions'}</button>
       </div>
       ${picture ? pictureFields() : transferFields(id)}
-      <small>Drafts stay in this browser. Rendering uses your paid fal account. Review the files and settings before uploading.</small>
+      <small>Drafts stay in this browser. The request below uses your paid fal account. Review the files and settings before uploading.</small>
       <div class="row"><button type="button" id="pairMedia">Set up fal</button>
         <button type="submit" class="primary">Review paid request →</button></div>
     </form><output data-note role="status"></output>
@@ -59,6 +60,18 @@ export async function directedMedia(ctx) {
   const form = find('form')
   const field = name => form.elements.namedItem(name)
   const note = find('[data-note]')
+  if (lip) {
+    const choice = imagineChoice(ctx, 'avatar', 'ImagineArt · Talking portrait', () => {
+      const mode = field('speechMode').value
+      return {
+        source: mode === 'lipsync' ? undefined : field('photo').files[0],
+        audio: mode === 'portrait-script' ? undefined : field('audio').files[0],
+      }
+    })
+    const hint = document.createElement('small')
+    hint.textContent = 'ImagineArt uses a portrait and a recording. Choose them here or on the next screen. Sending needs an ImagineArt key. For a video or script, use fal below.'
+    find('.transferFields').before(choice, hint)
+  }
   const transfer = picture ? null : bindTransfer({ ...ctx, form })
   const submit = directedJobs(ctx, find('#mediaJobs'), transfer)
   const fail = error => { if (!signal.aborted) note.textContent = error.message || 'Try another file.' }

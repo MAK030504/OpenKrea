@@ -21,6 +21,7 @@ import { receiptId } from './provider-result.js'
 import { rateLabel } from './hosted-images.js'
 import { transferFields, bindTransfer } from './video-transfer.js'
 import { mountPaidDirection } from './video-direction.js'
+import { imagineChoice } from './video-provider.js'
 
 const modes = {
   'motion-transfer': ['Motion transfer', 'Kling 2.6 Pro · Motion control', 5],
@@ -141,6 +142,17 @@ export function media(ctx) {
   }
   $('pairMedia').onclick = () => runner.pair('fal')
   const field = (name) => form.elements.namedItem(name)
+  if (clip && !face) {
+    const choice = imagineChoice(ctx, 'video', 'Open in ImagineArt', () => ({
+      prompt: form.querySelector('textarea').value, source: image ? state.source : undefined,
+      ratio: field('ratio').value, seconds: (+field('frames').value - 1) / 16,
+    }))
+    form.prepend(choice)
+    const fal = form.querySelector('b')
+    fal.textContent = 'fal · ' + model
+    form.querySelector('small').textContent =
+      'Open ImagineArt with this draft or review a Wan request below. Each service needs its own paid key. Only confirmed requests send files and settings. Provider rates apply.'
+  }
   if (face) open()
   const transfer = face && bindTransfer({ id, form, signal, dataURL, toast, assets })
   if (prompt) {

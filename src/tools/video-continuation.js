@@ -1,6 +1,7 @@
 import { canFinish, planShots, shotRatios } from '../../runtime/adapters/shot-plan.mjs'
 import { lastPicture, endingVideo } from './video-ending.js'
 import { keepClip, listClips, shotHistory } from './shot-history.js'
+import { imagineChoice } from './video-provider.js'
 
 function shotList(root, first) {
   const list = root.querySelector('[data-shots]')
@@ -52,7 +53,14 @@ export function videoContinuation(context, { menu, prompt, result, draft, dialog
   const paid = document.createElement('button')
   paid.type = 'button'
   paid.textContent = 'Extend with fal · Paid'
-  result.querySelector('.row').append(local, paid)
+  const imagine = imagineChoice(context, 'video', 'Use last frame in ImagineArt', async () => {
+    const clip = draft.clip
+    if (!clip || draft.id || draft.sending) throw Error('Wait for the local clip to finish.')
+    const source = await lastPicture(clip, signal)
+    if (!dialog.open || draft.clip !== clip || draft.id || draft.sending) return
+    return { source, ratio: draft.ratio, seconds: +draft.seconds }
+  })
+  result.querySelector('.row').append(imagine, local, paid)
   const sync = () => {
     const visible = dialog.open && !result.hidden && !draft.id && !draft.sending && supportsKeyframes()
     if (local.hidden === visible) local.hidden = !visible
@@ -140,6 +148,16 @@ function createPlanner(context, first) {
   const sourceVideo = q('[data-source] video')
   for (const ratio of shotRatios) field('ratio').add(new Option(ratio))
   let source, sourceURL, clips = [], preparing, busy = false
+  const imagine = imagineChoice({ ...context, toast: note }, 'video', 'Open shots in ImagineArt', async () => {
+    const { prompt, duration } = planShots(shots())
+    const clip = source
+    const frame = clip && await lastPicture(clip.blob, signal)
+    if (busy || !panel.open || clip !== source) return
+    return { prompt, seconds: +duration, ratio: clip ? undefined : field('ratio').value, source: frame }
+  })
+  const hint = document.createElement('small')
+  hint.textContent = 'ImagineArt uses your shot list and only the last picture of any attached video. Choose sound and quality there.'
+  q('[type=submit]').before(imagine, hint)
   function connection() {
     const ready = runner.hostedReady('fal')
     q('[data-pair]').hidden = ready

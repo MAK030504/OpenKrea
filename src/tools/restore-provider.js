@@ -2,6 +2,7 @@ import { get, set, del, update } from 'idb-keyval'
 import { readMovie, readSound } from './movie-reader.js'
 import { encodeFrames } from './media-export.js'
 import { surface } from './references.js'
+import { imagineChoice } from './video-provider.js'
 
 const pendingKey = 'movie-upscale-pending-v1'
 const dataURL = (blob) => new Promise((resolve, reject) => {
@@ -46,12 +47,27 @@ async function restoreSound(job, url, signal, note) {
   }
 }
 
-export function restoreProvider({ screen, runner, signal, db, save, toast }, current, refresh) {
+export function restoreProvider(ctx, current, refresh) {
+  const { screen, runner, signal, db, save, toast } = ctx
+  const picker = screen.querySelector('.moviePicker')
+  const start = () => {
+    picker.close()
+    return {}
+  }
+  const upscale = () => imagineChoice(ctx, 'video-upscale', 'ImagineArt upscale', start)
+  screen.querySelector('.movieWelcome .relatedTools').prepend(upscale())
+  picker.querySelector('[data-upload]').before(upscale())
+  const withEdits = imagineChoice(ctx, 'video-upscale', 'Open render in ImagineArt', () => {
+    const clip = current()
+    if (!clip?.render) throw Error('Render a clip first.')
+    if (clip.total < 1) throw Error('Render at least one second of video for ImagineArt.')
+    return { video: clip.render }
+  })
   const review = document.createElement('button')
   review.textContent = 'Review 2× with fal · paid'
   const intro = document.createElement('small')
-  intro.textContent = 'Optional · Use your fal key to enlarge this render. Up to 11 MB and 1080 px per side.'
-  screen.querySelector('.movieActions').append(intro, review)
+  intro.textContent = 'Optional · Enlarge this edited render with your own paid key. ImagineArt accepts local clips up to 11 MiB. For fal, use up to 11 MB and 1080 px per side.'
+  screen.querySelector('.movieActions').append(intro, withEdits, review)
   const resume = document.createElement('button')
   resume.hidden = true
   resume.textContent = 'Check fal upscale'

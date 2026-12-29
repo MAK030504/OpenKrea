@@ -3,6 +3,7 @@ import { get } from 'idb-keyval'
 import { photos } from '../photos.js'
 import { catalog } from './discover.js'
 import { localVideo } from './local-video.js'
+import { imagineChoice } from './video-provider.js'
 import { option } from './controls.js'
 const info = {
   enhancer: ['Upscale images and adjust contrast, saturation and detail in your browser.', 12],
@@ -181,6 +182,17 @@ export function assetEditor(context) {
       }
       screen.append(menu)
       trigger.onclick = () => menu.showModal()
+      function connectVideoModels(prompt) {
+        localVideo(context, { menu, prompt })
+        const openDraft = () => {
+          menu.close()
+          const { frame, middle, end, seconds, ratio } = state.localClip
+          return { source: frame, middle, endImage: end, prompt: prompt.value, seconds: +seconds, ratio }
+        }
+        const option = imagineChoice(context, 'video', 'ImagineArt video', openDraft)
+        menu.firstElementChild.after(option)
+        $('localVideo').before(imagineChoice(context, 'video', 'ImagineArt', openDraft))
+      }
       const welcome = screen.querySelector('.landing')
       welcome.className = 'videoStudio'
       if (textVideo) {
@@ -194,7 +206,7 @@ export function assetEditor(context) {
         const prompt = welcome.querySelector('textarea')
         prompt.value = state.videoPrompt = routeData?.returnDraft ?? state.videoPrompt ?? ''
         prompt.oninput = () => (state.videoPrompt = prompt.value)
-        localVideo(context, { menu, prompt })
+        connectVideoModels(prompt)
         $('composeMedia').onclick = () => openTool('film', { compose: true, prompt: prompt.value })
         $('filmShots').onclick = () => go('video')
         $('filmEditor').onclick = () => go('video-editor')
@@ -231,7 +243,7 @@ export function assetEditor(context) {
       const prompt = panel.querySelector('textarea')
       prompt.value = state.videoPrompt || ''
       prompt.oninput = () => (state.videoPrompt = prompt.value)
-      localVideo(context, { menu, prompt })
+      connectVideoModels(prompt)
       $('wanDraft').onclick = () => openTool('film', { compose: true, prompt: prompt.value })
     }
   }
@@ -287,6 +299,19 @@ export function assetEditor(context) {
       cut.textContent = 'Build sequence'
       cut.onclick = () => openTool('video', { frames: [src] })
       screen.querySelector('.properties').append(cut)
+      const animate = imagineChoice(context, 'video', 'Animate in ImagineArt', () => {
+        if ($('record').disabled) throw Error('Finish recording before opening ImagineArt.')
+        draw(0)
+        const source = c.toDataURL()
+        draw(1)
+        const ratio = $('aspect').value
+        return {
+          source, endImage: c.toDataURL(), seconds: +$('duration').value,
+          ratio: ratio === 'Original' ? undefined : ratio,
+          prompt: $('moves').value + ' with a smooth camera move.',
+        }
+      })
+      $('record').before(animate)
     }
     let mark
     if (kit) {
