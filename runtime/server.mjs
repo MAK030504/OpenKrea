@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { checkpointDir, install, recommend, installationChoice } from './models.mjs';
 import { createProviders } from './providers.mjs';
 import { selectModules } from './modules.mjs';
+import { request, comfyOrigin } from './transport.mjs'
 
 async function body(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw Error('Expected JSON.');
@@ -33,6 +34,18 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   const video = createWan(overrides.wan)
   const state = { installing: false, progress: 0 };
   let busy = false;
+  const locked = () => busy || state.installing
+  let stream
+  let videoSubmitted = false
+  // A submitted Wan job lives beyond the HTTP request. Don't start a second
+  // model until the ComfyUI queue has actually drained.
+  async function waitForVideo() {
+    if (!videoSubmitted) return
+    const queue = await request(comfyOrigin + '/queue', {}, 3500)
+    if (queue.queue_running?.length || queue.queue_pending?.length)
+      throw Error('Finish or cancel the local video before running another model.')
+    videoSubmitted = false
+  }
   async function status() {
     const [directory, { comfy, devices, models }] = await Promise.all([deps.checkpointDir(), deps.inventory()]);
     const hw = await deps.hardware(devices, directory);
@@ -82,16 +95,35 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
-      if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
+      if (req.method !== 'POST' || !['/stream', '/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
       const input = await body(req)
+      if (req.url === '/stream') {
+        const exclusive = ['install', 'frame'].includes(input.action)
+        if (exclusive && locked()) return reply(409, { error: 'Wait for the current job to finish.' })
+        if (exclusive) busy = true
+        const controller = new AbortController()
+        res.once('close', () => { if (!res.writableEnded) controller.abort() })
+        try {
+          if (exclusive) await waitForVideo()
+          const { createStream } = await import('./adapters/stream.mjs')
+          stream ??= createStream(env)
+          if (res.destroyed) return
+          const result = await stream.handle(input, controller.signal)
+          if (!res.destroyed) reply(200, result)
+          return
+        } finally {
+          if (exclusive) busy = false
+        }
+      }
       if (req.url === '/local-video') {
-        const locked = () => busy || state.installing
         const submit = input.action === 'submit'
         if ((submit || input.action === 'install') && locked())
           return reply(409, { error: 'Wait for the current job to finish.' })
         if (submit) busy = true
         try {
+          if (submit) await stream?.close()
           const result = await video(input, { status, install: deps.install, state, locked })
+          if (submit) videoSubmitted = true
           return reply(input.action === 'install' ? 202 : 200, result)
         } finally {
           if (submit) busy = false
@@ -109,7 +141,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         if (input.id !== 'z-image' && input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
         const { directory, result } = await status();
         const model = installationChoice(result, input);
-        if (state.installing || busy) return reply(409, { error: 'Wait for the current job to finish.' });
+        if (locked()) return reply(409, { error: 'Wait for the current job to finish.' });
         if (!directory || result.diskGB === null) return reply(409, { error: 'Open ComfyUI Desktop, then restart this app to locate your model folder.' });
         if (!model) return reply(409, { error: 'Refresh the device check before installing.' });
         Object.assign(state, { installing: true, progress: 0, error: undefined });
@@ -123,18 +155,22 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         input.model ||= result.recommendation?.installed ? result.recommendation.name : '';
         if (!result.comfy || !result.models.includes(input.model)) return reply(409, { error: 'Start ComfyUI and select an installed checkpoint.' });
       }
-      if (busy || state.installing) return reply(409, { error: 'Wait for the current job to finish.' });
+      if (locked()) return reply(409, { error: 'Wait for the current job to finish.' });
       busy = true;
       const controller = new AbortController();
       if (input.provider === 'comfyui') {
         res.once('close', () => { if (!res.writableEnded) controller.abort(); });
         if (res.destroyed) controller.abort();
       }
-      try { return reply(200, { image: await deps.generate(input, undefined, controller.signal) }); }
+      try {
+        if (input.provider === 'comfyui') await stream?.close()
+        return reply(200, { image: await deps.generate(input, undefined, controller.signal) })
+      }
       finally { busy = false; }
     } catch (e) { return reply(400, { error: e.message || 'Request failed.' }); }
   });
   service.once('close', () => jobs.close())
+  service.once('close', () => stream?.close())
   return service
 }
 

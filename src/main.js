@@ -678,7 +678,7 @@ for (const example of examples) {
   button.append(thumbnail, name, source)
   button.onclick = () => {
     $('samples').close()
-    if (engine === 'comfyui') {
+    if (engine === 'comfyui' || engine === 'stream') {
       $('prompt').value = example.prompt
       $('strength').value = example.strength
       $('strength').dispatchEvent(new Event('input'))

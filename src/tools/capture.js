@@ -1,4 +1,5 @@
 import { director } from './live-video.js'
+import { localDrawing } from './live-stream.js'
 import { saveView } from './save-view.js'
 import { loadImage, surface } from './references.js'
 
@@ -22,7 +23,7 @@ export function live(context) {
     screen: 'shareScreen',
     text: 'textSource',
   }
-  const cloud = () => !['browser', 'comfyui'].includes(runner.mode())
+  const cloud = () => !['browser', 'comfyui', 'stream'].includes(runner.mode())
   function focus(on) {
     $('live').classList.toggle('solo', on)
     $('soloPreview').setAttribute('aria-pressed', String(on))
@@ -30,15 +31,17 @@ export function live(context) {
     resize()
   }
   function source(mode) {
-    const local = runner.mode() === 'comfyui'
+    const local = runner.mode() === 'comfyui' || runner.mode() === 'stream'
     const active = mode === 'camera' || mode === 'screen'
     $('live').dataset.source = mode
     $('capture').hidden = !active
     $('captureNote').hidden = !active
     $('captureSource').textContent = mode === 'screen' ? 'Screen' : 'Camera'
-    $('captureNote').textContent = local
-      ? 'Generate sends a frame to local ComfyUI. Auto redraw sends another after each result. ComfyUI may retain frames.'
-      : 'Live browser preview · Add frame returns to drawing. No audio captured.'
+    $('captureNote').textContent = runner.mode() === 'stream'
+      ? 'Generate redraws one frame on this computer. Auto redraw repeats until stopped. Use Save to Files to keep a picture.'
+      : local
+        ? 'Generate sends a frame to local ComfyUI. Auto redraw sends another after each result. ComfyUI may retain frames.'
+        : 'Live browser preview · Add frame returns to drawing. No audio captured.'
     $('sourceNote').textContent = !local
       ? 'Text only · Paid request'
       : (mode === 'text'
@@ -137,6 +140,7 @@ export function live(context) {
       }
     }
   }
+  localDrawing(context)
   director(context, stop)
   $('webcam').onclick = () => start('getUserMedia', 'camera')
   $('shareScreen').onclick = () => start('getDisplayMedia', 'screen')

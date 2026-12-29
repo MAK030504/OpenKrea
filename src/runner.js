@@ -8,6 +8,7 @@ import { liveFrame } from './tools/live-frame.js'
 const names = {
   browser: 'Browser filters',
   comfyui: 'ComfyUI',
+  stream: 'StreamDiffusion · Local',
   fal: 'fal',
   replicate: 'Replicate',
   imagineart: 'ImagineArt',
@@ -67,7 +68,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     },
   })
   let sourceVersion = 0
-  let liveRequest
+  let liveRequest, streamSession
+  const localRedraw = () => active === 'comfyui' || active === 'stream'
   function stopRedraw() {
     if (!liveRequest) return
     $('auto').checked = false
@@ -77,13 +79,13 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   $('stopRedraw').onclick = stopRedraw
   const queue = liveQueue(
     $,
-    () => active === 'comfyui' && !$('live').hidden && $('auto').checked && !!$('prompt').value.trim(),
+    () => localRedraw() && !$('live').hidden && $('auto').checked && !!$('prompt').value.trim(),
     () => generate(),
   )
   function redraw() {
     $('livePower').textContent = $('strength').value + '%'
     $('liveWait').textContent = $('liveDelay').value + ' ms'
-    $('liveDelayWrap').hidden = active !== 'comfyui' || !$('auto').checked
+    $('liveDelayWrap').hidden = !localRedraw() || !$('auto').checked
     queue.requestFrame()
   }
   for (const id of ['prompt', 'seed', 'strength', 'auto', 'liveAspect', 'liveSize', 'liveDelay'])
@@ -91,7 +93,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   const chosen = () => $('provider').value
   const setMessage = (text) => ($('connection').textContent = text)
   async function request(path, data, signal, keepalive = false) {
-    const timeout = AbortSignal.timeout(data ? 600000 : 10000)
+    const installingStream = path === 'stream' && data?.action === 'install'
+    const timeout = AbortSignal.timeout(installingStream ? 4 * 3600000 : data ? 600000 : 10000)
     const res = await fetch(origin + '/' + path, {
       method: data ? 'POST' : 'GET',
       headers: {
@@ -298,6 +301,11 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     }
   }
   function apply(provider, file) {
+    if (active === 'stream' && provider !== 'stream') {
+      stopRedraw()
+      void request('stream', { action: 'close', client: streamSession.client }, undefined, true).catch(() => {})
+      streamSession = null
+    }
     applied = true
     pixel = provider === 'pixel'
     // Realtime still uses browser effects. The small text model only runs inside Image.
@@ -313,9 +321,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $('filters').hidden = provider !== 'browser'
     $('generation').hidden = provider === 'browser'
     $('advice').hidden = provider !== 'browser'
-    $('autoWrap').hidden = $('strengthWrap').hidden = $('seedWrap').hidden = provider !== 'comfyui'
+    $('autoWrap').hidden = $('strengthWrap').hidden = $('seedWrap').hidden = !localRedraw()
     $('sourceNote').textContent =
-      provider === 'comfyui' ? 'Canvas + prompt · Local' : 'Text only · Paid request'
+      localRedraw() ? 'Canvas + prompt · Local' : 'Text only · Paid request'
     $('engine').querySelector('span').textContent = model ? localName(model) : names[provider]
     changeEngine(active)
     window.dispatchEvent(new Event('enginechange'))
@@ -333,6 +341,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   window.addEventListener('pagehide', forgetConnections)
   $('disconnect').onclick = () => {
     forgetConnections()
+    if (active === 'stream') apply('browser')
     origin = defaultOrigin
     clearTimeout(timer)
     openingUntil = 0
@@ -353,7 +362,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $('auto').checked = false
     redraw()
     requestedCheckpoint = file
-    $('provider').value = provider === 'pixel' ? 'browser' : provider || (active === 'browser' ? 'comfyui' : active)
+    $('provider').value = provider === 'pixel' ? 'browser' : provider || (['browser', 'stream'].includes(active) ? 'comfyui' : active)
     guide.open(provider, file)
   }
   $('engine').onclick = $('connect').onclick = () => openSettings()
@@ -372,7 +381,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     if (pending) return
     const prompt = $('prompt').value.trim()
     if (!prompt) return toast('Write a prompt first.')
-    if (active === 'comfyui') return generate()
+    if (localRedraw()) return generate()
     reviewed = { provider: active, prompt, session: token, recipe }
     $('reviewedText').textContent = prompt
     $('charge').textContent =
@@ -408,7 +417,9 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     const capture = !$('capture').hidden
     const automatic = $('auto').checked
     const data = { provider: active, prompt: $('prompt').value.trim() }
-    if (active === 'comfyui') {
+    const local = localRedraw()
+    const stream = active === 'stream'
+    if (local) {
       if (!$('seed').checkValidity()) return toast('Choose a seed between 0 and 2147483647.')
       const edge = +$('liveSize').value
       const size = liveSize(model, $('liveAspect').value, $('liveSize').value)
@@ -424,29 +435,31 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $('engine').disabled = $('connect').disabled = $('generate').disabled = true
     window.dispatchEvent(new CustomEvent('job', { detail: 'Generating…' }))
     $('mode').textContent = 'Generating…'
-    const requestController = active === 'comfyui' ? new AbortController() : null
+    const requestController = local ? new AbortController() : null
     liveRequest = requestController
     $('stopRedraw').hidden = !requestController
     try {
       const began = performance.now()
-      const result = await request('generate', data, requestController?.signal)
-      if (data.provider !== 'comfyui') recordTime(data.provider, performance.now() - began)
+      const result = stream
+        ? await streamSession.frame(data, requestController.signal)
+        : await request('generate', data, requestController?.signal)
+      if (!local) recordTime(data.provider, performance.now() - began)
       const image = await decode(result.image)
       requestController?.signal.throwIfAborted()
       if (
-        data.provider === 'comfyui' &&
+        local &&
         (active !== data.provider || version !== sourceVersion || !ticket.current())
       ) {
         if (active === data.provider) $('mode').textContent = 'Previous preview'
         return
       }
-      if (active === 'comfyui') {
+      if (local) {
         $('previewTime').textContent = ticket.elapsed()
         $('previewTime').hidden = false
       }
       showResult(image, recipe?.draft || data.prompt, !capture, recipe)
     } catch (err) {
-      if (requestController?.signal.aborted || (data.provider === 'comfyui' && !ticket.current())) {
+      if (requestController?.signal.aborted || (local && !ticket.current())) {
         if (active === data.provider)
           $('mode').textContent = requestController?.signal.aborted ? 'Stopped' : 'Previous preview'
         return
@@ -454,7 +467,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       $('auto').checked = false
       $('liveDelayWrap').hidden = true
       $('mode').textContent = 'Failed'
-      toast(err.message + ' Check the runner before retrying.')
+      toast(stream ? err.message : err.message + ' Check the runner before retrying.')
     } finally {
       pending = false
       liveRequest = null
@@ -469,6 +482,22 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     sourceVersion++
     $('auto').checked = false
     redraw()
+  }
+  // A Realtime session must not change the model used by the rest of the studio.
+  redraw.stream = (data, signal) => {
+    if (!token) throw Error('Connect the local app before starting local redraw.')
+    return request('stream', data, signal)
+  }
+  redraw.startStream = (client, frame) => {
+    if (pending || streamSession) throw Error('Wait for the current job to finish.')
+    if (!token) throw Error('Reconnect the local app before starting local redraw.')
+    streamSession = { client, frame, previous: pixel ? 'pixel' : active, model }
+    apply('stream')
+    $('auto').checked = true
+    redraw()
+  }
+  redraw.stopStream = () => {
+    if (streamSession) apply(streamSession.previous, streamSession.model)
   }
   redraw.mode = () => active
   redraw.pixel = () => pixel
@@ -518,6 +547,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       ? request('local-video', { ...input, model: 'wan-t2v' }, signal)
       : request('status', undefined, signal)
   }
+  redraw.canQuote = () => !!status?.graphPricing
   redraw.graphSession = () => {
     const session = token
     return async (data) => {

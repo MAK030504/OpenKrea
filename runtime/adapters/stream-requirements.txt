@@ -1,0 +1,8 @@
+# StreamDiffusion b623251d, core inference only. Torch is selected by platform.
+accelerate==0.29.3
+diffusers==0.24.0
+huggingface-hub==0.25.2
+numpy==1.26.4
+Pillow==11.3.0
+safetensors==0.5.3
+transformers==4.39.3
