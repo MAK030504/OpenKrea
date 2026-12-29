@@ -25,6 +25,19 @@
 
 **OpenKrea is a working, browser-first alternative to Krea’s drawing studio.** The editor runs without an account or API key. It saves your editable canvas in the browser and lets you export a project file or PNG. Browser previews use deterministic filters. Neural 2× enhancement runs in the browser. Local diffusion and chat use the [local runner](runtime/README.md).
 
+## Verified on a Mac with 24 GB of unified memory
+
+These results came from the studio controls. Times cover a single run from pressing the action button to seeing the result. They exclude setup, playback and saving.
+
+| Tool | Saved result | Elapsed |
+|---|---|---:|
+| [Image → Mini Pixel Art](#make-a-pixel-icon) | [16 × 16 icon](docs/runs/sprite/output.png) generated in the browser | 3.88 s |
+| [Node Editor → Pocket icons](docs/creative-tools.md#pocket-icons) | [Saved workflow](docs/runs/workflow/screen.png) reopened, generated a 16 × 16 icon, increased saturation and [exported a 1024 × 1024 canvas](docs/runs/workflow/output.png) | 3.89 s |
+| [Remove background → Find subject](docs/creative-tools.md#cut-out-a-subject) | [Transparent PNG](docs/runs/subject/output.png) with a U²-NetP subject mask | 1.36 s |
+| [Text to speech](https://imagine-art.github.io/OpenKrea/#speech) | [Kokoro WAV](docs/runs/speech/output.wav) generated and played through to the end | 11.42 s |
+
+The [local video setup](docs/runs/local-video/inspect-1440.png) reached the download offer. A Wan render, SmolLM2 writing, local reference redraw, private Colab execution and live paid jobs still need verification. The browser tests use simulated responses for those services. Video sequences and Motion Studio can render camera moves and keyframes in the browser without a video model.
+
 ## Inside the studio
 
 [![OpenKrea Home with creative tools and model discovery](docs/screens/preview/home-1440.jpg)](docs/local-screen-check.md)
@@ -40,6 +53,8 @@
 [![OpenKrea Node Editor showing the current drawing, a cyanotype filter and its output](docs/screens/preview/nodes-1440.jpg)](docs/creative-tools.md#node-editor)
 
 Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the eleven templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
+
+With a graph open, **Save graph** keeps an editable copy in this browser. Reopen it from **Projects** and select **Run graph**. Each card shows its progress. [Stop, resume or retry a failed step](docs/creative-tools.md#track-and-resume-a-workflow) to reuse unchanged results.
 
 Use **Select** to group cards or attach a private project note. **App form** lets you name inputs and outputs, choose default settings and reorder fields. **Save as app** creates a locked local version with its own run history. [Design and share a form](docs/creative-tools.md#design-an-app-form).
 
@@ -196,7 +211,7 @@ In **Image → Colab**, download the [notebook](runtime/Studio-Colab.ipynb) and 
 2. In step 3 enable `import_openkrea_job` and upload your exported JSON. Download the PNG. Run step 4, then disconnect and delete the runtime.
 3. Return to **Image → Colab → Import result to Files**. Select the PNG. Choose **Variations**, **Edit**, **Region** or **Enhance** on its file card.
 
-This is an interactive workflow with one output per run. The browser has no live connection to Colab. GPU access depends on Colab availability and [usage rules](https://research.google.com/colaboratory/faq.html). Other notebook tasks use their own inputs.
+This is an interactive workflow with one output per run. The browser has no live connection to Colab. Files records the import source and image dimensions. It cannot identify the model or verify the external job. GPU access depends on Colab availability and [usage rules](https://research.google.com/colaboratory/faq.html). Other notebook tasks use their own inputs.
 
 ## GitHub Pages
 
@@ -230,11 +245,11 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 - **Home** has ten brief templates, a searchable local image gallery and 16 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
 - **Node Editor → Templates** has eleven starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
-- **Creative agent** stores separate chats in this browser. Try the optional local English writer (367 MB on first use) or connect Ollama. Open the reply as an editable Image or Video draft. [Writer controls and limits](docs/creative-tools.md#writing-with-agent). **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
+- **Creative agent** stores separate chats in this browser. Try the optional local English writer (367 MB on first use) or connect Ollama. Open the reply as an editable Image or Video draft. [Writer controls and limits](docs/creative-tools.md#writing-with-agent). **Video** turns an ordered moodboard into a sequence with camera keyframes, transitions and optional soundtracks. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.
 
 - **Video Editor** and **Video Enhancer** trim, resize and grade clips in the browser. Save frames and rendered clips to Files. **Ad Studio → Import from website** builds an editable [brand kit](docs/creative-tools.md#website-and-html-brand-import) from a public CORS-enabled site or saved HTML. Review the text, colors and optional logo, then create one ad or export three sizes. **Video Lipsync** and **Video Recast** require a paired provider and explicit permission.
 
-Open work includes shared team accounts, hosted workflow apps, native video training, arbitrary provider nodes and coverage of model-specific controls. Authenticated Krea layouts and live provider jobs remain unverified.
+Open work includes shared team accounts, hosted workflow apps, native video training, arbitrary provider nodes, multi-view 3D reconstruction and model-specific controls. The browser tests use synthetic camera, microphone and screen inputs. Physical device capture and signed-in Krea screens remain unverified.
 
 - [Screen map](docs/screen-map.md) and [reuse blueprint](docs/reuse-research.md)
 - [Repository and product sources](docs/reuse-sources.md)
