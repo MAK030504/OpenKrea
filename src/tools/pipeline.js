@@ -213,11 +213,9 @@ export function processNode(n, inputs, source) {
   return canvas
 }
 
-export function portableGraph(nodes) {
-  if (!Array.isArray(nodes) || nodes.length < 2 || nodes.length > 24)
-    throw Error('A workflow needs 2–24 nodes.')
+function placeNodes(nodes) {
   const ids = new Set()
-  const entries = nodes.map((n) => {
+  return nodes.map((n) => {
     if (
       !Number.isSafeInteger(n.id) ||
       n.id <= 0 ||
@@ -225,13 +223,21 @@ export function portableGraph(nodes) {
       typeof n.type !== 'string' ||
       !Object.hasOwn(modules, n.type) ||
       !Array.isArray(n.parents) ||
-      n.parents.some((p) => !Array.isArray(p) || p.length !== 1 || !Number.isSafeInteger(p[0]))
+      n.parents.some((p) => !Array.isArray(p) || p.length > 1 || !p.every(Number.isSafeInteger))
     )
       throw Error('Invalid node or port.')
     ids.add(n.id)
     if (![n.x, n.y].every((x) => Number.isFinite(x) && Math.abs(x) < 100000))
       throw Error('Invalid position.')
-    const node = { id: n.id, x: n.x, y: n.y, type: n.type, parents: n.parents.map((p) => [...p]) }
+    return { id: n.id, x: n.x, y: n.y, type: n.type, parents: n.parents.map((p) => [...p]) }
+  })
+}
+
+export function portableGraph(nodes) {
+  if (!Array.isArray(nodes) || nodes.length < 2 || nodes.length > 24)
+    throw Error('A workflow needs 2–24 nodes.')
+  const entries = placeNodes(nodes).map((node, i) => {
+    const n = nodes[i]
     if (Object.hasOwn(mediaNodes, n.type)) validateMedia(node, n)
     else if (isGenerator(n)) {
       if (typeof n.value !== 'string' || !n.value.trim() || n.value.length > 1200)
@@ -277,6 +283,24 @@ export function portableGraph(nodes) {
   })
   order(entries)
   return entries
+}
+
+// A project may be saved before every input is wired or every prompt is written.
+// It keeps the same private-data rules, but only a complete graph can run or
+// become an app.
+export function draftGraph(nodes) {
+  if (!Array.isArray(nodes) || !nodes.length || nodes.length > 24)
+    throw Error('Add 1–24 nodes before saving.')
+  return placeNodes(nodes).map((node, i) => {
+    // The value of a file field is the name of a private file.
+    if (['clip', 'recording'].includes(node.type)) return node
+    for (const key of ['value', 'provider', 'seed', 'strength', 'mix', 'from', 'to']) {
+      const value = nodes[i][key]
+      if (typeof value === 'string') node[key] = value.slice(0, 1200)
+      else if (Number.isFinite(value)) node[key] = value
+    }
+    return node
+  })
 }
 
 export const projectsKey = 'workflow-projects-v1'
