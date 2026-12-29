@@ -18,3 +18,33 @@
 .hostFlow small { display: block; margin-top: 16px }
 .hostFlow button { display: flex; align-items: center; gap: 8px }
 .hostFlow svg { width: 17px; height: 17px }
+.hostHeading, .hostActions, .hostDevices article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hostHeading a, .hostDevices [data-team] a { color: #a9ceff; text-underline-offset: 4px }
+.hostDevices { max-width: 920px; overflow-wrap: anywhere }
+.hostDevices .hostFlow { align-items: start; margin-top: 26px }
+.hostDevices label { display: grid; margin-bottom: 14px }
+.hostDevices input { width: 100%; min-width: 0; font-size: 16px }
+.hostDevices .hostActions { justify-content: start }
+.hostDevices [data-local] small { margin: 0 0 16px }
+.hostDevices [data-approval] strong {
+  display: block;
+  font-size: clamp(19px, 4vw, 26px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+  margin-bottom: 18px;
+  user-select: text;
+}
+.hostDevices [role=status] { color: #b8d6ff; min-height: 20px }
+.hostDevices article { padding: 14px 0; border-top: 1px solid var(--edge) }
+.hostDevices article small { display: block; margin-top: 4px }
+.hostDevices article div { flex: 1 1 160px }
+@media (max-width: 580px) {
+  .hostDevices .hostFlow section { padding: 16px }
+  .hostDevices button { min-height: 44px }
+}
