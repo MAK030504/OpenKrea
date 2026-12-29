@@ -1,0 +1,46 @@
+.regionLayout,
+.regionLayout [data-region-fields] {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.regionLayout [hidden] {
+  display: none !important;
+}
+.regionLayout .regionBar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.regionLayout .regionBar select {
+  flex: 1;
+  min-width: 90px;
+}
+.regionLayout .regionPaper {
+  width: 100%;
+  min-width: 0;
+  background: #111;
+  overflow: hidden;
+}
+.regionLayout .konvajs-content {
+  margin: auto;
+  touch-action: none;
+}
+.regionLayout .regionNumbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(78px, 100%), 1fr));
+  gap: 8px;
+}
+.regionLayout label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.regionLayout :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.regionLayout small {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
