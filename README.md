@@ -23,7 +23,7 @@
 
 </div>
 
-**OpenKrea is a working, browser-first alternative to Krea’s drawing studio.** The editor runs without an account or API key. It saves your editable canvas in the browser and lets you export a project file or PNG. Browser previews use deterministic filters. Neural 2× enhancement runs in the browser. Generative models and chat use the [local runner](runtime/README.md).
+**OpenKrea is a working, browser-first alternative to Krea’s drawing studio.** The editor runs without an account or API key. It saves your editable canvas in the browser and lets you export a project file or PNG. Browser previews use deterministic filters. Neural 2× enhancement runs in the browser. Local diffusion and chat use the [local runner](runtime/README.md).
 
 ## Inside the studio
 
@@ -44,6 +44,8 @@ Choose **Node Editor → New Workflow** to edit the connected cards in the banne
 [![Motion Studio with a live canvas, four editable tracks and a keyframe timeline](docs/screens/preview/motion-studio-1440.jpg)](docs/creative-tools.md#motion-studio)
 
 [Open Motion Studio](https://imagine-art.github.io/OpenKrea/#motion-studio) and choose **Orbit** or **High country**. Drag a layer at a new time, press **Play**, then choose **Export**. [Tween.js](https://github.com/tweenjs/tween.js) animates the layers and [Mediabunny](https://github.com/Vanilagy/mediabunny) encodes MP4 or WebM in compatible browsers. Record narration or import sound, then trim the recording on a [WaveSurfer.js](https://github.com/katspaugh/wavesurfer.js) timeline. Audio is optional. Download keyframes as PNGs or reopen the editable JSON. [See the controls and limits](docs/creative-tools.md#motion-studio).
+
+Open [Text to speech](https://imagine-art.github.io/OpenKrea/#speech), enter an English script, choose a voice and press **Generate speech**. The free Kokoro model runs in the browser. The first run can load up to 117 MB. Download a WAV or transfer the narration to **Audio** or **Motion Studio**.
 
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
@@ -200,7 +202,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 [Browse the studio screenshots](docs/browser-review.md) and [module and service guide](docs/creative-tools.md). Use **More** or **Ctrl / Cmd + K** to find a tool.
 
 - **Realtime** captures a webcam or shared screen. **Enhancer** offers tiled neural upscaling and optional prompt-guided ComfyUI details with color matching. **Files** supports named collections and ZIP handoff.
-- **Home** has ten brief templates, a searchable local image gallery and 15 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
+- **Home** has ten brief templates, a searchable local image gallery and 16 model choices. On phones, use the bottom bar for Home, Video, Image, Agent and More. Open the top-left menu for **Model setup**.
 - **Node Editor → Templates** has nine starters. Combine browser effects with [local ComfyUI](docs/creative-tools.md#local-generation-in-workflows) or [paid text-to-image models](docs/creative-tools.md#hosted-images-in-workflows). **Save as app** makes a reusable version with editable prompts, provider choices and fresh image inputs.
 - **3D relief**, **Vectorize** and **Audio** export meshes, SVG and edited WAV files on the device.
 - **Creative agent** stores separate local chats, sends a brief to Ollama and can open the reply as an editable Image or Video draft. **Video** turns an ordered moodboard into a silent sequence with camera keyframes and transitions. **Motion** animates a single title card. **Edit keyframes** transfers the photo and titles to Motion Studio. Separate fal forms provide generated video, speech, background removal, meshes and FLUX LoRA training and inference with a paired provider key and per-request approval.

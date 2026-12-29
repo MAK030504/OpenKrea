@@ -48,7 +48,8 @@ export const catalog = [
   ['RDN 2×', 'enhancer', 'Browser', 'Neural image upscale', 1],
   ['TRELLIS', 'mesh', 'fal', 'Image to 3D', 3],
   ['FLUX LoRA', 'style', 'fal', 'Custom image weights', 8],
-  ['Kokoro', 'speech', 'fal', 'English speech', 11],
+  ['Kokoro', 'speech', 'Browser', 'Free English speech', 11],
+  ['Kokoro', 'speech', 'fal', 'Paid English speech', 11],
 ]
 export const concepts = [
   [
@@ -186,7 +187,10 @@ export function discover({ screen, $, ico, openTool, state }) {
       const card = document.createElement('button')
       card.className = 'modelTile'
       card.innerHTML = `<img alt="" loading="lazy" src="${photos[photo]}"><small>${host}</small><b>${model}</b><span>${caption} ${ico(ArrowUpRight)}</span>`
-      card.onclick = () => openTool(route, { engine, checkpoint, compose: true })
+      card.onclick = () => {
+        if (route === 'speech' && host === 'fal') location.hash = 'speech?provider=fal'
+        else openTool(route, { engine, checkpoint, compose: true })
+      }
       const list =
         route === 'image'
           ? images

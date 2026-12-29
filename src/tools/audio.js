@@ -2,7 +2,7 @@ import WaveSurfer from 'wavesurfer.js'
 
 import { wav } from './wave-file.js'
 
-export function audio({ screen, $, save, signal, go, toast, openTool }) {
+export function audio({ screen, $, save, signal, go, toast, openTool, routeData }) {
   if (signal.aborted) return
   screen.innerHTML = `<div class="library"><h2>Audio</h2><div class="studioPanel">
     <div class="row"><input type="file" id="soundFile" accept="audio/*,video/*"><button id="speech">Text to speech ↗</button></div>
@@ -27,8 +27,7 @@ export function audio({ screen, $, save, signal, go, toast, openTool }) {
   const player = $('audioResult')
   let url
   $('speech').onclick = () => go('speech')
-  $('soundFile').onchange = async (e) => {
-    const file = e.target.files[0]
+  async function load(file) {
     if (!file) return
     if (file.size > 40000000) return toast('Use a file under 40 MB.')
     try {
@@ -39,9 +38,11 @@ export function audio({ screen, $, save, signal, go, toast, openTool }) {
       $('endAt').value = wave.getDuration()
       $('toMotion').disabled = $('playEdit').disabled = $('saveAudio').disabled = false
     } catch {
-      toast('Could not decode this audio format.')
+      if (!signal.aborted) toast('Could not decode this audio format.')
     }
   }
+  $('soundFile').onchange = (e) => load(e.target.files[0])
+  if (routeData?.audio instanceof Blob) load(routeData.audio)
   function selected() {
     return wav(
       wave.getDecodedData(),

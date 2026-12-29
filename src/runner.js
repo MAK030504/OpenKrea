@@ -341,6 +341,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   redraw.mode = () => active
   redraw.checkpoint = () => model
   redraw.connected = () => !!status
+  redraw.launched = () => !!boot
   redraw.hostedReady = (provider) =>
     typeof provider === 'string' &&
     Object.hasOwn(hostedImages, provider) &&

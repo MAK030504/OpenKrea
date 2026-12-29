@@ -272,11 +272,14 @@ export const builtinTools = {
   },
   speech: {
     contract: 1,
-    version: '1.1.0',
+    version: '1.2.0',
     label: 'Text to speech',
     icon: Speech,
     color: '#239aab',
-    mount: media,
+    mount: (ctx) =>
+      import('./speech.js').then((tool) => {
+        if (!ctx.signal.aborted) return tool.speech(ctx)
+      }),
     acceptsAsset: false,
   },
   mesh: {

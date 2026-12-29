@@ -1259,3 +1259,20 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+Local English speech
+--------------------
+OpenHiggsfield browser studio · https://github.com/imagine-art/OpenHiggsfield
+The on-device English normalizer, speech client, worker and Kokoro adapter were
+adapted under Apache-2.0. See licenses/kokoro.txt for the license text.
+Kokoro-82M by hexgrad and ONNX Community, Apache-2.0, licenses/kokoro.txt
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231
+The browser includes the English token map. It loads voice and model files on demand.
+CMUdict by Carnegie Mellon University, BSD two-clause terms, licenses/cmudict.txt
+https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690
+Massless by Chuck Crawley, MIT, licenses/massless.txt
+https://github.com/ChuckGPTX/massless
+The checked model loader was adapted for the browser studio and trimmed to speech.
+ONNX Runtime Web 1.30.0 by Microsoft, MIT, licenses/onnxruntime.txt
+https://github.com/microsoft/onnxruntime/tree/v1.30.0
+The studio bundles the pinned JavaScript and WebAssembly runtime. See also licenses/onnxruntime-third-party.txt.
