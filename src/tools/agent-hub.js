@@ -254,10 +254,15 @@ function contextPanel({ host, store, element, input, card, choice, line, button,
   }
   const permissions = card(host)
   element(permissions, 'b', 'Permissions')
+  element(permissions, 'p', 'Ask adds a separate approval in Plan. Allow includes the step when you run the plan. Sending a chat approves that draft. Schedules always need confirmation.')
   element(permissions, 'p', 'Blocking drafts also prevents new schedules. Existing tasks keep running until you stop them in Routines.')
   for (const [tool, title] of Object.entries(abilities)) {
-    const saved = () => store.data.permissions[tool] === 'Block' ? 'Block' : 'Allow'
-    const policy = choice(permissions, title, ['Allow', 'Block'], saved())
+    const options = tool === 'schedule' ? ['Allow', 'Block'] : ['Ask', 'Allow', 'Block']
+    const saved = () => {
+      const value = store.data.permissions[tool]
+      return options.includes(value) ? value : options[0]
+    }
+    const policy = choice(permissions, title, options, saved())
     policy.onchange = protect(async () => {
       policy.disabled = true
       try {

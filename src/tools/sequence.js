@@ -1,4 +1,5 @@
 import { get, set, update } from 'idb-keyval'
+import { photos } from '../photos.js'
 import { loadImage } from './references.js'
 import { savePicture } from './file-import.js'
 import { cameras, shot, drawSequence, dimensions, encodeSequence, locate } from './shot-render.js'
@@ -251,6 +252,7 @@ export async function sequence(context) {
     shots.forEach((s, index) => {
       const b = document.createElement('button')
       b.innerHTML = '<img alt=""><span>' + (index + 1) + ' · ' + s.seconds + ' s</span>'
+      if (photos.includes(s.src)) b.lastElementChild.append(' · Example')
       b.firstElementChild.src = s.src
       b.onclick = () => { selectShot(index); history.cursor() }
       strip.append(b)

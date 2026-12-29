@@ -21,7 +21,7 @@ export function animate(context) {
         <div class="entryDemo">
           <img id="motionPhoto" class="entryBefore" alt="Source image">
           <canvas id="motionPreview" width="784" height="441" aria-label="Camera preview"></canvas>
-          <span>Image</span><button id="motionPause"></button>
+          <span id="motionSource">Example</span><button id="motionPause"></button>
           <input id="motionCompare" aria-label="Compare camera move" type="range" value="50">
           <button id="motionUpload">${ico(Upload)} Drop a photo here or browse</button>
         </div>
@@ -44,7 +44,7 @@ export function animate(context) {
     </div>
     <section class="entryTips">
       <h2>Make a clip from one picture</h2>
-      <div><button id="pickAnimate">Choose from Files</button><p>Use a PNG, JPEG or WebP. Try the camera buttons to see a three-second preview. Choose Camera to adjust the shot, add sound and export in Video.</p>
+      <div><button id="pickAnimate">Choose from Files</button> <button id="useMotionExample">Use example photo</button><p>Use a PNG, JPEG or WebP. Try the camera buttons to see a three-second preview. Choose Camera to adjust the shot, add sound and export in Video.</p>
       <p>Choose Wan to describe the action. Compatible local setups let you add timed pictures and sound. The paid option asks before your picture leaves this device.</p><button id="motionJobs">Review saved fal jobs ↗</button></div>
     </section>
   </div>`
@@ -100,6 +100,9 @@ export function animate(context) {
   compare.oninput()
   function change() {
     screen.querySelector('.assetEntry').classList.toggle('hasPicture', !!frame)
+    prompt.disabled = method.value === 'camera'
+    $('useMotionExample').hidden = !!frame
+    $('motionSource').textContent = !frame || photos.includes(frame) ? 'Example' : 'Image'
     action.textContent = frame
       ? { local: 'Review local video', camera: 'Edit camera clip', paid: 'Review paid draft' }[
           method.value
@@ -107,15 +110,15 @@ export function animate(context) {
       : 'Choose a photo'
     $('motionNote').textContent = {
       local: 'Check the local video options to see how your picture guides the clip.',
-      camera: 'Camera moves crop your picture. Edit timing and add audio in Video.',
-      paid: 'Wan 2.2 on fal requires a separate review. Provider fees apply.',
+      camera: 'Only the selected camera move is used. Choose Wan to use a description.',
+      paid: 'Wan 2.2 needs your paid fal key. Review the picture and description before sending.',
     }[method.value]
     for (const btn of motionButtons) btn.setAttribute('aria-pressed', btn.textContent === move)
   }
   for (const [i, btn] of motionButtons.entries())
     btn.onclick = () => {
       const suggested = (name) => name + ' with a smooth camera move.'
-      if (!prompt.value.trim() || prompt.value === suggested(move)) {
+      if (!prompt.disabled && (!prompt.value.trim() || prompt.value === suggested(move))) {
         prompt.value = suggested(moves[i])
         prompt.oninput()
       }
@@ -154,6 +157,7 @@ export function animate(context) {
     if (file) context.readImage(file, show)
   }
   $('motionUpload').onclick = () => upload(show)
+  $('useMotionExample').onclick = () => show(photos[4])
   $('pickAnimate').onclick = $('motionPick').onclick = () => assets(show)
   $('motionJobs').onclick = () => openTool('animate', { compose: true })
   action.onclick = async () => {

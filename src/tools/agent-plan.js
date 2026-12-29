@@ -184,7 +184,7 @@ export async function planPanel(ui) {
     const tools = checkPlan(store.data, entries, +budget.value)
     const panel = card(review)
     const title = outputs.find(([id]) => id === action)[1]
-    element(panel, 'b', title + ' · ' + tools.length + ' actions · No provider fee')
+    element(panel, 'b', title + ' · ' + tools.length + (tools.length === 1 ? ' action' : ' actions') + ' · No provider fee')
     element(panel, 'p', instruction)
     const approved = new Set()
     const labels = new Map()
@@ -249,6 +249,8 @@ export async function planPanel(ui) {
     say('Review the selected tools. Progress will appear beside each step.')
     panel.scrollIntoView({ block: 'nearest' })
   }), true)
-  const previous = await get(resultKey, db)
+  const previous = await get(resultKey, db).catch(() => {
+    if (!signal.aborted && !dispose) say('Could not open the last result. Check browser storage and reopen Plan.')
+  })
   if (!signal.aborted && previous && !dispose) dispose = resultPanel(ui, saved, previous)
 }

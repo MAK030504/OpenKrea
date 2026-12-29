@@ -42,17 +42,18 @@ export async function removeBackground(ctx) {
       subtitle:
         'Cut out a subject against a plain background. Refine the edges and download a transparent PNG on this device.',
       detail: 'PNG, JPEG or WebP · Up to 25 MB · 2048 px longest edge',
-      tip: 'The local tool selects similar colors connected to the edges. Brush over areas to remove or restore them. For a busy background, try the optional hosted model.',
+      tip: 'The local tool selects similar colors connected to the edges. Brush over areas to remove or restore them. For a busy background, try Find subject on this device.',
       action: '<a href="#remove?provider=fal">BiRefNet · Paid ↗</a>',
       example,
       before: source,
+      beforeLabel: 'Example',
       after: composeCutout(source, cut),
       afterLabel: 'Cutout',
     })
   const { width, height } = source
   screen.innerHTML = `<div class="cutoutDesk">
   <section class="cutoutStage">
-    <div class="row"><button data-upload>Upload</button><button data-asset>Choose from Files</button><small>${width} × ${height}</small></div>
+    <div class="row"><button data-upload>Upload</button><button data-asset>Choose from Files</button><small>${photos.includes(src) ? 'Example · ' : ''}${width} × ${height}</small></div>
     <div class="cutoutSurface"><canvas class="cutoutCheck" aria-label="Cutout preview" width="${width}" height="${height}"></canvas></div>
     <div class="row"><button data-undo>Undo</button><button data-redo>Redo</button><button data-original>Original</button><button data-clear>Reset</button></div>
   </section>

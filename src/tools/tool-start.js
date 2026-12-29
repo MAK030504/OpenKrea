@@ -58,8 +58,8 @@ export const toolStarts = {
     '.connectionDesk input[type=search]', 'Google Docs',
   ],
   workspace: [
-    'Share projects with your team.',
-    'Open your team’s studio link and sign in. Choose Shared projects to work on a workflow together.',
+    'Share workflow apps with your team.',
+    'Open your team’s studio link and sign in. Choose Share apps to see which workflows your team can use.',
     '.workspaceTabs a, .workspaceSetup button, .workspacePane button',
   ],
   files: [
@@ -118,9 +118,9 @@ export const toolStarts = {
     movie,
   ],
   lipsync: [
-    'Match a speaker to new audio.',
-    'Try a clear shot of one speaker with a short recording. Get consent first. A paid fal key is required.',
-    '.mediaStudio [name=video], #composeMedia',
+    'Match a face to speech.',
+    'Try a clear portrait or video of one speaker with a short recording. Get consent first. A paid fal key is required.',
+    '.mediaStudio [name=speechMode], .mediaStudio [name=video], #composeMedia',
   ],
   recast: [
     'Change who appears in a clip.',
@@ -154,7 +154,7 @@ export const toolStarts = {
   ],
   remove: [
     'Cut a subject out of a picture.',
-    'Try a photo with a plain background. Remove matching edge colors or use a paid fal key for a complex scene.',
+    'Remove matching edge colors on a plain background. For a busy scene try Find subject locally, or use BiRefNet with a paid fal key.',
     '[data-example], [data-edge], #composeMedia, #mediaAsset',
   ],
   train: [
@@ -185,7 +185,11 @@ export const toolStarts = {
 }
 
 export function toolStart({ id, $, openAsset, toast, onOpen }) {
-  const settings = toolStarts[id]
+  const settings = id === 'moodboards' && /^#\/?feed(?:\?|$)/.test(location.hash)
+    ? ['Browse and share gallery pictures.',
+        'Connect your gallery, then search the public pictures for a rocky coast. Sign in to post or send a file.',
+        '#communityFilter input[type=search], #galleryOrigin, #gallerySetup summary', 'rocky coast']
+    : toolStarts[id]
   if (!settings) return
   const [line, example, selector, sample] = settings
   const control = document.createElement('button')
@@ -200,12 +204,18 @@ export function toolStart({ id, $, openAsset, toast, onOpen }) {
       const { showExample } = await import('./first-project.js')
       if (!active) return
       const container = id === 'realtime' ? $('live') : $('screens')
-      const field = [...container.querySelectorAll(selector)].find(
-        el => !el.matches(':disabled') && !el.closest('[inert]') && el.getClientRects().length,
-      )
+      // Prefer the intended field over a fallback that happens to appear first
+      // in the page, such as the Narration tab above the script.
+      let field
+      for (const target of selector.split(',')) {
+        field = [...container.querySelectorAll(target.trim())].find(
+          el => !el.matches(':disabled') && !el.closest('[inert]') && el.getClientRects().length,
+        )
+        if (field) break
+      }
       if (!field) return toast('Wait for the tool to open or finish the current task, then try again.')
       let action, label
-      if (sample && field.id === 'uploadPhoto') {
+      if (sample && field.id === 'uploadPhoto' && !$('result')) {
         label = 'Open example'
         action = () => openAsset(id, sample)
       } else if (sample && !field.value && field.matches('textarea, input[type=text], input[type=search], input:not([type])')) {
