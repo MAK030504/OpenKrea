@@ -228,6 +228,15 @@
   width: 100%;
   margin-top: 5px;
 }
+.graphDesk .drawflow-node :is(.outputActions,.mediaSlot)[inert] {
+  opacity: 0.48;
+}
+.graphDesk :is(.graph-input, .graph-output) .drawflow_content_node > button {
+  padding-inline: 5px;
+}
+.graphDesk .graphActions button:disabled {
+  opacity: 0.45;
+}
 .graphDesk .drawflow_content_node :is(input, textarea, select) {
   color-scheme: light;
 }

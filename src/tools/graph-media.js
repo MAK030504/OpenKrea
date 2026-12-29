@@ -305,21 +305,34 @@ async function wanClip(n, [image, prompt], runner, signal, note) {
   if (!/^[\w-]{1,128}$/.test(answer?.id || ''))
     throw Error('The video service did not accept the clip.')
   const id = answer.id
+  const started = performance.now()
+  let finished = false
   try {
     for (let i = 0; i < 1200; i++) {
       signal.throwIfAborted()
       const response = await runner.videoRequest({ action: 'status', id }, signal)
+      finished = ['failed', 'completed', 'cancelled'].includes(response.state)
       if (response.state === 'completed' && response.video?.startsWith('data:video/mp4;base64,')) {
         const video = await (await fetch(response.video)).blob()
         if (video.size > 0) return video
       }
-      if (response.state !== 'pending') throw Error('The local clip failed. Retry the video step.')
-      note('Rendering local video · ' + i * 2 + ' s')
+      if (response.state !== 'pending')
+        throw Error(response.reason || 'The local clip failed. Retry the video step.')
+      note('Rendering local video · ' + Math.floor((performance.now() - started) / 1000) + ' s')
       await delay(signal, 2000)
     }
     throw Error('The local video is taking too long. Check the local queue.')
   } catch (error) {
-    await runner.videoRequest({ action: 'cancel', id }).catch(() => {})
+    if (finished) throw error
+    try {
+      const response = await runner.videoRequest({ action: 'cancel', id })
+      if (response.state !== 'cancelled') throw Error('Cancellation not confirmed.')
+    } catch (cause) {
+      const message = signal.aborted ? 'Workflow stopped.' : error.message
+      const warning = Error(message + ' The clip may still be running. Check the local video queue before retrying.', { cause })
+      warning.cancelFailed = true
+      throw warning
+    }
     throw error
   }
 }

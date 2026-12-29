@@ -324,6 +324,34 @@ function cacheKey(n, checkpoint) {
   ])
 }
 
+// Keep model and media outputs only when the source, parameters and every
+// upstream result still match. Cheap browser effects are rebuilt on reopen.
+export function graphRenders(entries, sources, cache, checkpoint) {
+  const saved = new Map()
+  const valid = new Set()
+  let ordered
+  try {
+    ordered = order(portableGraph(entries))
+  } catch {
+    // Unfinished drafts can be saved without an executable graph.
+    return saved
+  }
+  for (const node of ordered) {
+    const item = cache.get(node.id)
+    if (
+      !item ||
+      item.key !== cacheKey(node, checkpoint) ||
+      item.source !== sources.get(node.id) ||
+      node.parents.some(([id], i) => !valid.has(id) || item.inputs[i] !== cache.get(id).value)
+    )
+      continue
+    valid.add(node.id)
+    if (isGenerator(node) || modules[node.type].run)
+      saved.set(node.id, { key: item.key, value: item.value })
+  }
+  return saved
+}
+
 // Validate every input before queuing the first job. Only explicit Run actions may
 // dispatch requests. Browser effects can recompute from a cached generation.
 export async function renderGraph({
@@ -331,6 +359,7 @@ export async function renderGraph({
   sources,
   runner,
   cache = new Map(),
+  replay,
   signal,
   allowGeneration = false,
   note,
@@ -381,6 +410,7 @@ export async function renderGraph({
     try {
       await processStep(n, report)
     } catch (error) {
+      if (error.cancelFailed) throw error
       signal.throwIfAborted()
       report('Failed')
       // A cancelled review or failed paid request stops before any later charge.
@@ -399,6 +429,14 @@ export async function renderGraph({
     const source = sources.get(n.id)
     const local = modules[n.type].local
     const key = cacheKey(n, checkpoint)
+    const restored = replay?.get(n.id)
+    if (!allowGeneration && restored?.key === key) {
+      const value = restored.value
+      const canvas = value instanceof HTMLCanvasElement ? value : undefined
+      cache.set(n.id, { key, inputs, source, value, canvas })
+      onUpdate?.(n.id, value)
+      return report('Reused')
+    }
     const previous = cache.get(n.id)
     if (
       previous?.key === key &&

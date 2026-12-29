@@ -4,7 +4,7 @@ import { soundFile } from './graph-media.js'
 
 // A previously decoded file can still be visible while its replacement loads.
 export function mediaReady(scope) {
-  if (scope.querySelector('input[type=file]:disabled')) {
+  if (scope.querySelector('input[type=file]:disabled,[data-picture]:disabled')) {
     throw Error('Wait for your media to finish loading, then try again.')
   }
 }

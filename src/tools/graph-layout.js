@@ -6,7 +6,7 @@ const number = (el) => Number(el.id.slice(5))
 
 // Project-only layout. Runners and exported apps see the dataflow, never the
 // notes or group labels. Drawflow assigns fresh IDs when restoring a project.
-export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
+export function graphLayout({ flow, mount, node, tools, fit, note, signal, changed }) {
   let state = blank(),
     selecting = false,
     drag
@@ -49,12 +49,9 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
       el.classList.toggle('groupSelected', selected.includes(number(el)))
     panel.querySelector('span').textContent = selected.length + ' selected'
     group.disabled = selected.length < 2
-    memo.disabled =
-      section.disabled =
-      ungroup.disabled =
-      clear.disabled =
-      reset.disabled =
-        !selected.length
+    memo.disabled = section.disabled = reset.disabled = !selected.length
+    ungroup.disabled = !state.groups.some(overlap)
+    clear.disabled = !state.sections.some(overlap) && !state.notes.some(overlap)
   }
   function clearSelection() {
     area.clearSelection(true, true)
@@ -183,11 +180,13 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
     state.groups.push({ ids: [...selected], label: 'Group · ' + selected.length })
     draw()
     mode(false)
+    changed()
   }
   ungroup.onclick = () => {
     state.groups = state.groups.filter((item) => !overlap(item))
     draw()
     mode(false)
+    changed()
   }
   function label(key, title, max) {
     if (!selected.length) return
@@ -200,6 +199,7 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
     state[key].push({ ids: [...selected], label: text })
     draw()
     mode(false)
+    changed()
   }
   section.onclick = () => label('sections', 'Section title', 48)
   memo.onclick = () => label('notes', 'Project note', 160)
@@ -208,6 +208,7 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
       state[key] = state[key].filter((item) => !overlap(item))
     draw()
     mode(false)
+    changed()
   }
 
   // Synchronize both DOM coordinates and Drawflow's stored project coordinates.
@@ -283,7 +284,7 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
   })
   highlight([])
   return {
-    save: () => structuredClone(state),
+    save: () => ({ ...structuredClone(state), selecting, selected: [...selected] }),
     restore(saved, ids) {
       if (selecting) mode(false)
       state = blank()
@@ -296,6 +297,12 @@ export function graphLayout({ flow, mount, node, tools, fit, note, signal }) {
         }
       }
       draw()
+      if (saved?.selecting) {
+        mode(true, false)
+        const items = saved.selected.map((id) => node(ids.get(id))).filter(Boolean)
+        area.select(items, true)
+        highlight(items)
+      }
     },
     draw,
   }

@@ -8,6 +8,7 @@ import { resultPlayers, attachMedia, mediaReady } from './graph-files.js'
 import './graph-media.css'
 import { graphLayout } from './graph-layout.js'
 import { graphHistory } from './graph-history.js'
+import { studioShortcuts } from './studio-shortcuts.js'
 import { archiveProject, draftEntries, draftForm, projectView, readProject } from './graph-history-file.js'
 import { runProgress } from './run-progress.js'
 import {
@@ -28,7 +29,6 @@ export async function graph({
   screen,
   runner,
   flatten,
-  keep,
   assets,
   upload,
   db,
@@ -47,7 +47,7 @@ export async function graph({
   // Drawflow checks the first class name when choosing between pan and node drag.
   screen.innerHTML = `<div class="graphDesk"><div class="parent-drawflow graphCanvas"></div>
    <div class="graphTools"><b>Add node</b></div>
-   <div class="graphActions"><button>−</button><button>Fit</button><button>+</button>
+   <div class="graphActions"><button title="Zoom out">−</button><button>Fit</button><button title="Zoom in">+</button>
    <input aria-label="Project name" maxlength="65" value="Untitled workflow"><button>Save graph</button><button>Restore</button><button data-prompts hidden>Prompts</button><button>Run graph</button><button>Save as app</button></div>
    <div role="status"></div></div>`
   const $ = (s) => screen.querySelector(s),
@@ -84,6 +84,7 @@ export async function graph({
   projectFiles.textContent = 'Project file'
   run.className = 'graphRun'
   title.before(undo, redo)
+  studioShortcuts({ signal, undo, redo, save })
   load.after(projectFiles)
   function settings(el) {
     const values = readPrompt(el)
@@ -137,7 +138,11 @@ export async function graph({
     const fresh = el.querySelector('[data-fresh]')
     if (fresh) fresh.disabled = false
   }
-  async function execute(allowGeneration = false) {
+  function invalidateActions() {
+    for (const actions of mount.querySelectorAll('.outputActions,.graph-relief .mediaSlot'))
+      actions.inert = true
+  }
+  async function execute(allowGeneration = false, replay) {
     if (running || signal.aborted) return false
     const controls = [mount, $('.graphTools'), $('.graphActions')]
     preview?.abort()
@@ -147,6 +152,7 @@ export async function graph({
     let failed = false
     try {
       const entries = snapshot()
+      invalidateActions()
       if (allowGeneration) {
         running = true
         for (const element of controls) element.inert = true
@@ -157,10 +163,15 @@ export async function graph({
         entries,
         sources,
         cache,
+        replay,
         runner,
         signal: job,
         onStep: (entry, state, index, total) => {
           if (allowGeneration) progress.step(entry, state, index, total)
+          if (state === 'Done' || state === 'Reused') {
+            const actions = node(entry.id).querySelector('.outputActions,.graph-relief .mediaSlot')
+            if (actions) actions.inert = false
+          }
           // Undo rebuilds the cards, but reusable results must not be billed again.
           if (state === 'Reused' && entry.type !== 'text' && !node(entry.id).querySelector(
             'canvas[style], .textSlot pre, .mediaSlot :is(audio,video,button)',
@@ -183,7 +194,7 @@ export async function graph({
     } catch (e) {
       if (current.signal.aborted) return false
       failed = true
-      note(job.aborted ? 'Stopped. A submitted request may finish on the service.' : e.message)
+      note(job.aborted && !e.cancelFailed ? 'Stopped. A submitted request may finish on the service.' : e.message)
       return false
     } finally {
       if (allowGeneration) {
@@ -312,6 +323,8 @@ export async function graph({
     }
     if (type === 'input') {
       sources.set(id, source || flatten())
+      const display = () => el.querySelector('canvas').replaceWith(processNode(entry, [], sources.get(id)))
+      display()
       const select = async (src) => {
         pendingImages++
         try {
@@ -320,6 +333,7 @@ export async function graph({
           await image.decode()
           if (signal.aborted || !el.isConnected) return
           sources.set(id, image)
+          display()
           history.commit()
         } catch {
           return note('Could not open that image. Choose another picture.')
@@ -338,9 +352,23 @@ export async function graph({
     if (type === 'output') {
       const keepImage = el.querySelector('.drawflow_content_node > button')
       keepImage.onclick = async () => {
-        if (!(await execute()) || signal.aborted) return
-        keep(cache.get(id).canvas.toDataURL(), 'Graph output')
-        go('files')
+        if (!(await execute()) || signal.aborted || !el.isConnected) return
+        keepImage.disabled = true
+        try {
+          const item = {
+            id: crypto.randomUUID(),
+            src: cache.get(id).canvas.toDataURL(),
+            title: 'Graph output',
+            kind: 'image',
+            created: Date.now(),
+          }
+          await storeFiles([item, ...allFiles()])
+          if (!signal.aborted) go('files')
+        } catch {
+          note('Could not save the image. Free storage or download the PNG.')
+        } finally {
+          keepImage.disabled = false
+        }
       }
       const png = document.createElement('button')
       png.textContent = 'Download PNG'
@@ -449,7 +477,7 @@ export async function graph({
     container.append(button)
   }
   $('.graphTools').append(mediaButton)
-  const layout = graphLayout({ flow, mount, node, tools: $('.graphTools'), fit, note, signal })
+  const layout = graphLayout({ flow, mount, node, tools: $('.graphTools'), fit, note, signal, changed: () => history.commit() })
   flow.on('nodeRemoved', (id) => {
     players.forget(+id)
     sources.delete(+id)
@@ -476,7 +504,10 @@ export async function graph({
     }
     execute()
   })
-  flow.on('connectionRemoved', () => note('Graph changed · Run to validate'))
+  flow.on('connectionRemoved', () => {
+    invalidateActions()
+    note('Graph changed · Run to validate')
+  })
   let projectId = routeData?.id ?? crypto.randomUUID(),
     shared = {}
   function editing() {
