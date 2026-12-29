@@ -4,6 +4,7 @@ import { encodeFrames } from './media-export.js'
 import { readMovie, readSound } from './movie-reader.js'
 import { timeline, restoreFrames } from './restore-frames.js'
 import { restorationControls, readTiming, explainTiming } from './restoration-controls.js'
+import { restoreProvider } from './restore-provider.js'
 import { get, update } from 'idb-keyval'
 import './movie.css'
 
@@ -174,6 +175,12 @@ export function movie(ctx) {
       if (item) load(item.blob)
     }
   }
+  if (enhance) restoreProvider(ctx, () => {
+    if (!result) return
+    const settings = options()
+    const { width, height, frameRate, format, mute } = settings
+    return { render: result, width, height, frameRate, format, mute, total: timeline(settings).total }
+  }, refresh)
   function options() {
     const value = (n) => field(n).value
     return {

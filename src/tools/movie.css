@@ -373,3 +373,13 @@
 .movieProps input[type=checkbox] {
   flex-shrink: 0;
 }
+.restoreProvider label {
+  display: block;
+  line-height: 1.45;
+}
+.restoreProvider section {
+  max-height: none;
+}
+.movieWelcome .relatedTools:has(button:not([hidden])) {
+  flex-wrap: wrap;
+}

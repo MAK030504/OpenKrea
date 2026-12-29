@@ -80,11 +80,17 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
     signal.throwIfAborted()
     if (failure) throw failure
   }
-  const output = (add) => (chunk, metadata) => {
-    try {
-      if (!signal.aborted && !failure) add.call(muxer, chunk, metadata)
-    } catch (e) {
-      error(e)
+  const output = (add) => {
+    // Some audio encoders include a negative timestamp for encoder delay.
+    // The muxers require nonnegative input even with firstTimestampBehavior.
+    let shift
+    return (chunk, metadata) => {
+      try {
+        shift ??= Math.max(0, -chunk.timestamp)
+        if (!signal.aborted && !failure) add.call(muxer, chunk, metadata, chunk.timestamp + shift)
+      } catch (e) {
+        error(e)
+      }
     }
   }
   let video, sound
