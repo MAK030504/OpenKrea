@@ -251,7 +251,11 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         $('finder').showModal()
       }
     $('search').onclick = search
-    $('setup').onclick = () => $('connect').click()
+    $('setup').onclick = () => {
+      // Dismiss the phone drawer before forwarding the click into the workspace.
+      if (narrow.matches) setSidebar(true)
+      $('connect').click()
+    }
     $('start').onclick = () => go('realtime')
     if (!nodes && !training && route !== 'agent') {
       const button = $('more'),

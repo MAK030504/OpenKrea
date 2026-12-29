@@ -445,7 +445,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   redraw.localSize = () => localEdge(model)
   redraw.localDimensions = (aspect) =>
     dimensions(aspect, localEdge(model), model === 'Z-Image Turbo' ? 16 : 8)
-  redraw.local = async ({ prompt, image, strength, seed, width, height, signal }) => {
+  redraw.local = async ({ prompt, image, mask, strength, seed, width, height, signal }) => {
     signal?.throwIfAborted()
     if (active !== 'comfyui' || !status || !model)
       throw Error('Choose a local ComfyUI checkpoint first.')
@@ -461,6 +461,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
           model,
           prompt,
           image,
+          mask,
           strength,
           seed,
           width,

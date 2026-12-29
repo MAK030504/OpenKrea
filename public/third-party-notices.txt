@@ -1282,3 +1282,7 @@ https://huggingface.co/AnticPan/mini-pixel-art/tree/bd954d7888f863e37a6af8846bb5
 See licenses/mini-pixel-art.txt and licenses/mini-pixel-art-notice.txt for credits and training data.
 The sampling code is adapted to a cancellable web worker. The model loads on demand.
 The worker uses massless (MIT, licenses/massless.txt) and ONNX Runtime Web (MIT) as credited above.
+
+magic-wand-tool 1.1.7 by Ryasnoy Paul, MIT
+https://github.com/Tamersoul/magic-wand-js
+See licenses/magic-wand.txt for the full notice.

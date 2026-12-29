@@ -29,12 +29,15 @@ async function installMock(page, delay) {
   return calls
 }
 async function pair(page, provider = 'comfyui') {
-  await page.locator('#hardwareButton').click()
+  const phone = page.viewportSize().width <= 800
+  if (phone) await page.locator('#collapse').click()
+  await page.locator(phone ? '#setup' : '#hardwareButton').click()
   await page.locator('#modelAdvanced summary').click()
   await page.locator('#provider').selectOption(provider)
   await page.locator('#token').fill('test')
   await page.locator('#pair').click()
   await page.locator('#apply').click()
+  if (phone) await expect(page.locator('#collapse')).toHaveAttribute('aria-expanded', 'false')
 }
 async function reference(page, i) {
   await page.locator('#pickRef').click()
@@ -241,4 +244,112 @@ test('mobile home search, visual matching, board persistence, ordering and Image
   await page.locator('#applyRegion').click()
   await expect(page.locator('.regionVersions button')).toHaveCount(2)
   expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+})
+
+async function flatArtwork(page) {
+  const base64 = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 180
+    c.height = 120
+    const context = c.getContext('2d')
+    context.fillStyle = '#dd7a1c'
+    context.fillRect(0, 0, 180, 120)
+    context.fillStyle = '#114499'
+    context.fillRect(60, 0, 60, 120)
+    return c.toDataURL().split(',')[1]
+  })
+  const chooser = page.waitForEvent('filechooser')
+  await page.locator('#regionUpload').click()
+  await (
+    await chooser
+  ).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') })
+  await expect(page.locator('#regionCanvas')).toHaveAttribute('width', '180')
+}
+
+test('Wand follows connected colors and preserves every unselected pixel after local AI redraw', async ({
+  page,
+}) => {
+  await page.goto('./#retouch')
+  const calls = await installMock(page)
+  await pair(page)
+  await flatArtwork(page)
+  const stage = page.locator('#regionCanvas')
+  await page.getByRole('button', { name: 'Wand', exact: true }).click()
+  await stage.click({ position: { x: 16, y: 44 } })
+  await page.locator('#regionEffect').selectOption('AI redraw')
+  await page.locator('#regionPrompt').fill('A green strip')
+  await page.locator('#applyRegion').click()
+  await expect(page.locator('.regionVersions button')).toHaveCount(2)
+  expect(calls).toHaveLength(1)
+  const { width, height, mask } = calls[0]
+  expect(mask).toMatch(/^data:image\/png;base64,/)
+  const stencil = await page.evaluate(
+    async ({ mask, width, height }) => {
+      const image = new Image()
+      image.src = mask
+      await image.decode()
+      const c = document.createElement('canvas')
+      c.width = width
+      c.height = height
+      const g = c.getContext('2d')
+      g.drawImage(image, 0, 0)
+      const at = (x) => Array.from(g.getImageData(x, height / 2, 1, 1).data)
+      return [
+        image.naturalWidth,
+        image.naturalHeight,
+        at(width / 6),
+        at(width / 2),
+        at((5 * width) / 6),
+      ]
+    },
+    { mask, width, height },
+  )
+  expect(stencil).toEqual([width, height, [255, 255, 255, 255], [0, 0, 0, 255], [0, 0, 0, 255]])
+  const mismatches = await stage.evaluate((c) => {
+    const pixels = c.getContext('2d').getImageData(0, 0, 180, 120).data
+    let differences = 0
+    for (let i = 0; i < 180 * 120; i++) {
+      const x = i % 180
+      const expected =
+        x < 60 ? [0, 255, 0, 255] : x < 120 ? [17, 68, 153, 255] : [221, 122, 28, 255]
+      if (expected.some((v, k) => v !== pixels[i * 4 + k])) differences++
+    }
+    return differences
+  })
+  expect(mismatches).toBe(0)
+})
+
+test('Queue two region prompts on a phone and retry only the failed edit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./#retouch')
+  const calls = await installMock(page)
+  await pair(page)
+  await flatArtwork(page)
+  await page.getByRole('button', { name: 'Wand', exact: true }).click()
+  await page.locator('#regionEffect').selectOption('AI redraw')
+  for (const [x, prompt] of [
+    [10, 'Mint'],
+    [150, 'Thyme'],
+  ]) {
+    await page.locator('#regionCanvas').click({ position: { x, y: 46 } })
+    await page.locator('#regionPrompt').fill(prompt)
+    await page.locator('#queueRegion').click()
+  }
+  expect(calls).toHaveLength(0)
+  await expect(page.locator('#regionBatch li')).toHaveCount(2)
+  expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+  let attempt = 0
+  await page.route('http://127.0.0.1:8789/generate', (route) =>
+    ++attempt === 2 ? route.fulfill({ status: 409, json: { error: 'Busy' } }) : route.fallback(),
+  )
+  await page.locator('#runRegions').click()
+  await expect(page.locator('#regionInfo')).toContainText('retry')
+  await expect(page.locator('#regionBatch li')).toHaveCount(1)
+  await expect(page.locator('.regionVersions button')).toHaveCount(2)
+  await page.locator('#runRegions').click()
+  await expect(page.locator('#regionBatch')).toBeHidden()
+  await expect(page.locator('.regionVersions button')).toHaveCount(3)
+  expect(calls.map((call) => call.prompt)).toEqual(['Mint', 'Thyme'])
+  expect(calls[1].mask).not.toEqual(calls[0].mask)
+  expect(calls[1].image).not.toEqual(calls[0].image)
 })
