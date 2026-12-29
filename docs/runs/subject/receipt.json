@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-29T05:00:06.777Z",
+  "model": "U²-NetP",
+  "licence": "Apache-2.0",
+  "modelHash": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
+  "source": "2b1cb3caecef5704ed40ae3b7fe255972b6c16ca2d720dbbba59b71901edd934",
+  "seconds": 1.358,
+  "width": 1024,
+  "height": 1024,
+  "transparent": 597010,
+  "opaque": 364387,
+  "soft": 87179,
+  "sha256": "af3ca38bd31e76d272036b55cc6e75e80059f6a4e91c2f0217e48528b099ba20"
+}

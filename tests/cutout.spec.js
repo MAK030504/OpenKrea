@@ -152,3 +152,68 @@ test('a cutout workflow exports alpha and retains white interior details in a st
   expect(width).toBe(1024)
   expect(samples).toEqual(expected)
 })
+
+test('subject selection waits for a click, rejects a corrupt file and stops without changing the mask', async ({
+  page: p,
+}) => {
+  let requests = 0
+  let release
+  const untilStopped = new Promise((resolve) => {
+    release = resolve
+  })
+  await p.route('**/*u2netp.onnx', async (route) => {
+    requests++
+    if (requests === 1) return route.fulfill({ status: 200, body: Buffer.from('invalid') })
+    await untilStopped
+    await route.abort().catch(() => {})
+  })
+  await p.goto('./#remove')
+  await button(p, 'Choose from Files').click()
+  await p.locator('#assetGrid button').first().click()
+  const canvas = p.getByLabel('Cutout preview')
+  const before = await canvas.evaluate((c) => c.toDataURL())
+  const find = p.getByRole('button', { name: /^Find subject/ })
+  const status = p.locator('.cutoutProps [role=status]')
+  expect(requests).toBe(0)
+  try {
+    await find.click()
+    await expect(status).toContainText('Could not verify')
+    expect(requests).toBe(1)
+    expect(await canvas.evaluate((c) => c.toDataURL())).toEqual(before)
+    await find.click()
+    await expect.poll(() => requests).toBe(2)
+    await p.locator('.cutoutProps').getByRole('button', { name: 'Stop', exact: true }).click()
+    await expect(status).toContainText('Stopped')
+    expect(await canvas.evaluate((c) => c.toDataURL())).toEqual(before)
+    await button(p, 'Reset').click()
+    await expect(button(p, 'Undo')).toBeEnabled()
+  } finally {
+    release()
+  }
+})
+
+test('Find subject graph waits for Run and can retry a damaged model file', async ({ page: p }) => {
+  let requests = 0
+  await p.route('**/*u2netp.onnx', async (route) => {
+    requests++
+    await route.fulfill({ status: 200, body: Buffer.from('bad') })
+  })
+  await p.goto('./#graph?blank=1')
+  await button(p, '+ Image input').click()
+  await button(p, 'Connect from Image input').click()
+  await button(p, 'Add Find subject').click()
+  await button(p, 'Connect from Find subject').click()
+  await button(p, 'Add Image output').click()
+  await button(p, 'Save graph').click()
+  await expect(p.locator('#toast')).toContainText('Graph saved')
+  await p.reload()
+  await button(p, 'Restore').click()
+  await expect(p.locator('.graph-subject select')).toHaveValue('0')
+  expect(requests).toBe(0)
+  await button(p, 'Run graph').click()
+  await expect(p.locator('.graphDesk [role=status]')).toContainText('Could not verify')
+  expect(requests).toBe(1)
+  await p.getByRole('button', { name: /Retry/ }).first().click()
+  await expect.poll(() => requests).toBe(2)
+  await expect(p.locator('.graphDesk [role=status]')).toContainText('Could not verify')
+})

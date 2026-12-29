@@ -2,6 +2,7 @@ import { photos } from '../photos.js'
 import { assetEntry } from './asset-entry.js'
 import { colorSelection } from './color-selection.js'
 import { loadImage, surface } from './references.js'
+import { subjectMask } from './subject.js'
 import { edgeMask, composeCutout } from './cutout.js'
 import './remove.css'
 
@@ -55,7 +56,9 @@ export async function removeBackground(ctx) {
   </section>
   <section class="cutoutProps">
     <h2>Background remover</h2>
-    <p>Works best with a plain backdrop. Tap a background color, or brush over the edge to refine the cutout.</p>
+    <p>Tap a color to remove a plain backdrop. For a busy background, let the model find your subject.</p>
+    <button data-subject>Find subject · 4.6 MB on first use</button>
+    <p role="status"></p>
     <div class="cutoutModes"><button>Wand</button><button>Erase</button><button>Restore</button></div>
     <label>Tolerance<input type="range" min="0" max="110" value="42" data-tolerance></label>
     <label>Brush diameter<input type="range" min="2" max="180" value="32" data-brush></label>
@@ -66,7 +69,6 @@ export async function removeBackground(ctx) {
     <button hidden data-photo>Choose backdrop</button>
     <div class="row"><button class="primary" data-download>Download PNG</button><button data-keep>Save to Files</button></div>
     <div class="row"><button data-edit>Open in Edit</button><button data-reference>Use in Image</button></div>
-    <p role="status"></p>
     <a href="#remove?provider=fal">Try BiRefNet · Paid ↗</a>
   </section></div>`
   const $ = (selector) => screen.querySelector(selector)
@@ -154,6 +156,45 @@ export async function removeBackground(ctx) {
     mask.clearRect(0, 0, width, height)
     mask.drawImage(edgeMask(source, +action('tolerance').value), 0, 0)
     draw()
+  }
+  let finding
+  const button = action('subject')
+  const runLabel = button.textContent
+  const status = $('[role=status]')
+  button.onclick = async () => {
+    if (finding) return finding.abort()
+    finding = new AbortController()
+    const stop = () => finding.abort()
+    signal.addEventListener('abort', stop, { once: true })
+    const frozen = [
+      $('.cutoutStage'),
+      ...screen.querySelectorAll('.cutoutProps > :is(div,button,label,input)'),
+    ].filter((el) => el !== button)
+    for (const el of frozen) el.inert = true
+    button.textContent = 'Stop'
+    status.textContent = 'Preparing subject finder…'
+    try {
+      const next = await subjectMask(
+        source,
+        finding.signal,
+        (message) => (status.textContent = message),
+      )
+      finding.signal.throwIfAborted()
+      remember()
+      mask.clearRect(0, 0, width, height)
+      mask.drawImage(next, 0, 0)
+      draw()
+      status.textContent = 'Subject selected. Brush over any missed details.'
+    } catch (e) {
+      status.textContent = finding.signal.aborted
+        ? 'Stopped. Your previous mask is unchanged.'
+        : e.message
+    } finally {
+      signal.removeEventListener('abort', stop)
+      for (const el of frozen) el.inert = false
+      button.textContent = runLabel
+      finding = undefined
+    }
   }
   function at(e) {
     const bounds = canvas.getBoundingClientRect()

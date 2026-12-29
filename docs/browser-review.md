@@ -261,7 +261,7 @@ The first review showed a generic page title, an empty unnamed results area and 
 
 ### Media on the canvas
 
-The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups ten additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
+The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups eleven additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
 
 ## Audio and Speech, 29 December
 
@@ -286,7 +286,7 @@ The old drop target kept disabled settings in view and separated saved clips fro
 
 I compared the [public tool](https://www.krea.ai/apps/background-remover) side by side with the [desktop](screens/preview/remove-1440.jpg) and [phone](screens/preview/remove-390.jpg) captures. The public upload button sat at (331, 421) on the 1440 px screen and (106, 266) on the 390 px screen. The old form went straight to a paid service. The new upload area matches that position and adds a Files picker. The square preview starts at y=96 on desktop and wraps below the controls at y=460 on mobile. The slider operates on an example processed locally.
 
-The local tool uses edge-connected color selection and a correction brush. It works best on plain backgrounds. A separate link opens the paid option. [Browser tests](../tests/cutout.spec.js) check upload, editing, saved pixels, transparency, the original file and workflow export.
+The local tool offers edge-connected color selection for plain backgrounds, an optional on-device U²-NetP subject finder and a correction brush. A separate link opens the paid option. [Browser tests](../tests/cutout.spec.js) check upload, editing, saved pixels, transparency, the original file and workflow export.
 
 ## Vectorize, 29 December
 

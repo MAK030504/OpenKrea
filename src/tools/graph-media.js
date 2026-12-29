@@ -18,6 +18,12 @@ const sizes = [
 const select = (title, choices) => ({ choices, fields: option('', title, choices) })
 const outlet = (label, kind) => ({ label, inputs: 1, ports: [kind], output: null, fields: '' })
 export const mediaNodes = {
+  subject: {
+    label: 'Find subject',
+    inputs: 1,
+    run: true,
+    ...select('Trim edge', ['0', '-20', '-10', '10', '20']),
+  },
   cutout: {
     label: 'Cutout',
     inputs: 1,
@@ -72,6 +78,7 @@ export const mediaNodes = {
   audioOut: outlet('Audio output', 'audio'),
   videoOut: outlet('Video output', 'video'),
 }
+mediaNodes.subject.fields += '<small>U²-NetP · 4.6 MB on first use</small>'
 mediaNodes.cutout.fields += '<small>Plain backdrop · Transparent PNG</small>'
 mediaNodes.motion.fields += '<small>Browser · 3 s · WebM</small>'
 mediaNodes.narration.fields += '<small>English · 124 MB on first use</small>'
@@ -189,6 +196,14 @@ async function wanClip(n, [image, prompt], runner, signal, note) {
 export async function mediaStep({ n, inputs, source, runner, signal, note }) {
   const progress = (p) => note(mediaNodes[n.type].label + ' · ' + p + '%')
   switch (n.type) {
+    case 'subject': {
+      const [{ subjectMask }, { composeCutout }] = await Promise.all([
+        import('./subject.js'),
+        import('./cutout.js'),
+      ])
+      signal.throwIfAborted()
+      return composeCutout(inputs[0], await subjectMask(inputs[0], signal, note, +n.value))
+    }
     case 'cutout': {
       const { composeCutout, edgeMask } = await import('./cutout.js')
       signal.throwIfAborted()

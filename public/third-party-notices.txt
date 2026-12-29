@@ -1015,3 +1015,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Subject selection uses U²-NetP by Xuebin Qin, Zichen Zhang, Chenyang Huang,
+Masood Dehghan, Osmar Zaiane and Martin Jagersand (Apache-2.0).
+https://github.com/xuebinqin/U-2-Net
+https://huggingface.co/nfa04/u2netp-onnx
+See licenses/u2net.txt. Model weights are separate from this distribution.
+
+The worker adapts the rembg U2netpSession preprocessing and output normalization
+through the OpenFal browser implementation. MIT. See licenses/rembg.txt.
+https://github.com/danielgatis/rembg/blob/main/rembg/sessions/u2netp.py

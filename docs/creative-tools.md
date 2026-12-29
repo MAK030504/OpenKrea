@@ -28,7 +28,15 @@ In **Background remover**, try the example, upload a PNG, JPEG or WebP (up to 25
 
 Change tolerance to select a wider or narrower range of colors. Use **Erase** and **Restore** to brush over the mask. Undo and redo keep the last ten steps. Soften the edge, leave it transparent or try a solid color or another photo behind it. Download a PNG or save a separate copy in Files. The longest edge is limited to 2048 px. This work stays in the browser. The optional paid model opens a separate form.
 
-On the workflow canvas, choose **Media → Cutout**, connect an image and adjust tolerance. The card uses the same edge selection and produces a transparent image. See the [browser checks](../tests/cutout.spec.js) for a workflow that also exports from a standalone app.
+For busier backgrounds, choose **Find subject**. [U²-NetP](https://huggingface.co/nfa04/u2netp-onnx) looks for a main subject at 320 × 320 px, then applies the soft selection at the current edit size. It can miss thin edges or parts of a group. Use the correction brush to refine them. **Stop** leaves the previous mask intact, and **Undo** reverses a completed selection.
+
+The [worker](../src/local/subject-worker.js) runs ONNX Runtime Web on the CPU. It checks the size and SHA-256 of the 4.6 MB model. If a verified browser copy or a local launcher file is unavailable, the first explicit use can fetch the pinned model from Hugging Face. Your photo stays on your device. The local launcher can read the same file at `models/u2net/u2netp.onnx` under the ComfyUI folder. The Apache-2.0 [U²-Net](https://github.com/xuebinqin/U-2-Net) and MIT [rembg](https://github.com/danielgatis/rembg) credits ship with the app.
+
+On the workflow canvas, **Media → Find subject** has a trim control. Positive values tighten the boundary. Negative values retain more of the edge. The model waits for **Run graph** or **Run app**.
+
+A [local browser run](runs/subject/receipt.json) used the default canvas drawing. It took 1.358 seconds from the click through selection. The [1024 × 1024 output](runs/subject/output.png) shows the model kept some light background between the flower stems and along the outline. Use the wand on the gaps to remove them. Undo, redo, saving, reloading Files and downloading all passed. Run `node tests/local-subject.mjs` to check the saved evidence, or append `--capture` after a build with the local model available to repeat this offline edit.
+
+For a model-free workflow, choose **Media → Cutout**, connect an image and adjust tolerance. The card uses the same edge selection and produces a transparent image. See the [browser checks](../tests/cutout.spec.js) for a workflow that also exports from a standalone app.
 
 ## Organize a workflow
 
