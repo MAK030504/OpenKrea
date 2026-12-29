@@ -1,6 +1,6 @@
 // Only the explicitly chosen desktop launcher loads the terminal prompt.
 // Keep values in the API instance. Never pass them to the browser or a child process.
-const providers = { fal: 'fal', replicate: 'Replicate', imagineart: 'ImagineArt' }
+const providers = { fal: 'fal', replicate: 'Replicate', imagineart: 'ImagineArt', odyssey: 'Odyssey · Live video' }
 function valid(value) {
   return typeof value === 'string' && /^[\x21-\x7e]{1,4096}$/.test(value.trim()) && !/[\r\n]/.test(value)
 }
@@ -33,11 +33,13 @@ export async function providerStart() {
 
 export function sessionEnvironment(env, choice, keys) {
   if (!choice) return env
+  // Live sessions have separate credentials from the image adapters.
+  const allowed = { ...keys, odyssey: 'ODYSSEY_API_KEY' }
   if (
     !Object.hasOwn(providers, choice.provider) ||
-    !Object.hasOwn(keys, choice.provider) ||
+    !Object.hasOwn(allowed, choice.provider) ||
     !valid(choice.value)
   )
     throw Error('Choose a service and enter a single key.')
-  return { ...env, [keys[choice.provider]]: choice.value }
+  return { ...env, [allowed[choice.provider]]: choice.value }
 }

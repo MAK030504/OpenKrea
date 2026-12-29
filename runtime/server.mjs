@@ -1,3 +1,4 @@
+import { liveVideo } from './adapters/odyssey.mjs'
 import { routines } from './adapters/agent-routines.mjs'
 import { startDesktop } from './desktop.mjs'
 import { createConnections } from './connections/service.mjs'
@@ -76,6 +77,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         if (!res.destroyed) reply(200, result)
         return
       }
+      if (req.url === '/live-video' && req.method === 'POST')
+        return reply(200, await liveVideo(await body(req), env))
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);

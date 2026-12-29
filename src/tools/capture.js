@@ -1,8 +1,10 @@
+import { director } from './live-video.js'
 import { loadImage, surface } from './references.js'
 
 // One active source per Realtime session. Input changes revoke automatic
 // redraw permission, including when a browser display track ends on its own.
-export function live({ $, resize, place, toast, signal, runner, keep, openAsset, assets }) {
+export function live(ctx) {
+  const { $, resize, place, toast, signal, runner, keep, openAsset, assets } = ctx
   resize()
   // Display track handling adapted from webrtc/samples getdisplaymedia
   // (BSD-3-Clause, see public/third-party-notices.txt).
@@ -58,8 +60,11 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset,
   }
   function stop(mode = 'draw') {
     request++
-    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frame)
-    else cancelAnimationFrame(frame)
+    if (frame !== undefined) {
+      if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frame)
+      else cancelAnimationFrame(frame)
+      frame = undefined
+    }
     stream?.getTracks().forEach((track) => track.stop())
     video.srcObject = null
     stream = null
@@ -131,6 +136,7 @@ export function live({ $, resize, place, toast, signal, runner, keep, openAsset,
       }
     }
   }
+  director(ctx, stop)
   $('webcam').onclick = () => start('getUserMedia', 'camera')
   $('shareScreen').onclick = () => start('getDisplayMedia', 'screen')
   $('stopCapture').onclick = $('drawSource').onclick = () => stop()

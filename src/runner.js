@@ -532,6 +532,12 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     connectionTab ??= crypto.randomUUID()
     return request('connections', { ...input, tab: connectionTab }, signal)
   }
+  redraw.liveVideo = (approve, signal) => {
+    if (!token) return Promise.resolve({ configured: false })
+    return request('live-video', approve
+      ? { action: 'connect', approved: true }
+      : { action: 'inspect' }, signal)
+  }
   redraw.media = (input) => request('media', input)
   redraw.agent = (input, signal) => request('agent', input, signal)
   $('settings').addEventListener('close', () => {
