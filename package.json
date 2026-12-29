@@ -17,6 +17,8 @@
     "@floating-ui/dom": "1.6.12",
     "@fontsource-variable/inter": "5.2.8",
     "@huggingface/transformers": "4.3.2",
+    "@motion-canvas/2d": "3.17.2",
+    "@motion-canvas/core": "3.17.2",
     "@odysseyml/odyssey": "1.4.0",
     "@tensorflow/tfjs": "4.11.0",
     "@tweenjs/tween.js": "25.0.0",
