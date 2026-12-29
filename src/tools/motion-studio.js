@@ -22,6 +22,7 @@ import {
 } from './motion-engine.js'
 import { templateLibrary } from './motion-templates.js'
 import { studioShortcuts } from './studio-shortcuts.js'
+import { saveMotionSession, restoreMotionSession } from './motion-session.js'
 import './motion-studio.css'
 
 const saved = 'motion-studio-v1'
@@ -591,7 +592,7 @@ export async function motionStudio({
   btn('save').onclick = () =>
     task(async () => {
       editing = null
-      await set(saved, project(), db).catch(() => {
+      await set(saved, saveMotionSession(project(), history, redo), db).catch(() => {
         throw Error('Could not save the project. Free storage or export the keyframes as JSON.')
       })
       note('Project saved in this browser.')
@@ -601,6 +602,9 @@ export async function motionStudio({
       const value = await get(saved, db)
       if (!value) throw Error('Save a Motion project first.')
       await install(value)
+      restoreMotionSession(value, history, redo)
+      btn('undo').disabled = !history.length
+      btn('redo').disabled = !redo.length
     })
   btn('import').onclick = () => btn('file').click()
   btn('file').onchange = () => {
@@ -730,7 +734,7 @@ export async function motionStudio({
   signal.addEventListener(
     'abort',
     () => {
-      if (data && $('.motionTracks')) state.project = project()
+      if (data && $('.motionTracks')) state.project = saveMotionSession(project(), history, redo)
       cancelAnimationFrame(raf)
     },
     { once: true },
@@ -748,6 +752,11 @@ export async function motionStudio({
     }
     signal.throwIfAborted()
     await install(initial)
+    if (initial.history) {
+      restoreMotionSession(initial, history, redo)
+      btn('undo').disabled = !history.length
+      btn('redo').disabled = !redo.length
+    }
   })
   if (!signal.aborted && routeData?.audio && data)
     await audio.attach(routeData.audio, 'Audio selection')

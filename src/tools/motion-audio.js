@@ -268,7 +268,8 @@ export function audioLane({
     () => {
       finish(false)
       pause()
-      context?.close().catch(() => {})
+      if (context && context.state !== 'closed')
+        context.close().catch((error) => console.warn('Could not close audio playback.', error))
       cancelAnimationFrame(waveFrame)
       wave?.destroy()
     },
