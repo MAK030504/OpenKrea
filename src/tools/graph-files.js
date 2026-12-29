@@ -61,6 +61,16 @@ export function resultPlayers({
   function show(id, host, blob, actions = true) {
     if (signal.aborted) return
     forget(id)
+    if (blob.type.startsWith('model/')) {
+      const ext = blob.type === 'model/gltf-binary' ? 'glb' : blob.type.slice(6)
+      const details = document.createElement('small')
+      details.textContent = '3D relief · ' + Math.ceil(blob.size / 1024) + ' KB'
+      const download = document.createElement('button')
+      download.textContent = 'Download ' + ext.toUpperCase()
+      download.onclick = () => save(blob, 'workflow-relief.' + ext)
+      host.replaceChildren(details, download)
+      return
+    }
     const video = blob.type.startsWith('video/')
     const player = document.createElement(video ? 'video' : 'audio')
     const url = URL.createObjectURL(blob)

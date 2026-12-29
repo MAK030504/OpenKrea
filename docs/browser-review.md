@@ -261,7 +261,7 @@ The first review showed a generic page title, an empty unnamed results area and 
 
 ### Media on the canvas
 
-The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups twenty-one additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
+The [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) describes connecting image, video and audio stages. At 1440 and 390 px the new **Media** control groups twenty-two additional cards in one picker to keep the editor toolbar above the graph. The private app view was unavailable for exact measurements. Apps keep audio inputs beside the form and show playable results with separate downloads. The expanded phone view stacks them. A long graph initially let the toolbar cover the final download. The editor now reserves space for the players and step counter and refits after running. [Checks](../tests/graph-media.spec.js) exercise an eight-step graph, saved input, export, playback, file storage and a simulated video service.
 
 ## Audio and Speech, 29 December
 
@@ -293,3 +293,9 @@ The local tool offers edge-connected color selection for plain backgrounds, an o
 I compared the [public vectorizer](https://www.krea.ai/apps/vectorize) with the [desktop](screens/preview/vectorize-1440.jpg) and [phone](screens/preview/vectorize-390.jpg) views. The earlier form opened an editor with no import instructions or comparison. On a 1440 px screen, the heading now starts at (144, 261) and the upload button at (331, 438), within a pixel of the reference. On a 390 px screen the heading starts at (24, 80) and the upload button at (106, 242), two pixels above the reference. A square preview moves below the upload area and stays interactive on phones.
 
 The preview traces the local canvas, with file selection and export available without a provider. This tool uses ImageTracer and supports PNG, JPEG and WebP. The [browser checks](../tests/vector.spec.js) exercise the comparison, overlapping style changes, editable paths and transparent PNGs restored from Files.
+
+## 3D relief, 29 December
+
+I compared the [public 3D app](https://www.krea.ai/apps/ai-3d-model-generator) side by side with the [desktop](screens/preview/3d-1440.jpg) and [phone](screens/preview/3d-390.jpg) views. The previous tool went straight to a mesh editor with controls at the side. The 1440 px view now includes a 504 px square comparison at (732, 112), an upload action at (836, 560) and a prompt panel below it. The heading starts one pixel below the public title. The 390 px view keeps the two-line heading, 358 px comparison at (16, 281) and wide prompt action. Depth and material settings remain below the comparison.
+
+The local relief uses image brightness on an open surface. The rotating preview uses the current drawing. Prompt input opens Image before generation. Full-object reconstruction uses a separately labeled paid form. [Reader tests](../tests/relief.spec.js) check all five export choices and the graph handoff.

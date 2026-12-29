@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { STLExporter } from 'three/addons/exporters/STLExporter.js'
+import { Upload } from 'lucide'
+import { entryNav } from './asset-entry.js'
+import { buildRelief, exportRelief } from './relief.js'
+import { loadImage } from './references.js'
+import './geometry.css'
 
 export function geometry({
   screen,
@@ -15,92 +18,153 @@ export function geometry({
   save,
   toast,
   go,
+  sendPrompt,
+  openAsset,
+  ico,
 }) {
   if (signal.aborted) return
-  screen.innerHTML = `<div class="editDesk"><div class="meshWindow"></div>
-    <div class="properties"><h2>3D relief</h2><p>Raise bright areas of a picture into a textured surface. Drag to orbit or scroll to zoom.</p>
-    <div class="row"><button id="meshUpload">Upload</button><button id="meshPick">Select asset</button></div>
-    <label>Depth<input id="depth" type="range" min="-100" max="100" value="45"></label>
-    <label>Material<select id="material"><option>Textured</option><option>Clay</option><option>Wireframe</option></select></label>
-    <button id="resetView">Reset view</button><button class="primary" id="glb">Download GLB</button><button id="stl">Download STL</button>
-    <button id="meshStill">Save view to Files</button><button id="trellis">AI mesh · TRELLIS ↗</button>
-    <p id="meshInfo" role="status"></p></div></div>`
-  const holder = screen.querySelector('.meshWindow')
-  const scene = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100)
-  scene.background = new THREE.Color(0x16171c)
+  screen.innerHTML = `<div class="assetEntry meshEntry">
+    <div class="reliefLayout">
+      <section>
+        <div class="entryTrail"><a href="#home">OpenKrea</a> / <a href="#apps">Apps</a> / 3D relief</div>
+        <h1>Image to<br>3D relief</h1>
+        <p>Turn a picture into a textured surface by raising its brightest areas. Rotate the view, adjust its depth and export GLB, OBJ, FBX, PLY or STL.</p>
+      </section>
+      <div class="reliefTool">
+        <div class="entryDemo">
+          <div id="meshStage"></div>
+          <img id="meshBefore" alt="Original" class="entryBefore">
+          <span>Image</span><button id="meshHandle">3D relief ↻</button>
+          <input type="range" min="0" max="100" value="50" aria-label="Compare 3D relief" id="meshCompare">
+          <button id="meshUpload">${ico(Upload)} Upload a picture</button>
+        </div>
+        <div class="reliefPrompt">
+          <label for="toMesh">Or start with words</label>
+          <textarea id="toMesh" rows="2" maxlength="1100" placeholder="A cobalt enamel flower with a golden center"></textarea>
+          <div><button id="meshPick">Choose from Files</button><button id="meshSubmit">Upload an image</button></div>
+        </div>
+        <p id="meshHint">Use the slider to compare. A prompt opens Image. After generating, choose 3D in Files.</p>
+      </div>
+    </div>
+    <section class="reliefControls">
+      <div><h2>Shape the surface</h2>
+        <label>Depth<input id="depth" type="range" min="-100" max="100" value="45"></label>
+        <label>Material<select id="material"><option>Textured</option><option>Clay</option><option>Wireframe</option></select></label>
+        <div><button id="meshRotate" aria-pressed="false">Rotate view</button><button id="resetView">Reset view</button><button id="meshStill">Save view to Files</button></div>
+      </div>
+      <div><h2>Export 3D relief</h2>
+        <p>This mesh is an open surface. Choose GLB for a textured model or STL, PLY and OBJ for geometry. Wireframe affects the preview only.</p>
+        <div>${['GLB', 'OBJ', 'FBX', 'PLY', 'STL'].map((f) => '<button disabled id="' + f.toLowerCase() + '" data-export-mesh="' + f + '">Download ' + f + '</button>').join('')}</div>
+        <p id="meshInfo" role="status"></p>
+        <button id="trellis">Create a full mesh with TRELLIS · Paid ↗</button>
+      </div>
+    </section>
+  </div>`
+  entryNav(screen.querySelector('.meshEntry'), ico)
+  const holder = $('meshStage')
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100)
+  scene.background = new THREE.Color(0xeeeef1)
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9cafa, 1.8))
   const key = new THREE.DirectionalLight(0xfffaf5, 2.1)
   key.position.set(-1, 3, 2)
   scene.add(key)
-  let renderer, controls
+  let renderer, controls, model, image
+  const range = $('meshCompare')
+  const original = $('meshBefore')
+  const demo = holder.parentElement
+  const downloads = screen.querySelectorAll('[data-export-mesh]')
+  function redraw() {
+    renderer?.render(scene, camera)
+  }
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
     renderer.setPixelRatio(Math.min(2, devicePixelRatio))
     holder.append(renderer.domElement)
     controls = new OrbitControls(camera, renderer.domElement)
+    controls.minDistance = 1
+    controls.maxDistance = 12
     controls.addEventListener('change', redraw)
   } catch {
-    holder.textContent =
-      'WebGL is unavailable. The source image is shown below. Mesh export is available.'
-    $('meshStill').disabled = $('resetView').disabled = true
+    renderer?.dispose()
+    renderer = undefined
+    $('meshStill').disabled =
+      $('resetView').disabled =
+      $('meshRotate').disabled =
+      range.disabled =
+        true
+    $('meshHint').textContent =
+      'This browser cannot show the 3D preview. You can still export the surface from the source image.'
+    $('meshHandle').hidden = true
+    demo.classList.add('flat')
   }
-  const geometry = new THREE.PlaneGeometry(3, 3, 128, 128)
-  const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.73 })
-  const mesh = new THREE.Mesh(geometry, material)
-  scene.add(mesh)
-  let texture, heights
-  function redraw() {
-    renderer?.render(scene, camera)
+  function compare() {
+    original.style.clipPath = 'inset(0 ' + (100 - range.value) + '% 0 0)'
+    demo.style.setProperty('--divider', range.value + '%')
   }
+  range.oninput = compare
+  function orbit(enabled) {
+    if (!controls) return
+    demo.classList.toggle('rotating', enabled)
+    controls.enabled = enabled
+    $('meshRotate').setAttribute('aria-pressed', enabled)
+    $('meshHandle').textContent = enabled ? 'Compare' : '3D relief ↻'
+    $('meshRotate').textContent = enabled ? 'Compare original' : 'Rotate view'
+    $('meshHint').textContent = enabled
+      ? 'Drag the surface to rotate. Scroll or pinch to zoom.'
+      : 'Use the slider to compare. A prompt opens Image. After generating, choose 3D in Files.'
+  }
+  $('meshHandle').onclick = () => orbit(!controls.enabled)
+  $('meshRotate').onclick = () => {
+    orbit(!controls.enabled)
+    demo.scrollIntoView({ block: 'center' })
+  }
+  compare()
+  orbit(false)
   function update() {
-    if (!heights) return
-    const attr = geometry.getAttribute('position')
-    for (let i = 0; i < attr.count; i++) attr.setZ(i, (heights[i] * +$('depth').value) / 100)
-    attr.needsUpdate = true
-    geometry.computeVertexNormals()
-    material.map = $('material').value === 'Textured' ? texture : null
-    material.wireframe = $('material').value === 'Wireframe'
-    material.needsUpdate = true
+    if (!model) return
+    model.update(+$('depth').value, $('material').value)
     redraw()
   }
   let sequence = 0
   async function change(source) {
     const current = ++sequence
-    const image = new Image()
-    image.src = source
-    await image.decode()
-    if (signal.aborted || current !== sequence) return
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 129
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(image, 0, 0, 129, 129)
-    const data = ctx.getImageData(0, 0, 129, 129).data
-    heights = Float32Array.from(
-      { length: 129 * 129 },
-      (_, i) =>
-        (data[i * 4] * 0.2126 + data[i * 4 + 1] * 0.7152 + data[i * 4 + 2] * 0.0722) / 255 - 0.5,
-    )
-    const ratio = image.width / image.height
-    mesh.scale.set(Math.min(1, ratio), Math.min(1, 1 / ratio), 1)
-    texture?.dispose()
-    texture = new THREE.Texture(image)
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.needsUpdate = true
-    if (!renderer) {
-      holder.querySelector('img')?.remove()
-      holder.append(image)
+    try {
+      const next = await loadImage(source)
+      if (signal.aborted || current !== sequence) return
+      const nextModel = buildRelief(next)
+      if (model) {
+        scene.remove(model.mesh)
+        model.dispose()
+      }
+      image = next
+      model = nextModel
+      scene.add(model.mesh)
+      original.src = source
+      update()
+      $('meshInfo').textContent =
+        '32,768 triangles · ' + image.width + ' × ' + image.height + ' texture'
+      for (const action of downloads) action.disabled = false
+    } catch {
+      if (!signal.aborted) toast('Could not read this picture. Choose another one.')
     }
-    $('meshInfo').textContent =
-      '32,768 triangles · ' + image.width + ' × ' + image.height + ' texture'
-    update()
   }
   $('depth').oninput = $('material').onchange = update
   $('meshUpload').onclick = () => upload(change)
   $('meshPick').onclick = () => assets(change)
-  $('trellis').onclick = () => go('mesh')
+  $('toMesh').oninput = () => {
+    $('meshSubmit').textContent = $('toMesh').value.trim() ? 'Open in Image' : 'Upload an image'
+  }
+  $('meshSubmit').onclick = () => {
+    const prompt = $('toMesh').value.trim()
+    if (prompt) sendPrompt(prompt)
+    else upload(change)
+  }
+  $('trellis').onclick = () => {
+    if (image) openAsset('mesh', image.src)
+  }
   $('resetView').onclick = () => {
-    camera.position.set(0.75, -1.8, 4.9)
+    camera.position.set(0.75, -1.8, 5.65)
     controls?.target.set(0, 0, 0)
     controls?.update()
     redraw()
@@ -119,26 +183,29 @@ export function geometry({
     keep(renderer.domElement.toDataURL(), '3D relief')
     go('files')
   }
-  $('glb').onclick = async () => {
-    try {
-      mesh.updateMatrixWorld()
-      const file = await new GLTFExporter().parseAsync(mesh, { binary: true })
-      save(new Blob([file], { type: 'model/gltf-binary' }), 'relief.glb')
-    } catch (e) {
-      toast(e.message)
+  for (const action of downloads)
+    action.onclick = async () => {
+      action.disabled = true
+      try {
+        const format = action.dataset.exportMesh
+        const file = await exportRelief(
+          image,
+          format,
+          +$('depth').value,
+          $('material').value === 'Clay' ? 'Clay' : 'Textured',
+        )
+        if (!signal.aborted) save(file, 'relief.' + format.toLowerCase())
+      } catch (e) {
+        if (!signal.aborted) toast(e.message)
+      } finally {
+        action.disabled = false
+      }
     }
-  }
-  $('stl').onclick = () => {
-    mesh.updateMatrixWorld()
-    save(new Blob([new STLExporter().parse(mesh, { binary: true })]), 'relief.stl')
-  }
   signal.addEventListener(
     'abort',
     () => {
       observer.disconnect()
-      geometry.dispose()
-      texture?.dispose()
-      material.dispose()
+      model?.dispose()
       controls?.dispose()
       renderer?.dispose()
     },

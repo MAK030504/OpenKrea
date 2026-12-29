@@ -1,6 +1,22 @@
 import { Upload, Menu } from 'lucide'
 import './asset-entry.css'
 
+export function entryNav(host, ico) {
+  host.insertAdjacentHTML(
+    'afterbegin',
+    `    <nav>
+      <a class="entryBrand" href="#home">OpenKrea</a>
+      <div class="entryLinks">
+      <a href="#apps">Apps</a><a href="#image">Image</a><a href="#video">Video</a><a href="#enhancer">Enhancer</a>
+      <a href="#nodes">Workflows</a><a href="#edit">Edit</a><a href="#realtime">Realtime</a></div>
+      <div class="row"><a class="entryOpen" href="#home">Open studio</a><a href="#files">Files</a><button aria-label="Show tools" aria-expanded="false">${ico(Menu)}</button></div>
+    </nav>`,
+  )
+  const nav = host.querySelector('nav')
+  const more = nav.querySelector('button')
+  more.onclick = () => more.setAttribute('aria-expanded', nav.classList.toggle('opened'))
+}
+
 // Public tool links can open directly here, without a project or provider.
 export function assetEntry(
   { screen, signal, upload, assets, ico, openAsset, id },
@@ -20,13 +36,6 @@ export function assetEntry(
 ) {
   if (signal.aborted) return
   screen.innerHTML = `<div class="assetEntry">
-    <nav>
-      <a class="entryBrand" href="#home">OpenKrea</a>
-      <div class="entryLinks">
-      <a href="#apps">Apps</a><a href="#image">Image</a><a href="#video">Video</a><a href="#enhancer">Enhancer</a>
-      <a href="#nodes">Workflows</a><a href="#edit">Edit</a><a href="#realtime">Realtime</a></div>
-      <div class="row"><a class="entryOpen" href="#home">Open studio</a><a href="#files">Files</a><button aria-label="Show tools" aria-expanded="false">${ico(Menu)}</button></div>
-    </nav>
     <div class="entryBody">
       <section>
         <div class="entryTrail"><a href="#home">OpenKrea</a> / <a href="#apps">Apps</a> / ${title}</div>
@@ -52,9 +61,7 @@ export function assetEntry(
   $('[data-choose]').onclick = () => upload(choose)
   $('[data-assets]').onclick = () => assets(choose)
   $('[data-example]').onclick = () => choose(example)
-  const nav = $('.assetEntry nav'),
-    more = nav.querySelector('button')
-  more.onclick = () => more.setAttribute('aria-expanded', nav.classList.toggle('opened'))
+  entryNav($('.assetEntry'), ico)
   const demo = $('.entryDemo'),
     range = demo.querySelector('input')
   before.classList.add('entryBefore')

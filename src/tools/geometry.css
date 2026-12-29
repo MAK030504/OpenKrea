@@ -1,0 +1,248 @@
+.meshEntry {
+  --paper: #f2f2f3;
+  background: #0b0b0c;
+  & button {
+    border: 0;
+    border-radius: 999px;
+    padding: 12px 17px;
+    background: #252526;
+    color: #f6f7fa;
+  }
+  & .entryDemo {
+    background: #f1f1f2;
+  }
+  & .entryDemo::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--divider);
+    z-index: 2;
+    width: 2px;
+    background: white;
+    box-shadow: 0 0 6px #0b0c1130;
+    pointer-events: none;
+  }
+  & .entryDemo .entryBefore {
+    object-fit: contain;
+    background: #eeeef1;
+  }
+  & .entryDemo span {
+    top: 17px;
+    font-size: 14px;
+  }
+  & #meshCompare::-webkit-slider-thumb {
+    width: 42px;
+    height: 42px;
+    border: 0;
+  }
+  & #meshSubmit,
+  & #meshUpload,
+  & #glb,
+  & #meshRotate[aria-pressed='true'] {
+    background: white;
+    color: #111218;
+  }
+  & #meshUpload {
+    z-index: 4;
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    max-width: 90%;
+    min-width: min(90%, 296px);
+    padding-block: 6px;
+    font-size: 15px;
+    box-shadow: 0 4px 18px #0002;
+  }
+  & #meshUpload svg {
+    width: 18px;
+    height: 18px;
+  }
+  & .rotating .entryBefore,
+  & .rotating input,
+  & .rotating span,
+  & .rotating::after,
+  & .flat::after,
+  & .flat input,
+  & .flat span + span {
+    display: none;
+  }
+  & .flat .entryBefore {
+    clip-path: none !important;
+  }
+  & h1,
+  & h2,
+  & p {
+    margin: 0;
+  }
+}
+.reliefLayout {
+  margin: 0 auto;
+  padding: 32px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 464px) minmax(0, 1fr);
+  gap: 64px;
+  max-width: 1376px;
+  & h1 {
+    margin: 20px 0 24px;
+    font-size: clamp(52px, 5.3vw, 76px);
+    letter-spacing: -0.051em;
+    font-weight: 550;
+    line-height: 0.98;
+  }
+  & section p {
+    font-size: 20px;
+    color: #b6b5ba;
+    line-height: 1.45;
+  }
+}
+.reliefTool {
+  width: min(100%, 504px);
+  margin: 0 auto;
+  & #meshStage {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+  }
+  & #meshHint {
+    text-align: center;
+    font-size: 13px;
+    line-height: 20px;
+    margin: 20px -65px 0;
+    color: #b0b0b6;
+  }
+}
+.reliefPrompt {
+  margin-top: 20px;
+  background: #19191a;
+  border-radius: 24px;
+  border: 1px solid #27272b;
+  padding: 20px 12px 12px;
+  & label {
+    padding-inline: 10px;
+    font-size: 12px;
+    color: #b0afba;
+    text-transform: uppercase;
+  }
+  & textarea {
+    display: block;
+    background: transparent;
+    width: 100%;
+    border: 0;
+    padding: 0 10px;
+    margin: 8px 0 12px;
+    line-height: 24px;
+    font-size: 16px;
+    height: 48px;
+    font-weight: 400;
+    resize: none;
+  }
+  & > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  & button {
+    font-size: 14px;
+  }
+  & #meshSubmit {
+    min-width: 158px;
+    min-height: 48px;
+    font-weight: 580;
+  }
+}
+.reliefControls {
+  padding: 48px max(24px, calc(50vw - 584px)) 90px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+  background: #131315;
+  & h2 {
+    font-size: 30px;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+  & > div {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    align-items: stretch;
+  }
+  & label,
+  & > div > div {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  & label {
+    align-items: center;
+    justify-content: space-between;
+  }
+  & input,
+  & select {
+    width: 60%;
+  }
+  & p {
+    line-height: 1.45;
+    color: #c1c1c7;
+  }
+}
+@media (max-width: 1100px) {
+  .reliefTool #meshHint {
+    margin-inline: 0;
+  }
+}
+@media (max-width: 960px) {
+  .reliefLayout {
+    display: block;
+    margin: auto;
+    padding: 16px;
+    max-width: 536px;
+    & h1 {
+      font-size: 40px;
+      line-height: 38px;
+      margin: 0 0 16px;
+    }
+    & section p {
+      font-size: 15px;
+      line-height: 24px;
+      margin-bottom: 37px;
+    }
+  }
+  .meshEntry #meshUpload {
+    display: none;
+  }
+  .reliefPrompt {
+    margin-top: 16px;
+    padding-top: 21px;
+    & > div {
+      flex-direction: column-reverse;
+    }
+    & #meshSubmit {
+      min-height: 56px;
+    }
+  }
+  .reliefControls {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+}
+
+.meshEntry #meshHandle {
+  position: absolute;
+  top: 17px;
+  right: 12px;
+  z-index: 4;
+  border: 0;
+  padding: 6px 12px;
+  font-size: 14px;
+  color: white;
+  background: #16181a88;
+}

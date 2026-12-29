@@ -28,7 +28,13 @@ for (const folder of ['src', 'dist']) {
   }
 }
 const notices = await readFile('public/third-party-notices.txt', 'utf8')
-for (const pkg of ['mp4-muxer', 'webm-muxer', '@viselect/vanilla', 'sortablejs']) {
+for (const pkg of [
+  'mp4-muxer',
+  'webm-muxer',
+  '@viselect/vanilla',
+  'sortablejs',
+  '@comfyorg/fbx-exporter-three',
+]) {
   assert(
     notices.includes(
       await readFile('node_modules/' + pkg + '/LICENSE', 'utf8').then((t) =>

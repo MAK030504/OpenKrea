@@ -18,6 +18,11 @@ const sizes = [
 const select = (title, choices) => ({ choices, fields: option('', title, choices) })
 const outlet = (label, kind) => ({ label, inputs: 1, ports: [kind], output: null, fields: '' })
 export const mediaNodes = {
+  relief: {
+    ...outlet('3D relief', 'image'),
+    ...select('Format', ['GLB', 'STL', 'OBJ', 'PLY', 'FBX']),
+    run: true,
+  },
   join: {
     label: 'Join text',
     inputs: 2,
@@ -155,6 +160,7 @@ export const mediaNodes = {
   audioOut: outlet('Audio output', 'audio'),
   videoOut: outlet('Video output', 'video'),
 }
+mediaNodes.relief.fields += '<small>Open surface · 32,768 triangles</small>'
 mediaNodes.overlay.fields += '<small>Base first, overlay second</small>'
 mediaNodes.mask.fields += '<small>Image first, mask second</small>'
 mediaNodes.writer.fields += '<small>SmolLM2 · 367 MB on first use</small>'
@@ -291,6 +297,11 @@ async function wanClip(n, [image, prompt], runner, signal, note) {
 export async function mediaStep({ n, inputs, source, runner, signal, note }) {
   const progress = (p) => note(mediaNodes[n.type].label + ' · ' + p + '%')
   switch (n.type) {
+    case 'relief': {
+      const { exportRelief } = await import('./relief.js')
+      signal.throwIfAborted()
+      return exportRelief(inputs[0], n.value)
+    }
     case 'writer': {
       const { draft } = await import('./graph-text.js')
       return draft(inputs[0], +n.value, runner, signal, note)

@@ -485,6 +485,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       ['apps/image-to-video', 'animate'],
       ['apps/background-remover', 'remove'],
       ['apps/vectorize', 'vectorize'],
+      ['apps/ai-3d-model-generator', '3d'],
       ['apps/enhance', 'enhancer'],
       ['apps/sketch-to-image', 'realtime'],
       ['apps/enhance/image-upscaler', 'enhancer'],

@@ -9,10 +9,20 @@ Use **More** or search by tool name. The [screen registry](../src/tools/index.js
 | Realtime | Camera and Share screen replace the drawing temporarily and feed the main preview. Browser print filters process frames on your device. **Add frame** stops capture and inserts the unfiltered still on the [Konva](https://github.com/konvajs/konva) canvas. **Use on canvas** places the output instead. No microphone is requested. |
 | Enhancer | **AI upscale 2×** loads the [UpscalerJS](https://github.com/thekevinscott/upscaler) RDN model and [TensorFlow.js](https://github.com/tensorflow/tfjs) only when used. The model works on RGB inputs up to 2048 px per side in overlapping tiles. Transparent pixels lose alpha. CPU fallback may take time. |
 | Freeform nodes | [Drawflow](https://github.com/jerosoler/Drawflow) supports dragging, connecting, zooming and deleting. Use the right port of one card and the left port of another. Select a wire and press Delete to disconnect. Mix two inputs with Blend. Each branch caches unchanged intermediate images. Save named graphs with their 1024 px inputs to IndexedDB. Projects, Apps, Examples and Templates are available on the Nodes overview. |
-| 3D relief | [Three.js](https://github.com/mrdoob/three.js) creates an open surface from image brightness. Orbit in WebGL, adjust depth and material, then save a still, textured GLB or geometry-only STL. Without WebGL, use mesh export and the source preview. The surface has no closed back. |
+| 3D relief | [Three.js](https://github.com/mrdoob/three.js) creates an open surface from image brightness. Orbit in WebGL, adjust depth and material, then save a still or export GLB, FBX, OBJ, PLY or STL. Without WebGL, use mesh export and the source preview. The surface has no closed back. |
 | Vectorize | [ImageTracer](https://github.com/jankovicsandras/imagetracerjs) quantizes and traces an image with a working edge up to 768 px. Download editable SVG or save a raster preview. |
 | Audio | [WaveSurfer](https://github.com/katspaugh/wavesurfer.js) decodes supported files up to 40 MB. Choose a time interval, level and optional short fades. Preview and export 44.1 kHz WAV with up to two channels. |
 | Files | Name collections, filter by title or favorites and export the visible selection. [fflate](https://github.com/101arrowz/fflate) bundles media and index.json locally. Review the index and files before sharing. |
+
+## Make a 3D relief
+
+Open **3D relief**, upload a PNG, JPEG or WebP, or choose a picture from Files. The comparison starts with your current drawing. Drag the divider or choose **3D relief ↻** to orbit the surface with a finger or mouse. Pinch or scroll to zoom. The controls below the preview change material and depth. A negative depth raises darker areas.
+
+The geometry contains 32,768 triangles sampled from brightness. It is an open surface, so it needs a back and sides before a watertight print. Thin details can disappear at the 129 × 129 sample grid. **Save view to Files** captures the current camera view as a PNG when WebGL is available. Without WebGL, the original picture and file exports remain available.
+
+Choose GLB to keep the texture, or use the binary [FBX exporter](https://github.com/Comfy-Org/fbx-exporter-three). STL, PLY and OBJ here carry geometry. Wireframe is a display setting. You can also connect an image to **+ Media → 3D relief** in a workflow and choose a file format there. [Browser checks](../tests/relief.spec.js) read back all five meshes and verify the triangle count, depth and shape.
+
+A text description opens Image as a draft. After generating, go to Files and select **3D** on the picture. **TRELLIS** is a separate paid service for reconstructing a full mesh from a picture. Opening its form carries the selected picture into the form without sending it.
 
 ## Trace an image
 

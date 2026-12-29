@@ -127,7 +127,9 @@ export async function graph({
             flow.updateConnectionNodes('node-' + id)
           } else if (canvas instanceof Blob) {
             const actions =
-              el.classList.contains('graph-videoOut') || el.classList.contains('graph-audioOut')
+              el.classList.contains('graph-videoOut') ||
+              el.classList.contains('graph-audioOut') ||
+              el.classList.contains('graph-relief')
             players.show(id, el.querySelector('.mediaSlot'), canvas, actions)
             flow.updateConnectionNodes('node-' + id)
           } else {
@@ -232,14 +234,17 @@ export async function graph({
     if (
       ['audio', 'video'].includes(outputType(spec)) ||
       type === 'audioOut' ||
-      type === 'videoOut'
+      type === 'videoOut' ||
+      type === 'relief'
     ) {
       const slot = document.createElement('div')
       slot.className = 'mediaSlot'
       slot.textContent =
-        (spec.ports?.[0] === 'audio' && type === 'audioOut') || spec.output === 'audio'
-          ? 'Audio preview'
-          : 'Video preview'
+        type === 'relief'
+          ? 'Run to export a model'
+          : (spec.ports?.[0] === 'audio' && type === 'audioOut') || spec.output === 'audio'
+            ? 'Audio preview'
+            : 'Video preview'
       for (const event of ['mousedown', 'touchstart'])
         slot.addEventListener(event, (e) => e.stopPropagation(), { signal })
       el.querySelector('canvas').replaceWith(slot)
