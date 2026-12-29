@@ -35,6 +35,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     const providers = deps.configured();
     if (comfy) providers.unshift('comfyui');
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state };
+    if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
     if (deps.desktop) {
       const mode = await deps.desktop.state(comfy)
       if (mode) result.desktop = mode

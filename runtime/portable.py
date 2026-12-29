@@ -56,9 +56,11 @@ def create(directory, platform, cache):
         add('NODE-LICENSE.txt', license_text)
         if windows:
             add(f'Start {NAME}.cmd', b'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0node.exe" runtime\\launch.mjs\r\nif errorlevel 1 pause\r\n')
+            add('Start with provider.cmd', b'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0node.exe" runtime\\launch.mjs --with-provider\r\nif errorlevel 1 pause\r\n')
         else:
             suffix = 'sh' if target == 'linux' else 'command'
             add(f'Start {NAME}.'+suffix, b'#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./node runtime/launch.mjs\n', True)
+            add('Start with provider.'+suffix, b'#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./node runtime/launch.mjs --with-provider\n', True)
         for name in sorted(site.namelist()):
             if not name.endswith('/'):
                 add('site/'+name, site.read(name))

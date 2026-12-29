@@ -60,6 +60,12 @@ The [Hugging Face JavaScript client](https://github.com/huggingface/huggingface.
 
 ## Provider keys and static hosting
 
+**Use your own account without typing commands.** In the extracted studio ZIP open **Start with provider** (`.command` on Mac, `.cmd` on Windows or `.sh` on Linux). Close a previous local studio window first. Pick fal, Replicate or ImagineArt with the arrow keys and press Enter. Paste your API key into the masked launcher prompt. Escape cancels before the app starts. Leave that window open, then choose the matching provider in the app. Starting the app does not check credits, verify a key or submit a job. Provider fees apply when you run a model.
+
+The launcher uses [Clack](https://github.com/bombshell-dev/clack) (MIT). The key goes to the local runner for this session. The launcher does not write it to a settings file, a URL or the browser. Quit the launcher to end this session. The ordinary Start shortcut still works without a key. From a built checkout you can also run `node runtime/launch.mjs --with-provider`.
+
+### Advanced setup
+
 Set the desired environment variable in the runner terminal before startup. Use **FAL_KEY** for fal, **REPLICATE_API_TOKEN** for Replicate or **IMAGINEART_API_KEY** for ImagineArt. The shared provider routes send text prompts to paid services. Keep keys out of frontend builds, Git commits and the pairing field. There is no automatic paid fallback.
 
 The helper listens on 127.0.0.1:8789. For another trusted Pages host, set **STUDIO_ORIGIN** to the exact HTTPS origin without a path. If your browser blocks local network access from Pages, launch the app locally using its main README. Keep both services on loopback.
