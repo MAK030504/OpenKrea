@@ -1,5 +1,7 @@
 import Drawflow from 'drawflow'
 import { get, set, update } from 'idb-keyval'
+import { decoratePorts, portIssue, outputType } from './graph-ports.js'
+import { graphLayout } from './graph-layout.js'
 import { runProgress } from './run-progress.js'
 import {
   starterGraph,
@@ -55,7 +57,7 @@ export async function graph({
       type: n.name,
       ...(modules[n.name].local || modules[n.name].hosted
         ? readPrompt(node(n.id))
-        : { value: node(n.id).querySelector('select,input')?.value }),
+        : { value: node(n.id).querySelector('select,input,textarea')?.value }),
       ...(n.name === 'print' ? { mix: Number(node(n.id).querySelector('[name=mix]').value) } : {}),
       parents: Object.values(n.inputs).map((p) => p.connections.map((c) => +c.node)),
     }))
@@ -154,7 +156,7 @@ export async function graph({
     const id = flow.addNode(
       type,
       spec.inputs,
-      type === 'output' ? 0 : 1,
+      outputType(spec) ? 1 : 0,
       x,
       y,
       'graph-' + type,
@@ -166,10 +168,11 @@ export async function graph({
     )
     const el = node(id)
     el.querySelector('.graphLabel button').onclick = () => flow.removeNodeId('node-' + id)
+    decoratePorts({ node: el, modules, type, source: +id, nodes, create, wire, screen, note })
     if (spec.local || spec.hosted) {
       prompts.hidden = false
       promptControls(el, { ...entry, id }, cache, () => execute())
-    } else if (value != null) el.querySelector('input,select').value = value
+    } else if (value != null) el.querySelector('input,select,textarea').value = value
     if (type === 'print') el.querySelector('[name=mix]').value = entry.mix ?? 82
     for (const field of el.querySelectorAll('textarea,input,select'))
       field.onchange = () => execute()
@@ -194,7 +197,7 @@ export async function graph({
     return id
   }
   let loading = false
-  function open(entries) {
+  function open(entries, savedLayout) {
     progress.clear(true)
     loading = true
     flow.clear()
@@ -207,38 +210,59 @@ export async function graph({
         flow.addConnection(ids.get(pid), ids.get(n.id), 'output_1', 'input_' + (i + 1)),
       )
     loading = false
+    layout.restore(savedLayout, ids)
     fit.click()
     execute()
+  }
+  function wire(source, target, index) {
+    flow.addConnection(source, target, 'output_1', 'input_' + (index + 1))
+  }
+  function create(type) {
+    if (nodes().length >= 24) return note('Up to 24 nodes per graph.')
+    const items = nodes()
+    const x = 35 + (items.length % 3) * 275
+    const y = Math.max(
+      40,
+      ...items
+        .filter((n) => Math.abs(n.pos_x - x) < 252)
+        .map((n) => n.pos_y + node(n.id).offsetHeight + 45),
+    )
+    const id = add({ type, x, y })
+    fit.click()
+    note('Drag between matching ports or use the arrow on a card to connect a step.')
+    return id
   }
   for (const [type, spec] of Object.entries(modules)) {
     const button = document.createElement('button')
     button.textContent = '+ ' + spec.label
-    button.onclick = () => {
-      if (nodes().length >= 24) return note('Up to 24 nodes per graph.')
-      // Keep the new card clear of existing ports and bring the row into view.
-      const items = nodes()
-      const x = 35 + (items.length % 3) * 275
-      const y = Math.max(
-        40,
-        ...items
-          .filter((n) => Math.abs(n.pos_x - x) < 252)
-          .map((n) => n.pos_y + node(n.id).offsetHeight + 45),
-      )
-      add({ type, x, y })
-      fit.click()
-      note(
-        'Drag a wire from a right port to a left port. Select a wire and press Delete to remove it.',
-      )
-    }
+    button.onclick = () => create(type)
     $('.graphTools').append(button)
   }
+  const layout = graphLayout({ flow, mount, node, tools: $('.graphTools'), fit, note, signal })
   flow.on('nodeRemoved', (id) => {
     sources.delete(+id)
     cache.delete(+id)
-    prompts.hidden = !mount.querySelector('textarea')
+    prompts.hidden = !mount.querySelector(
+      '.graph-generate,.graph-redraw,.graph-hosted,.graph-sprite',
+    )
   })
-  flow.on('connectionCreated', () => {
-    if (!loading) execute()
+  flow.on('connectionCreated', ({ output_id, input_id, output_class, input_class }) => {
+    if (loading) return
+    const src = flow.getNodeFromId(output_id)
+    const dest = flow.getNodeFromId(input_id)
+    const issue = portIssue(
+      modules,
+      src.name,
+      dest.name,
+      Number(input_class.slice(6)) - 1,
+      src.outputs[output_class].connections.length,
+    )
+    if (issue || dest.inputs[input_class].connections.length > 1) {
+      flow.removeSingleConnection(output_id, input_id, output_class, input_class)
+      note(issue || 'Each input accepts one wire. Remove the current wire first.')
+      return
+    }
+    execute()
   })
   flow.on('connectionRemoved', () => note('Graph changed · Run to validate'))
   const title = $('[aria-label="Project name"]')
@@ -274,7 +298,7 @@ export async function graph({
       for (const n of entries)
         if (n.type === 'input') n.image = processNode(n, [], sources.get(n.id)).toDataURL()
       const name = title.value.trim() || 'Untitled workflow'
-      const project = { name, id: projectId, entries, at: Date.now() }
+      const project = { name, id: projectId, entries, layout: layout.save(), at: Date.now() }
       await update(
         projectsKey,
         (rows = []) => [project, ...rows.filter((p) => p.id !== projectId)],
@@ -294,7 +318,7 @@ export async function graph({
       if (!entries) return note('Save a graph first.')
       projectId = record.id || crypto.randomUUID()
       title.value = record.name || 'Untitled workflow'
-      open(entries)
+      open(entries, record.layout)
       const inputs = entries.filter((n) => n.type === 'input')
       for (const [i, id] of [...sources.keys()].entries()) {
         if (!inputs[i].image) continue
@@ -313,10 +337,30 @@ export async function graph({
   plus.onclick = () => flow.zoom_in()
   fit.onclick = () => {
     const items = nodes()
-    const x = Math.min(0, ...items.map((n) => n.pos_x - 28))
-    const y = Math.min(0, ...items.map((n) => n.pos_y - 28))
-    const w = Math.max(300, ...items.map((n) => n.pos_x + 244)) - x
-    const h = Math.max(300, ...items.map((n) => n.pos_y + node(n.id).offsetHeight + 15)) - y
+    layout.draw()
+    const labels = [...mount.querySelectorAll('.graphFrame')]
+    const x = Math.min(
+      0,
+      ...labels.map((el) => el.offsetLeft - 10),
+      ...items.map((n) => n.pos_x - 28),
+    )
+    const y = Math.min(
+      0,
+      ...labels.map((el) => el.offsetTop - 10),
+      ...items.map((n) => n.pos_y - 28),
+    )
+    const w =
+      Math.max(
+        300,
+        ...labels.map((el) => el.offsetLeft + el.offsetWidth + 10),
+        ...items.map((n) => n.pos_x + 244),
+      ) - x
+    const h =
+      Math.max(
+        300,
+        ...labels.map((el) => el.offsetTop + el.offsetHeight + 10),
+        ...items.map((n) => n.pos_y + node(n.id).offsetHeight + 15),
+      ) - y
     const top = $('.graphTools').offsetHeight + 28
     const bottom = $('.graphActions').offsetHeight + 70
     flow.zoom = flow.zoom_last_value = Math.max(

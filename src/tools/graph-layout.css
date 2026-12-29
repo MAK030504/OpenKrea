@@ -1,0 +1,97 @@
+.graphMarquee {
+  background: #347cf629;
+  border: 1px solid #3266dd;
+  border-radius: 5px;
+  z-index: 9;
+  pointer-events: none;
+}
+.graphDesk .graphOrganize:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  color: #3c485c;
+  font-size: 12px;
+}
+.graphDesk .graphOrganize button:disabled {
+  opacity: 0.46;
+}
+.graphDesk .selectNodes,
+.graphDesk .selectNodes .drawflow-node {
+  cursor: crosshair;
+}
+.graphDesk .selectNodes .drawflow-node > * {
+  pointer-events: none;
+}
+.graphDesk .graphTools [aria-pressed='true'] {
+  background: #1461e7;
+  color: white;
+}
+.graphDesk .drawflow-node.groupSelected {
+  outline: 4px solid #3374ec;
+  outline-offset: 2px;
+}
+.graphDesk .graphFrame {
+  box-sizing: border-box;
+  position: absolute;
+  border-radius: 13px;
+  pointer-events: none;
+  padding: 4px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.graphDesk .graphFrame.sections {
+  border: 1px dashed #639ce1;
+  background: #bddaff47;
+  color: #284882;
+}
+.graphDesk .graphFrame.groups {
+  background: #9579e32b;
+  color: #5d419c;
+}
+.graphDesk .graphFrame.notes {
+  background: #fff2b2;
+  padding: 9px 13px;
+  color: #634d23;
+  border: 1px solid #b68d33;
+  font-weight: 460;
+}
+.graphDesk .graphFrame:not(.notes) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.graphDesk .graphLabel .graphNext {
+  margin-left: auto;
+  color: #1854a8;
+  font-size: 15px;
+  padding: 4px;
+}
+.graphDesk [data-kind='text']:is(.input, .output) {
+  background: #9b56d1;
+}
+.graphDesk .graph-text canvas {
+  display: none;
+}
+.graphDesk .graph-text label {
+  display: block;
+}
+.graphDesk .graph-text textarea {
+  min-height: 92px;
+}
+.graphDesk .graphLinks {
+  width: min(400px, 92vw);
+}
+.graphLinks .row {
+  justify-content: space-between;
+}
+.graphLinks section {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-block: 8px;
+}

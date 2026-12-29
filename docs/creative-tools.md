@@ -14,6 +14,14 @@ Use **More** or search by tool name. The [screen registry](../src/tools/index.js
 | Audio | [WaveSurfer](https://github.com/katspaugh/wavesurfer.js) decodes supported files up to 40 MB. Choose a time interval, level and optional short fades. Preview and export 44.1 kHz WAV with up to two channels. |
 | Files | Name collections, filter by title or favorites and export the visible selection. [fflate](https://github.com/101arrowz/fflate) bundles media and index.json locally. Review the index and files before sharing. |
 
+## Organize a workflow
+
+Open **Nodes → New Workflow**. Drag between matching ports or use a card’s arrow to connect an available input or add a compatible step. Blue ports carry images. Purple ports carry text. Each input takes one wire and each output feeds up to eight inputs. For a captioned picture, connect **Image input** and **Text** to **Caption**, choose the caption position and connect **Image output**. The text is limited to 180 characters.
+
+With **Select** active, tap cards or drag a rectangle across them. **Group** makes cards move together. Select a member and choose **Ungroup** to release them. A **Section** outlines a set of steps and **Note** attaches a reminder. To replace a label, select its cards and enter the new text. **Clear labels** removes the selected notes and sections. **Done selecting** or Escape returns to editing.
+
+**Save graph** retains the arrangement in this browser. **Save as app** leaves out notes, groups and source images. Text cards and generation prompts are part of the app. Review them before sharing. Drag selection uses [Viselect](https://github.com/simonwep/viselect), and [Drawflow](https://github.com/jerosoler/Drawflow) manages the cards and wires.
+
 ## Choosing a model or creative brief
 
 In **Image**, open **Choose model**. **Use the best model for my computer** checks for [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo). The local app selects this free model when it is installed and fits the computer. Otherwise it can offer a 12.2 GB download. Choose **Download** to start and leave the app open for verification. The web studio starts with free browser filters for drawing and preview. These do not generate images from a prompt. **Open Colab options** starts the notebook handoff. **Get the local app** opens [the release downloads](https://github.com/imagine-art/OpenKrea/releases/latest). [See startup instructions](../README.md#use-your-own-gpu).

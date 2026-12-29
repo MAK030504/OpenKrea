@@ -17,6 +17,7 @@
     "@tensorflow/tfjs": "4.11.0",
     "@tweenjs/tween.js": "25.0.0",
     "@upscalerjs/default-model": "1.0.0",
+    "@viselect/vanilla": "3.10.1",
     "drawflow": "0.0.60",
     "fflate": "0.8.4",
     "idb-keyval": "6.2.2",

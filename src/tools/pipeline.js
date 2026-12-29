@@ -3,6 +3,7 @@ import { render, looks } from '../art.js'
 import { option } from './controls.js'
 import { hostedImages, hostedLabel } from './hosted-images.js'
 import { liveFrame } from './live-frame.js'
+import { portIssue } from './graph-ports.js'
 
 export const starterGraph = [
   { type: 'input', id: 1, x: 35, y: 150, parents: [] },
@@ -67,7 +68,21 @@ export const modules = {
     inputs: 1,
     fields: '<label>Saturation<input type="range" min="0" max="200" value="125"></label>',
   },
-  output: { label: 'Image output', inputs: 1, fields: '<button>Save image</button>' },
+  text: {
+    label: 'Text',
+    inputs: 0,
+    output: 'text',
+    fields:
+      '<label>Text<textarea aria-label="Caption text" maxlength="180" rows="4">A new chapter</textarea></label>',
+  },
+  caption: {
+    label: 'Caption',
+    inputs: 2,
+    ports: ['image', 'text'],
+    fields:
+      '<label>Position<select aria-label="Caption position"><option>Bottom</option><option>Center</option><option>Top</option></select></label>',
+  },
+  output: { label: 'Image output', inputs: 1, output: null, fields: '<button>Save image</button>' },
 }
 
 export const needsComfy = (n) => modules[n.type].local && n.type !== 'sprite'
@@ -75,6 +90,7 @@ export const isGenerator = (n) => !!(modules[n.type].local || modules[n.type].ho
 
 export function order(nodes) {
   const byId = new Map(nodes.map((n) => [n.id, n]))
+  const fanOut = new Map()
   const result = [],
     visiting = new Set(),
     finished = new Set()
@@ -88,7 +104,12 @@ export function order(nodes) {
     for (const [i, ids] of node.parents.entries()) {
       if (ids.length !== 1 || !byId.has(ids[0]))
         throw Error(node.type + ' #' + node.id + ' needs one wire on input ' + (i + 1) + '.')
-      visit(byId.get(ids[0]))
+      const source = byId.get(ids[0])
+      const count = (fanOut.get(source.id) || 0) + 1
+      fanOut.set(source.id, count)
+      const issue = portIssue(modules, source.type, node.type, i, count)
+      if (issue) throw Error(issue)
+      visit(source)
     }
     visiting.delete(node)
     finished.add(node)
@@ -102,7 +123,43 @@ export function order(nodes) {
   return result
 }
 
+function addCaption(ctx, text, anchor) {
+  ctx.save()
+  const width = ctx.canvas.width,
+    height = ctx.canvas.height
+  const size = Math.max(14, Math.round(width / 25))
+  ctx.font = '600 ' + size + 'px sans-serif'
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'center'
+  const lines = []
+  let line = ''
+  for (const char of text) {
+    if (char === '\n' || ctx.measureText(line + char).width > width * 0.87) {
+      const space = line.lastIndexOf(' ')
+      if (char !== '\n' && space > line.length / 2) {
+        lines.push(line.slice(0, space))
+        line = line.slice(space + 1)
+      } else {
+        lines.push(line)
+        line = ''
+      }
+    }
+    if (char !== '\n') line += char
+  }
+  if (line) lines.push(line)
+  const step = Math.min(size * 1.34, height / (lines.length + 1))
+  const box = (lines.length + 1) * step
+  const y = anchor === 'Top' ? 0 : anchor === 'Bottom' ? height - box : (height - box) / 2
+  ctx.fillStyle = '#000b'
+  ctx.fillRect(0, y, width, box)
+  ctx.fillStyle = '#fff'
+  ctx.font = '600 ' + Math.min(size, step * 0.78) + 'px sans-serif'
+  lines.forEach((line, i) => ctx.fillText(line.trim(), width / 2, y + (i + 1) * step))
+  ctx.restore()
+}
+
 export function processNode(n, inputs, source) {
+  if (n.type === 'text') return n.value
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -114,6 +171,7 @@ export function processNode(n, inputs, source) {
     if (n.type === 'invert') ctx.filter = 'invert(100%)'
     if (n.type === 'sprite') ctx.imageSmoothingEnabled = false
     ctx.drawImage(source || inputs[0], 0, 0, 1024, 1024)
+    if (n.type === 'caption') addCaption(ctx, inputs[1], n.value)
     if (n.type === 'blend') {
       ctx.globalAlpha = n.value / 100
       ctx.drawImage(inputs[1], 0, 0)
@@ -160,6 +218,13 @@ export function portableGraph(nodes) {
           throw Error('Choose a redraw strength from 5 to 100.')
         node.strength = n.strength
       }
+    } else if (n.type === 'text') {
+      if (typeof n.value !== 'string' || !n.value.trim() || n.value.length > 180)
+        throw Error('Add up to 180 characters to the Text card.')
+      node.value = n.value.trim()
+    } else if (n.type === 'caption') {
+      if (!['Top', 'Center', 'Bottom'].includes(n.value)) throw Error('Choose a caption position.')
+      node.value = n.value
     } else if (n.type === 'print') {
       if (typeof n.value !== 'string' || !Object.hasOwn(looks, n.value))
         throw Error('Unknown print style.')
@@ -284,7 +349,7 @@ export async function renderGraph({
   return sorted.filter((n) => n.type === 'output').map((n) => cache.get(n.id).canvas)
 
   async function processStep(n, report) {
-    const inputs = n.parents.map(([id]) => cache.get(id).canvas)
+    const inputs = n.parents.map(([id]) => cache.get(id).value)
     const source = sources.get(n.id)
     const local = modules[n.type].local
     const key = cacheKey(n, checkpoint)
@@ -344,9 +409,10 @@ export async function renderGraph({
       generated = await runner.local({ ...request, signal })
       signal.throwIfAborted()
     }
-    const canvas = processNode(n, inputs, generated || source)
-    cache.set(n.id, { key, inputs, source, canvas })
-    onUpdate?.(n.id, canvas)
+    const value = processNode(n, inputs, generated || source)
+    const canvas = typeof value === 'string' ? undefined : value
+    cache.set(n.id, { key, inputs, source, value, canvas })
+    if (canvas) onUpdate?.(n.id, canvas)
     report('Done')
   }
 }
