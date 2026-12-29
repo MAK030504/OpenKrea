@@ -28,10 +28,12 @@ for (const folder of ['src', 'dist']) {
   }
 }
 const notices = await readFile('public/third-party-notices.txt', 'utf8')
-for (const pkg of ['mp4-muxer', 'webm-muxer', '@viselect/vanilla']) {
+for (const pkg of ['mp4-muxer', 'webm-muxer', '@viselect/vanilla', 'sortablejs']) {
   assert(
     notices.includes(
-      await readFile('node_modules/' + pkg + '/LICENSE', 'utf8').then((t) => t.trim()),
+      await readFile('node_modules/' + pkg + '/LICENSE', 'utf8').then((t) =>
+        pkg === 'sortablejs' ? t.replaceAll('\r', '').trim() : t.trim(),
+      ),
     ),
   )
 }

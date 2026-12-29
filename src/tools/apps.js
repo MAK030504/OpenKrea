@@ -1,5 +1,9 @@
 import { ListFilter, createElement } from 'lucide'
 import { get, update } from 'idb-keyval'
+import { portableForm } from './app-schema.js'
+import { appInputs } from './app-fields.js'
+import { appHistory, deleteHistory } from './app-history.js'
+import './app-fields.css'
 import { runProgress } from './run-progress.js'
 import {
   renderGraph,
@@ -371,16 +375,25 @@ export async function apps(ctx) {
     signal,
     toast,
   } = ctx
-  screen.innerHTML = `<div class="library appLibrary"><h1>Apps</h1><p>Choose a starter or run a saved workflow with your own pictures. Edit a copy to keep your changes. <a href="#nodes?tab=apps">Browse apps →</a></p><div class="row"><select aria-label="App version"></select><button data-edit>Edit a copy</button><button data-export>Export app</button><button data-import>Import app</button><button data-delete>Delete</button><input hidden type="file" accept=".json"></div><div class="appRun"></div></div>`
+  screen.innerHTML = `<div class="library appLibrary"><h1>Apps</h1><p>Choose a starter or run a saved workflow with your own pictures. Edit a copy to keep your changes. <a href="#nodes?tab=apps">Browse apps →</a></p><div class="row"><select aria-label="App version"></select><button data-sort>Sort apps · Newest</button><button data-edit>Edit a copy</button><button data-export>Export app</button><button data-import>Import app</button><button data-delete>Delete</button><input hidden type="file" accept=".json"></div><p class="appLocked"></p><div class="appRun"></div><section data-app-history></section></div>`
   const $ = (s) => screen.querySelector(s),
-    picker = $('select'),
+    picker = $('[aria-label="App version"]'),
+    sort = $('[data-sort]'),
     panel = $('.appRun')
-  let current
+  let current,
+    sortIndex = 0
   const populate = async (id) => {
     const saved = (await get(releaseKey, db)) || []
     if (signal.aborted) return
     const chosen = starters.find((row) => row.id === ctx.params.get('starter'))
     const rows = chosen || !saved.length ? [...saved, ...starters] : saved
+    const compare = [
+      null,
+      (a, b) => (a.at || 0) - (b.at || 0),
+      (a, b) => a.name.localeCompare(b.name),
+      (a, b) => b.version - a.version,
+    ][sortIndex]
+    if (compare) rows.sort(compare)
     picker.replaceChildren()
     for (const row of rows)
       picker.add(new Option(row.name + (row.starter ? ' · Starter' : ' · v' + row.version), row.id))
@@ -391,10 +404,19 @@ export async function apps(ctx) {
       $('[data-delete]').disabled = Boolean(current.starter)
       run(current)
     }
-    picker.onchange()
+    if (current?.id !== picker.value) picker.onchange()
+  }
+  sort.onclick = () => {
+    sortIndex = (sortIndex + 1) % 4
+    sort.textContent = 'Sort apps · ' + ['Newest', 'Oldest', 'Name', 'Version'][sortIndex]
+    populate(current?.id)
   }
   $('[data-edit]').onclick = () =>
-    openTool('graph', { name: current.name + ' copy', entries: current.entries })
+    openTool('graph', {
+      name: current.name + ' copy',
+      entries: current.entries,
+      form: current.form,
+    })
   $('[data-export]').onclick = () =>
     save(
       new Blob(
@@ -403,6 +425,7 @@ export async function apps(ctx) {
             format: 'openkrea-app/1',
             name: current.name,
             entries: portableGraph(current.entries),
+            form: portableForm(current.entries, current.form, { strict: true }),
           }),
         ],
         { type: 'application/json' },
@@ -413,6 +436,7 @@ export async function apps(ctx) {
     if (current.starter || !confirm('Delete this local app version?')) return
     const id = current.id
     await update(releaseKey, (rows) => rows.filter((r) => r.id !== id), db)
+    await deleteHistory(id, db)
     populate()
   }
   $('[data-import]').onclick = () => $('[type=file]').click()
@@ -432,6 +456,7 @@ export async function apps(ctx) {
         entries: portableGraph(app.entries),
         at: Date.now(),
       }
+      item.form = portableForm(item.entries, app.form, { strict: true })
       await update(releaseKey, (rows = []) => [item, ...rows], db)
       populate(item.id)
     } catch (e) {
@@ -447,51 +472,67 @@ export async function apps(ctx) {
       result = $('.appOutput')
     const progress = runProgress(panel, signal, () => button.click())
     panel.prepend(panel.querySelector('.runProgress'))
-    for (const [index, n] of row.entries.filter((n) => n.type === 'input').entries()) {
-      const group = document.createElement('div')
-      group.innerHTML =
-        '<b>Image ' +
-        (index + 1) +
-        '</b><img hidden alt="Selected image"><div class="row"><button>Select asset</button><button>Upload</button></div>'
-      const img = group.querySelector('img')
-      const select = async (src) => {
-        const selected = new Image()
-        selected.src = src
-        await selected.decode()
-        if (signal.aborted || !group.isConnected) return
-        img.src = src
-        img.hidden = false
-        inputs.set(n.id, selected)
-      }
-      const [pick, add] = group.querySelectorAll('button')
-      pick.onclick = () => assets(select)
-      add.onclick = () => upload(select)
-      button.before(group)
-    }
+    $('.appLocked').textContent =
+      (row.starter ? 'Starter' : 'Locked version ' + row.version) +
+      ' · Run settings apply only to this copy. Edit a copy to change the workflow.'
+    const history = appHistory({
+      id: row.id,
+      version: row.version,
+      db,
+      container: $('[data-app-history]'),
+      signal,
+      toast,
+    })
     const fields = new Map()
-    for (const n of row.entries.filter(isGenerator)) {
-      const group = document.createElement('div')
-      group.className = 'localPrompt'
-      group.innerHTML =
-        '<b>#' +
-        n.id +
-        ' · ' +
-        modules[n.type].label +
-        (modules[n.type].hosted
-          ? ' · Paid'
-          : n.type === 'sprite'
-            ? ' · Browser · 16 × 16 · 36 MB'
-            : ' · local ComfyUI') +
-        '</b>' +
-        modules[n.type].fields
-      promptControls(
-        group,
-        n,
-        cache,
-        () => (result.textContent = 'Run app to review a new paid request.'),
-      )
-      button.before(group)
-      fields.set(n.id, group)
+    const custom = row.form
+      ? appInputs({ row, inputs, assets, upload, signal, button, toast, cache, fields })
+      : null
+    if (!custom) {
+      for (const [index, n] of row.entries.filter((n) => n.type === 'input').entries()) {
+        const group = document.createElement('div')
+        group.innerHTML =
+          '<b>Image ' +
+          (index + 1) +
+          '</b><img hidden alt="Selected image"><div class="row"><button>Select asset</button><button>Upload</button></div>'
+        const img = group.querySelector('img')
+        const select = async (src) => {
+          const selected = new Image()
+          selected.src = src
+          await selected.decode()
+          if (signal.aborted || !group.isConnected) return
+          img.src = src
+          img.hidden = false
+          inputs.set(n.id, selected)
+        }
+        const [pick, add] = group.querySelectorAll('button')
+        pick.onclick = () => assets(select)
+        add.onclick = () => upload(select)
+        button.before(group)
+      }
+      for (const n of row.entries.filter(isGenerator)) {
+        const group = document.createElement('div')
+        group.className = 'localPrompt'
+        group.innerHTML =
+          '<b>#' +
+          n.id +
+          ' · ' +
+          modules[n.type].label +
+          (modules[n.type].hosted
+            ? ' · Paid'
+            : n.type === 'sprite'
+              ? ' · Browser · 16 × 16 · 36 MB'
+              : ' · local ComfyUI') +
+          '</b>' +
+          modules[n.type].fields
+        promptControls(
+          group,
+          n,
+          cache,
+          () => (result.textContent = 'Run app to review a new paid request.'),
+        )
+        button.before(group)
+        fields.set(n.id, group)
+      }
     }
     const paid = row.entries.filter((n) => modules[n.type].hosted).length
     result.setAttribute('aria-live', 'polite')
@@ -509,12 +550,22 @@ export async function apps(ctx) {
     } else if (row.entries.some((n) => n.type === 'sprite') && !row.entries.some(needsComfy)) {
       result.textContent =
         'Run app makes a small pixel image in this browser. The first run may download 36 MB. Use up to 12 English words.'
-    } else if (fields.size)
+    } else if (row.entries.some(needsComfy))
       result.textContent =
         'Run app sends the displayed prompts and connected images to local ComfyUI. Edits apply to this run only.'
+    const outputs =
+      custom?.outputs ||
+      row.entries
+        .filter((n) => n.type === 'output')
+        .map((n) => ({ id: n.id, label: 'Output #' + n.id }))
     function showOutput(id, canvas) {
+      const index = outputs.findIndex((n) => n.id === id)
+      if (index < 0) return
+      const wrap = document.createElement('section')
+      wrap.className = 'appRendered'
+      wrap.dataset.order = String(index)
       const heading = document.createElement('h2')
-      heading.textContent = 'Output #' + id
+      heading.textContent = outputs[index].label
       canvas.setAttribute('aria-label', heading.textContent)
       const actions = document.createElement('div')
       actions.className = 'row'
@@ -527,20 +578,33 @@ export async function apps(ctx) {
       }
       enhance.onclick = () => openAsset('enhancer', canvas.toDataURL())
       image.onclick = () => openAsset('image', canvas.toDataURL())
-      result.append(heading, canvas, actions)
+      wrap.append(heading)
+      if (outputs[index].description) {
+        const note = document.createElement('small')
+        note.textContent = outputs[index].description
+        wrap.append(note)
+      }
+      wrap.append(canvas, actions)
+      const next = [...result.querySelectorAll('.appRendered')].find(
+        (el) => Number(el.dataset.order) > index,
+      )
+      result.insertBefore(wrap, next || null)
     }
     button.onclick = async () => {
       const message = document.createElement('p')
       result.replaceChildren(message)
       const note = (text) => (message.textContent = text)
-      const controls = [$('.appLibrary > .row'), $('.appInputs'), result]
+      const started = performance.now()
+      const controls = [$('.appLibrary > .row'), $('.appInputs'), result, $('[data-app-history]')]
       const job = progress.begin(row.entries)
       for (const element of controls) element.inert = true
       let failed = false
       try {
-        const entries = row.entries.map((n) =>
-          fields.has(n.id) ? { ...n, ...readPrompt(fields.get(n.id)) } : n,
-        )
+        const entries = custom
+          ? await custom.read()
+          : row.entries.map((n) =>
+              fields.has(n.id) ? { ...n, ...readPrompt(fields.get(n.id)) } : n,
+            )
         await renderGraph({
           entries,
           sources: inputs,
@@ -571,6 +635,12 @@ export async function apps(ctx) {
         failed = true
         note(job.aborted ? 'Stopped. A submitted request may finish on the service.' : e.message)
       } finally {
+        // Saving metadata should never leave the form inert after the run ends.
+        void history({
+          started,
+          status: job.aborted ? 'Stopped' : failed ? 'Failed' : 'Done',
+          outputs: result.querySelectorAll('.appRendered').length,
+        })
         progress.finish(failed)
         for (const element of controls) element.inert = false
       }

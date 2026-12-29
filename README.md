@@ -41,6 +41,8 @@
 
 Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the eleven templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
 
+Use **Select** to group cards or attach a private project note. **App form** lets you name inputs and outputs, choose default settings and reorder fields. **Save as app** creates a locked local version with its own run history. [Design and share a form](docs/creative-tools.md#design-an-app-form).
+
 [![Motion Studio with a live canvas, four editable tracks and a keyframe timeline](docs/screens/preview/motion-studio-1440.jpg)](docs/creative-tools.md#motion-studio)
 
 [Open Motion Studio](https://imagine-art.github.io/OpenKrea/#motion-studio) and choose **Orbit** or **High country**. Drag a layer at a new time, press **Play**, then choose **Export**. [Tween.js](https://github.com/tweenjs/tween.js) animates the layers and the [export module](src/tools/media-export.js) writes MP4 or WebM using browser WebCodecs. Record narration or import sound, then trim the recording on a [WaveSurfer.js](https://github.com/katspaugh/wavesurfer.js) timeline. Audio is optional. Download keyframes as PNGs or reopen the editable JSON. [See the controls and limits](docs/creative-tools.md#motion-studio).

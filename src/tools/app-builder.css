@@ -1,0 +1,105 @@
+.formBuilder {
+  width: min(660px, 95vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 0 20px;
+  border: 1px solid #454549;
+  background: #18181b;
+  color: #f4f4f6;
+  border-radius: 18px;
+}
+.formBuilder header,
+.formBuilder footer,
+.formBuilder .fieldFlags {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.formBuilder > header,
+.formBuilder > footer {
+  position: sticky;
+  z-index: 2;
+  justify-content: space-between;
+  background: #18181b;
+  padding: 12px 0;
+}
+.formBuilder > header {
+  top: 0;
+}
+.formBuilder > footer {
+  bottom: 0;
+}
+.formBuilder h2 {
+  font-size: 21px;
+  margin: 0;
+}
+.formBuilder ol {
+  list-style: none;
+  padding: 0;
+}
+.formBuilder li {
+  border-radius: 14px;
+  padding: 14px;
+  background: #29292e;
+  display: grid;
+  gap: 12px;
+  margin: 10px 0;
+}
+.formBuilder li header b {
+  margin-right: auto;
+  font-size: 13px;
+}
+.formBuilder li > div:not(.fieldFlags) {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+.formBuilder label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+.formBuilder .fieldFlags label {
+  display: flex;
+  align-items: center;
+}
+.formBuilder li :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.formBuilder .moveField {
+  font-size: 24px;
+  cursor: grab;
+  touch-action: none;
+  padding: 2px 9px;
+}
+.formBuilder footer button {
+  background: #3262db;
+  color: white;
+  white-space: nowrap;
+}
+.formBuilder footer span {
+  color: #ffbb91;
+  font-size: 12px;
+}
+.formBuilder p {
+  color: #c8c8cd;
+  line-height: 1.55;
+}
+.formBuilder .appAdjust img {
+  height: 60px;
+  width: 80px;
+  object-fit: cover;
+}
+@media (max-width: 560px) {
+  .formBuilder {
+    padding-inline: 12px;
+  }
+  .formBuilder li > div:not(.fieldFlags) {
+    grid-template-columns: 1fr;
+  }
+  .formBuilder li header {
+    gap: 5px;
+  }
+}

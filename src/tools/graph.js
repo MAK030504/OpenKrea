@@ -1,6 +1,7 @@
 import Drawflow from 'drawflow'
 import { get, set, update } from 'idb-keyval'
 import { decoratePorts, portIssue, outputType } from './graph-ports.js'
+import { portableForm } from './app-schema.js'
 import { graphLayout } from './graph-layout.js'
 import { runProgress } from './run-progress.js'
 import {
@@ -197,11 +198,16 @@ export async function graph({
       }
     return id
   }
-  let loading = false
-  function open(entries, savedLayout) {
+  let loading = false,
+    appForm
+  function open(entries, savedLayout, savedForm) {
     progress.clear(true)
     loading = true
     flow.clear()
+    // Drawflow's clear removes cards but keeps both selection and the ID
+    // counter. Start from the same field IDs on every restore of this graph.
+    flow.node_selected = flow.connection_selected = null
+    flow.nodeId = 1
     prompts.hidden = true
     sources.clear()
     cache.clear()
@@ -212,6 +218,7 @@ export async function graph({
       )
     loading = false
     layout.restore(savedLayout, ids)
+    appForm = portableForm(snapshot(), savedForm, { ids })
     fit.click()
     execute()
   }
@@ -268,29 +275,61 @@ export async function graph({
   flow.on('connectionRemoved', () => note('Graph changed · Run to validate'))
   const title = $('[aria-label="Project name"]')
   let projectId = routeData?.id ?? crypto.randomUUID()
+  const configure = document.createElement('button')
+  configure.textContent = 'App form'
+  release.before(configure)
+  configure.onclick = async () => {
+    try {
+      const entries = portableGraph(snapshot())
+      const { formBuilder } = await import('./app-builder.js')
+      if (signal.aborted) return
+      formBuilder({
+        screen,
+        signal,
+        entries,
+        form: appForm,
+        apply: (form) => {
+          appForm = form
+          note('Form applied. Save the project or create an app version.')
+        },
+      })
+    } catch (error) {
+      note(error.message)
+    }
+  }
   release.onclick = async () => {
+    release.disabled = true
     try {
       const name = title.value.trim() || 'Untitled workflow'
       const entries = portableGraph(snapshot())
-      const app = { id: crypto.randomUUID(), projectId, at: Date.now(), name, entries }
+      const app = {
+        id: crypto.randomUUID(),
+        projectId,
+        at: Date.now(),
+        name,
+        entries,
+        form: portableForm(entries, appForm),
+      }
+      const existing = (await get(releaseKey, db)) || []
+      const last = existing
+        .filter((a) => a.projectId === app.projectId)
+        .reduce((v, a) => Math.max(v, a.version), 0)
+      // Keep version numbers monotonic after removal, including across tabs.
       await update(
-        releaseKey,
-        (apps = []) => [
-          {
-            ...app,
-            version:
-              apps
-                .filter((a) => a.projectId === projectId)
-                .reduce((v, a) => Math.max(v, a.version), 0) + 1,
-          },
-          ...apps,
-        ],
+        'workflow-revision-' + app.projectId,
+        (version) => {
+          app.version = Math.max(last, version || 0) + 1
+          return app.version
+        },
         db,
       )
+      await update(releaseKey, (apps = []) => [app, ...apps], db)
       toast('Saved a local app without the input images.')
       if (!signal.aborted) go('apps')
     } catch (e) {
       note(e.message)
+    } finally {
+      release.disabled = false
     }
   }
   save.onclick = async () => {
@@ -299,7 +338,14 @@ export async function graph({
       for (const n of entries)
         if (n.type === 'input') n.image = processNode(n, [], sources.get(n.id)).toDataURL()
       const name = title.value.trim() || 'Untitled workflow'
-      const project = { name, id: projectId, entries, layout: layout.save(), at: Date.now() }
+      const project = {
+        name,
+        id: projectId,
+        entries,
+        form: portableForm(entries, appForm),
+        layout: layout.save(),
+        at: Date.now(),
+      }
       await update(
         projectsKey,
         (rows = []) => [project, ...rows.filter((p) => p.id !== projectId)],
@@ -319,7 +365,7 @@ export async function graph({
       if (!entries) return note('Save a graph first.')
       projectId = record.id || crypto.randomUUID()
       title.value = record.name || 'Untitled workflow'
-      open(entries, record.layout)
+      open(entries, record.layout, record.form)
       const inputs = entries.filter((n) => n.type === 'input')
       for (const [i, id] of [...sources.keys()].entries()) {
         if (!inputs[i].image) continue

@@ -22,6 +22,19 @@ Use **Pan** to drag the canvas. Zoom with the wheel or the plus and minus button
 
 **Save graph** retains the arrangement in this browser. **Save as app** leaves out notes, groups and source images. Text cards and generation prompts are part of the app. Review them before sharing. Drag selection uses [Viselect](https://github.com/simonwep/viselect), and [Drawflow](https://github.com/jerosoler/Drawflow) manages the cards and wires.
 
+### Design an app form
+
+1. In a connected graph, open **App form**. Rename each field, add instructions and choose its default. Turn off **Show in app** to fix a control at its default. Hidden settings still appear in the app’s JSON file.
+2. Mark fields as required. Empty optional fields use their defaults. For an optional or hidden upload, choose a sample from the built-in gallery. The designer has no access to private project pictures as defaults.
+3. Reorder inputs and outputs with the grip or arrow buttons. The grip uses [SortableJS](https://github.com/SortableJS/Sortable). Hide unwanted results while leaving at least one visible. Hidden outputs still run, including any paid steps on those branches.
+4. Choose **Apply form**, then **Save graph** to keep the editable project. **Save as app** creates a locked version. Without a custom form the app shows its standard image and prompt inputs.
+
+In **Apps**, choose a version, change the values and select **Run app**. The saved version keeps its original values. **Edit a copy** opens a new project. To create the next version of an existing app, open its original project from Nodes and choose **Save as app** again. Deleting a version retires its number.
+
+**Export app** saves the workflow, prompts and form definitions. **Import app** checks the graph, field names, permitted controls and defaults before opening a separate copy. It does not run the app. Keep app JSON files under 64,000 bytes. Check exported prompts and descriptions for private information before sharing.
+
+Click **Sort apps** to cycle through creation date, name and version. Open **Run history** for the selected version’s last 30 attempts in this browser. Each entry records the time, duration, outcome and number of results. Sort by time or duration. **Clear history** keeps saved media in Files.
+
 ## Choosing a model or creative brief
 
 In **Image**, open **Choose model**. **Use the best model for my computer** checks for [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo). The local app selects this free model when it is installed and fits the computer. Otherwise it can offer a 12.2 GB download. Choose **Download** to start and leave the app open for verification. The web studio starts with free browser filters for drawing and preview. These do not generate images from a prompt. **Open Colab options** starts the notebook handoff. **Get the local app** opens [the release downloads](https://github.com/imagine-art/OpenKrea/releases/latest). [See startup instructions](../README.md#use-your-own-gpu).

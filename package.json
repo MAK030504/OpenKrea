@@ -28,6 +28,7 @@
     "mp4-muxer": "5.2.2",
     "onnxruntime-web": "1.30.0",
     "parse5": "8.1.1",
+    "sortablejs": "1.15.7",
     "three": "0.188.0",
     "wavesurfer.js": "8.1.7",
     "webm-muxer": "5.1.4"

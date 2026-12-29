@@ -1,0 +1,62 @@
+.appAdjust {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.appAdjust span {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.appAdjust :is(select, input) {
+  flex: 1;
+  min-width: 0;
+}
+.appRendered {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.appRendered :is(h2, small),
+.appInputs :is(b, small) {
+  overflow-wrap: anywhere;
+}
+.appInputs .formField :is(select, input, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.appInputs .formField small,
+.appRendered small {
+  color: #bfc1ca;
+}
+.appInputs .formField .row {
+  margin-top: 0;
+}
+.appHistory {
+  margin: 20px auto;
+  padding: 15px;
+  border-radius: 16px;
+  background: #202024;
+}
+.appHistory summary {
+  cursor: pointer;
+}
+.appHistory .row {
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.appHistory ol {
+  padding: 0;
+  list-style: none;
+}
+.appHistory li {
+  border-bottom: 1px solid #43434a;
+  padding-block: 12px;
+  font-size: 13px;
+}
+.appHistory [data-outcome='Failed'] {
+  color: #ffc8ae;
+}
+.appHistory [data-outcome='Done'] {
+  color: #9adfc2;
+}
