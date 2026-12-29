@@ -139,7 +139,6 @@ function schedule() {
     paintPreview(start)
   })
 }
-$('liveAspect').onchange = () => commit()
 // A user can save or send a preview before the next animation frame fires.
 // Flush pending canvas changes before any of these actions reads the pixels.
 for (const id of ['saveLive', 'enhanceLive', 'animateLive', 'toCanvas', 'freeze'])
@@ -424,9 +423,7 @@ $('size').oninput = () => {
 }
 $('size').onchange = () => selected instanceof Konva.Line ? commit() : saveWorkspace()
 $('size').oninput()
-for (const id of ['prompt', 'strength', 'seed']) $(id).addEventListener('change', () => saveWorkspace())
-for (const id of ['shuffleSeed', 'soloPreview'])
-  $(id).addEventListener('click', () => queueMicrotask(saveWorkspace))
+$('soloPreview').addEventListener('click', () => queueMicrotask(saveWorkspace))
 
 const imageURI = /^data:image\/(png|webp|jpeg);base64,/i
 async function decode(src) {
@@ -616,7 +613,8 @@ async function restore(doc, at, workspace) {
   setTool(tools.some(([tool]) => tool === state?.tool) ? state.tool : current)
   if (current === 'select' && Number.isInteger(state?.selected) && nodes[state.selected])
     select(nodes[state.selected])
-  $('liveAspect').value = ['1:1', '2:3', '3:2'].includes(doc.aspect) ? doc.aspect : '1:1'
+  const aspect = doc.aspect ?? settings?.liveAspect
+  $('liveAspect').value = ['1:1', '2:3', '3:2'].includes(aspect) ? aspect : '1:1'
   if (workspace) {
     for (const id of ['prompt', 'seed', 'strength', 'target', 'resolution'])
       if (workspace[id] !== undefined) $(id).value = workspace[id]
@@ -640,7 +638,7 @@ async function restore(doc, at, workspace) {
     persist()
   }
 }
-for (const id of ['liveAspect', 'liveSize', 'prompt', 'seed', 'strength', 'liveDelay', 'size']) {
+for (const id of ['liveAspect', 'liveSize', 'prompt', 'seed', 'strength', 'liveDelay']) {
   $(id).addEventListener('change', () => {
     if ($('live').hidden) return
     if (id === 'liveSize') $('liveSize').dataset.preferred = $('liveSize').value
@@ -802,6 +800,7 @@ $('projectFile').onchange = async (e) => {
     )
       throw Error()
     $('drawSource').click()
+    if (paused) $('freeze').click()
     await restore(doc)
   } catch {
     toast('Unable to open this project file.')
