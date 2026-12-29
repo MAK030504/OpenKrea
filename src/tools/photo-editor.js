@@ -42,6 +42,7 @@ export async function photoEditor({
 }) {
   const project = routeData?.project
   const original = project?.source || src || photos[5]
+  const example = project?.example ?? (!src && photos.includes(original))
   const img = await loadImage(original)
   let stored = await get(storage, db).catch(() => {
     if (!signal.aborted) toast('Saved edits are unavailable. Check browser storage.')
@@ -139,8 +140,9 @@ export async function photoEditor({
     ]
     revisions = await Promise.all(
       saved.map(async ({ fields, layer, swatches }) => {
-        if (layer && !images.has(layer)) images.set(layer, loadImage(layer))
-        return { fields, layer: await images.get(layer), key: frameKey(fields), swatches }
+        const source = layer?.src ?? layer
+        if (source && !images.has(source)) images.set(source, loadImage(source))
+        return { fields, layer: await images.get(source), key: frameKey(fields), swatches }
       }),
     )
     if (signal.aborted) return
@@ -171,17 +173,19 @@ export async function photoEditor({
     if (geometry !== lastKey) {
       lastKey = geometry
       frame = framePicture(img, p)
-      if (key !== geometry) layer = undefined
       before.width = frame.canvas.width
       before.height = frame.canvas.height
       before.getContext('2d').drawImage(frame.canvas, 0, 0)
     }
-    if (layer) fillFrame(frame, layers, layer)
-    colorPreview(layer ? layers : frame.canvas, canvas, p)
+    // Moving a crop slider back to its starting point should bring the
+    // redraw back too. Only a committed framing change drops the layer.
+    const showLayer = layer && key === geometry
+    if (showLayer) fillFrame(frame, layers, layer)
+    colorPreview(showLayer ? layers : frame.canvas, canvas, p)
     for (const field of fields)
       if (field.type === 'range') field.nextElementSibling.value = field.value
     $('resolutionInfo').textContent =
-      (!src && !project ? 'Example · ' : '') + canvas.width + ' × ' + canvas.height
+      (example ? 'Example · ' : '') + canvas.width + ' × ' + canvas.height
     redrawLabel()
     $('photoUndo').disabled = index === 0
     $('photoRedo').disabled = index === revisions.length - 1
@@ -189,6 +193,7 @@ export async function photoEditor({
   function revise() {
     if (active) return
     preview()
+    if (key !== lastKey) layer = undefined
     const next = snapshot(),
       previous = revisions[index]
     if (
@@ -335,12 +340,21 @@ export async function photoEditor({
     }
   }
   $('savePhoto').onclick = async () => {
+    const desk = screen.querySelector('.photoLab')
+    desk.inert = true
     try {
       revise()
+      // IndexedDB preserves shared object references. Store a redraw once
+      // even when several consecutive adjustments use the same full image.
+      const images = new Map()
       const latest = {
         source: original,
+        example,
         index,
-        revisions: revisions.map(({ fields, swatches, layer }) => ({ fields, swatches, layer: layer?.src })),
+        revisions: revisions.map(({ fields, swatches, layer }) => {
+          if (layer && !images.has(layer.src)) images.set(layer.src, { src: layer.src })
+          return { fields, swatches, layer: images.get(layer?.src) }
+        }),
         compare: $('compare').value,
         selected,
         panels: Array.from(screen.querySelectorAll('.photoPanel details[open]'), (panel) => panel.id),
@@ -353,7 +367,9 @@ export async function photoEditor({
         toast('Edits saved.')
       }
     } catch {
-      toast('Storage is full. Download a PNG instead.')
+      if (!signal.aborted) toast('Storage is full. Download a PNG instead.')
+    } finally {
+      desk.inert = false
     }
   }
   $('resumePhoto').onclick = () => openTool('edit', { project: stored })

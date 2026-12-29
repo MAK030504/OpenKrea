@@ -259,7 +259,7 @@ export function imageView({
     const typing = (state.draft || '') !== history.current()?.draft
     undo.disabled = busy || (!typing && !history.hasUndo())
     redo.disabled = busy || typing || !history.hasRedo()
-    open.disabled = busy
+    open.disabled = busy || store.disabled
   }
   function remember() {
     const last = history.current()
@@ -300,32 +300,49 @@ export function imageView({
     const model = modelChoice(runner)
     const options = !!state.options
     store.disabled = true
+    updateHistory()
     try {
       await filesReady
-      // Reuse Files identifiers, and store each unfiled canvas only once.
-      const images = [], ids = []
-      const steps = states.map(item => ({ ...item, refs: item.refs.map((src, i) => {
-        const id = item.referenceIds?.[i]
-        const index = images.findIndex((value, j) => value === src && ids[j] === id)
-        if (index !== -1) return index
-        ids.push(id)
-        return images.push(src) - 1
-      }) }))
-      const { refs } = privateInputs(runner, images, listFiles(), ids)
-      if (refs.some(ref => !ref.id && !ref.snapshot && !ref.sample))
-        throw Error('Save the reference to Files and choose it again.')
+      // A deleted reference in an old undo step must not block saving a
+      // replacement picture. Never copy the deleted pixels into the draft.
+      const files = listFiles()
+      const steps = [], refs = []
+      let cursor
+      for (const [i, item] of states.entries()) {
+        let links
+        try {
+          links = privateInputs(runner, item.refs, files, item.referenceIds).refs
+          if (links.some(ref => !ref.id && !ref.snapshot && !ref.sample))
+            throw Error('Save the reference to Files and choose it again.')
+        } catch (error) {
+          if (i === index) throw error
+          continue
+        }
+        if (i === index) cursor = steps.length
+        const indices = links.map(ref => {
+          const at = refs.findIndex(other => other.id === ref.id &&
+            other.snapshot === ref.snapshot && other.sample === ref.sample)
+          return at === -1 ? refs.push(ref) - 1 : at
+        })
+        steps.push({ ...item, refs: indices })
+      }
       await set(draftKey, {
-        index, model, options, refs,
+        index: cursor, model, options, refs,
         states: steps,
       }, db)
       if (!signal.aborted) {
         open.hidden = false
-        toast('Image draft saved in this browser.')
+        const current = states[index]
+        const changed = history.current() !== current || current.draft !== (state.draft || '') ||
+          options !== !!state.options || model !== modelChoice(runner)
+        toast((changed ? 'Earlier draft saved. Save again to keep your latest changes.' : 'Image draft saved in this browser.') +
+          (steps.length < states.length ? ' Edits with missing references were skipped.' : ''))
       }
     } catch (error) {
       if (!signal.aborted) toast(error.name === 'Error' ? error.message : 'Could not save. Free some browser storage.')
     } finally {
       store.disabled = false
+      if (!signal.aborted) updateHistory()
     }
   }
   open.onclick = async () => {
