@@ -49,7 +49,7 @@ Use **Templates** to save reusable animation settings, exchange a library or [pr
 
 Open [Text to speech](https://imagine-art.github.io/OpenKrea/#speech), enter an English script, choose a voice and press **Generate speech**. The free Kokoro model runs in the browser. The first run can load up to 124 MB. [Listen to a verified local sample](docs/runs/speech/output.wav). Download a WAV or transfer the narration to **Audio** or **Motion Studio**.
 
-In the local app, [Video → Local video](docs/creative-tools.md#local-video) checks whether this computer can run Wan 2.1 VACE. The setup check offered an 11.3 GB download on the test Mac. A full model render is still unverified. The paid Wan draft opens separately.
+In the local app, [Video → Local video](docs/creative-tools.md#local-video) checks whether this computer can run Wan 2.1 VACE. The test Mac offered a 4.5 GB compact download. The standard version is 11.3 GB. A full model render is still unverified. The paid Wan draft opens separately.
 
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 

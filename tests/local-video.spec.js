@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { measurePlayback } from './video-playback.mjs'
 
 const origin = 'http://127.0.0.1:47886'
 const model = 'wan-t2v'
@@ -147,6 +148,9 @@ test('Local prompt and one image produce a downloadable test MP4, Files entry an
   const player = clip(page).locator('video')
   await expect(player).toBeVisible()
   await expect(player).toHaveJSProperty('videoWidth', 512)
+  const playback = await player.evaluate(measurePlayback)
+  expect(playback.samples).toBeGreaterThan(1)
+  expect(playback.motion).toBeGreaterThan(1)
   expect(calls[1]).toEqual({
     model,
     action: 'submit',
@@ -240,4 +244,28 @@ test('Closing during acceptance reattaches to the one running job', async ({ pag
   await action(page, 'stop').click()
   await expect(clip(page).getByRole('status')).toContainText('Stopped')
   expect(calls.filter((x) => x.action === 'submit')).toHaveLength(1)
+})
+
+test('Compact local video offers only the selected pack and waits for consent', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const compact = {
+    ...ready,
+    name: name + ' · Compact',
+    variant: 'compact',
+    gb: 4.5,
+    installed: false,
+    ready: false,
+    canInstall: true,
+    reason: 'Download once.',
+  }
+  const calls = await setup(page, () => compact)
+  await page.locator('#localVideo').click()
+  await expect(action(page, 'model')).toContainText(compact.name)
+  await expect(action(page, 'install')).toHaveText('Download 4.5 GB')
+  await expect(action(page, 'run')).toBeHidden()
+  await expect(clip(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
+  await action(page, 'close').click()
+  expect(calls).toEqual([{ action: 'inspect', model }])
 })

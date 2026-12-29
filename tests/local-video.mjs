@@ -5,13 +5,23 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { measurePlayback } from './video-playback.mjs'
 
 const folder = new URL('../docs/runs/local-video/', import.meta.url)
 const path = (file) => new URL(file, folder)
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const prompt =
   'A paper boat floats slowly past green reeds on a sunlit pond. The camera tracks gently to the right.'
-const model = 'Wan 2.1 VACE 1.3B'
+const baseName = 'Wan 2.1 VACE 1.3B'
+const packs = {
+  standard: { name: baseName, gb: 11.3 },
+  compact: { name: baseName + ' · Compact', gb: 4.5 },
+}
+function verifyPack(variant, name, gb) {
+  assert(Object.hasOwn(packs, variant))
+  assert.equal(name, packs[variant].name)
+  assert.equal(gb, packs[variant].gb)
+}
 
 async function capture(generate) {
   const { launch } = await import('./local-launch.mjs')
@@ -19,12 +29,22 @@ async function capture(generate) {
   let browser
   try {
     browser = await chromium.launch({
-      ...(existsSync(chromium.executablePath()) ? {} : { channel: 'chrome' }),
+      ...(existsSync('/Applications/Google Chrome.app') || !existsSync(chromium.executablePath())
+        ? { channel: 'chrome' }
+        : {}),
       args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
     })
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     const calls = [],
-      errors = []
+      errors = [],
+      statuses = []
+    let submission
+    page.on('response', (response) => {
+      const request = response.request()
+      if (!request.url().endsWith('/local-video') || request.method() !== 'POST') return
+      if (request.postDataJSON().action === 'status')
+        statuses.push(response.json().catch(() => null))
+    })
     page.on('pageerror', (e) => errors.push(e.message))
     await page.route('**/*', (route) => {
       const request = route.request()
@@ -32,6 +52,7 @@ async function capture(generate) {
       if (request.url().endsWith('/local-video')) {
         const data = request.postDataJSON()
         calls.push(data.action)
+        if (data.action === 'submit') submission = data
         if (
           data.model === 'wan-t2v' &&
           (data.action === 'inspect' || (generate && ['submit', 'status'].includes(data.action)))
@@ -51,12 +72,18 @@ async function capture(generate) {
     const offer = await (await inspection).json()
     assert.equal(offer.model, 'wan-t2v')
     assert.equal(offer.license, 'Apache-2.0')
-    assert.equal(offer.name, model)
-    assert.equal(offer.gb, 11.3)
+    const variant = offer.variant ?? 'standard'
+    verifyPack(variant, offer.name, offer.gb)
     const form = page.locator('dialog.localClip')
     await form.locator('progress').waitFor({ state: 'hidden' })
     assert.equal(await form.locator('[data-run]').isVisible(), offer.ready)
     assert.equal(await form.locator('[data-install]').isVisible(), offer.canInstall)
+    assert((await form.locator('[data-model]').textContent()).includes(offer.name))
+    if (offer.canInstall)
+      assert.equal(
+        await form.locator('[data-install]').textContent(),
+        'Download ' + offer.gb + ' GB',
+      )
     assert.deepEqual(calls, ['inspect'])
     assert.deepEqual(errors, [])
     await mkdir(folder, { recursive: true })
@@ -80,17 +107,23 @@ async function capture(generate) {
     await form.locator('[data-stop]').waitFor({ state: 'hidden', timeout: 30 * 60 * 1000 })
     await form.locator('video').waitFor()
     const seconds = (performance.now() - started) / 1000
-    const details = await form.locator('video').evaluate(async (el) => {
-      await el.play()
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(Error('The video did not play.')), 15000)
-        el.onended = () => {
-          clearTimeout(timer)
-          resolve()
-        }
-      })
-      return { duration: el.duration, width: el.videoWidth, height: el.videoHeight }
+    const received = (await Promise.all(statuses)).filter((status) => status?.state === 'completed')
+    assert.equal(received.length, 1)
+    assert(received[0].video.startsWith('data:video/mp4;base64,'))
+    const native = Buffer.from(received[0].video.split(',')[1], 'base64')
+    assert.deepEqual(submission, {
+      action: 'submit',
+      model: 'wan-t2v',
+      seed: 187,
+      prompt,
+      seconds: 3,
+      ratio: '16:9',
     })
+    const details = await form.locator('video').evaluate(measurePlayback)
+    assert(
+      details.samples >= 8 && details.motion > 0.25 && details.contrast > 10,
+      'Video looks static or blank. Inspect the original output.',
+    )
     assert.equal(details.width, 512)
     assert.equal(details.height, 288)
     assert(details.duration >= 2.9 && details.duration <= 3.5)
@@ -101,13 +134,24 @@ async function capture(generate) {
     await form.locator('[data-download]').click()
     const bytes = await readFile(await (await download).path())
     assert.equal(bytes.toString('ascii', 4, 8), 'ftyp')
+    assert.equal(digest(bytes), digest(native))
     await form.locator('[data-edit]').click()
     await page.locator('[data-size]').filter({ hasText: '512 × 288' }).waitFor()
+    await page.goto(url + '#files')
+    await page.reload()
+    const restored = page.waitForEvent('download')
+    await page.locator('.clipShelf').getByRole('button', { name: 'Download', exact: true }).click()
+    const saved = await readFile(await (await restored).path())
+    assert.equal(digest(saved), digest(native))
     assert.deepEqual(errors, [])
     assert.equal(calls.filter((x) => x === 'submit').length, 1)
     const receipt = {
       timestamp: new Date().toISOString(),
-      model,
+      model: offer.name,
+      variant,
+      gb: offer.gb,
+      nativeSha256: digest(native),
+      savedSha256: digest(saved),
       license: offer.license,
       prompt,
       seed: 187,
@@ -128,9 +172,13 @@ else {
   if (process.argv[2] === '--capture') await capture(true)
   const receipt = JSON.parse(await readFile(path('receipt.json'), 'utf8'))
   const bytes = await readFile(path('output.mp4'))
-  assert.equal(receipt.model, model)
+  verifyPack(receipt.variant, receipt.model, receipt.gb)
   assert.equal(receipt.license, 'Apache-2.0')
   assert.equal(receipt.sha256, digest(bytes))
+  assert.equal(receipt.nativeSha256, digest(bytes))
+  assert.equal(receipt.savedSha256, digest(bytes))
+  assert(bytes.length > 100000)
+  assert(receipt.samples >= 8 && receipt.motion > 0.25 && receipt.contrast > 10)
   assert.equal(bytes.toString('ascii', 4, 8), 'ftyp')
   assert.equal(receipt.prompt, prompt)
   assert.equal(receipt.width, 512)

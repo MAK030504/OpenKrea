@@ -32,7 +32,7 @@ export function localVideo(
   dialog.className = 'localClip'
   dialog.setAttribute('aria-labelledby', 'clipTitle')
   dialog.innerHTML = `<header><h2 id="clipTitle">Make a local video</h2><button aria-label="Close local video" data-close>×</button></header>
-    <small>Wan 2.1 VACE · 1.3B · Apache 2.0 · Silent MP4</small>
+    <small data-model>Wan 2.1 VACE · 1.3B · Apache 2.0 · Silent MP4</small>
     <form><fieldset>
       <label>Describe the movement<textarea name="prompt" maxlength="2000" required rows="3" placeholder="A paper boat drifts across a quiet pond"></textarea></label>
       <div class="clipFields">
@@ -183,6 +183,7 @@ export function localVideo(
       if (!active(current)) return
       if (model.model !== 'wan-t2v' || model.license !== 'Apache-2.0')
         throw Error('Update the local app.')
+      find('model').textContent = model.name + ' · Apache 2.0 · Silent MP4'
       buttons(model.ready ? 'ready' : model.canInstall ? 'available' : 'retry')
       if (model.canInstall) install.textContent = 'Download ' + model.gb + ' GB'
       note(
