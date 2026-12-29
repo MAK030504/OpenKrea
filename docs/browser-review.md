@@ -222,3 +222,9 @@ Compared each selected tab side by side with its signed-out public view at 1440 
 | [Templates](https://www.krea.ai/nodes?tab=templates) | [Desktop](screens/preview/nodes-tab-templates-1440.jpg) · [Phone](screens/preview/nodes-tab-templates-390.jpg) | Added a direct link to a blank workspace before eleven runnable graphs. The default New Workflow button still opens the connected graph pictured above it. Model labels distinguish paid and local image tools. Video and audio nodes remain open. |
 
 [Navigation tests](../tests/node-navigation.spec.js) cover filter changes, ordering, a full browser starter run, saving an editable copy, app version isolation, a blank workspace reload and the connected starter at both screen sizes. These starter forms run locally. There is no hosted team directory.
+
+## Quick filters, 29 December
+
+The public Nodes tab list has no separate Quick filters view. I compared the [Nodes guide](https://www.krea.ai/docs/user-guide/features/nodes) beside the [desktop](screens/preview/nodes-tab-filters-1440.jpg) and [phone](screens/preview/nodes-tab-filters-390.jpg) editor. The previous dark chain showed only names, with input and output previews at opposite ends. It lacked an indication of each effect and a path to the graph editor.
+
+The chain now uses a light dotted canvas and white cards with colored ports. Each stage shows its output, an adjustable effect and controls to reorder or remove it. The desktop path flows left to right. The phone turns downward and wraps the toolbar. The [handoff test](../tests/node-navigation.spec.js) compares the output before and after opening Graph, checks restored order and strength and verifies that exported app settings exclude private images.

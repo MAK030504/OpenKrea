@@ -39,7 +39,13 @@ export const modules = {
       '<label>Redraw <input name="strength" type="range" min="5" max="100" value="60"></label>',
   },
   input: { label: 'Image input', inputs: 0, fields: '<button>Choose asset</button>' },
-  print: { label: 'Print filter', inputs: 1, fields: option('', 'Look', Object.keys(looks)) },
+  print: {
+    label: 'Print filter',
+    inputs: 1,
+    fields:
+      option('', 'Look', Object.keys(looks)) +
+      '<label>Effect<input name="mix" type="range" aria-label="Filter strength" min="0" max="100" value="82"></label>',
+  },
   invert: { label: 'Invert', inputs: 1, fields: '' },
   blend: {
     label: 'Blend',
@@ -100,7 +106,7 @@ export function processNode(n, inputs, source) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (n.type === 'print') render(inputs[0], canvas, n.value, 0.82)
+  if (n.type === 'print') render(inputs[0], canvas, n.value, (n.mix ?? 82) / 100)
   else {
     if (n.type === 'tone') ctx.filter = 'brightness(' + Number(n.value) + '%)'
     if (n.type === 'blur') ctx.filter = 'blur(' + Number(n.value) + 'px)'
@@ -158,6 +164,11 @@ export function portableGraph(nodes) {
       if (typeof n.value !== 'string' || !Object.hasOwn(looks, n.value))
         throw Error('Unknown print style.')
       node.value = n.value
+      if (n.mix !== undefined) {
+        if (!Number.isInteger(n.mix) || n.mix < 0 || n.mix > 100)
+          throw Error('Filter strength must be from 0 to 100.')
+        node.mix = n.mix
+      }
     } else if (['blend', 'tone', 'blur', 'saturation'].includes(n.type)) {
       const max = { blend: 100, tone: 200, blur: 40, saturation: 200 }[n.type]
       if (!Number.isFinite(+n.value) || +n.value < 0 || +n.value > max)
@@ -205,6 +216,7 @@ function cacheKey(n, checkpoint) {
   return JSON.stringify([
     n.type,
     n.value,
+    n.mix,
     n.seed,
     n.strength,
     n.provider,

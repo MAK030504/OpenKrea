@@ -1,0 +1,84 @@
+.nodeBoard {
+  background:
+    radial-gradient(#c5c6c9 1px, transparent 1px) 0 0 / 16px 16px,
+    #f1f2f4;
+  color: #242729;
+  padding: 16px;
+  max-width: 100%;
+}
+.nodeBoard > .row {
+  background: white;
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 8px 20px #0915320d;
+  position: sticky;
+  left: 0;
+}
+.nodeBoard :is(button, select) {
+  color: #242729;
+  border: 1px solid transparent;
+  background: #f3f4f8;
+  font-size: 13px;
+  padding: 8px;
+  min-height: 34px;
+}
+.nodeBoard :is(button, select):hover {
+  background: #e5ecfb;
+}
+.nodeBoard button.primary {
+  background: #1165e8;
+  color: white;
+}
+.nodeBoard .chain {
+  margin: clamp(40px, 16vh, 150px) auto;
+  width: fit-content;
+}
+.nodeBoard .chain > * {
+  width: 208px;
+  box-sizing: border-box;
+  text-align: left;
+  background: white;
+  border: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 10px;
+  padding: 14px;
+  box-shadow: 0 8px 20px #0915320d;
+}
+.nodeBoard .chain > * + *::after {
+  width: 8px;
+  height: 8px;
+  position: absolute;
+  top: calc(50% - 3px);
+  left: -4px;
+  border-radius: 50%;
+  background: #1165e8;
+  box-shadow: -26px 0 0 #1165e8;
+  content: '';
+}
+.nodeBoard .chain > div > div,
+.nodeBoard .chain label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.nodeBoard .chain input {
+  min-width: 0;
+  accent-color: #115ede;
+}
+.nodeBoard .chain output {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+@media (max-width: 800px) {
+  .nodeBoard .chain {
+    margin: 24px auto;
+  }
+  .nodeBoard .chain > * + *::after {
+    top: -4px;
+    left: calc(50% - 3px);
+    box-shadow: 0 -26px 0 #1165e8;
+  }
+}

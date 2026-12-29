@@ -56,6 +56,7 @@ export async function graph({
       ...(modules[n.name].local || modules[n.name].hosted
         ? readPrompt(node(n.id))
         : { value: node(n.id).querySelector('select,input')?.value }),
+      ...(n.name === 'print' ? { mix: Number(node(n.id).querySelector('[name=mix]').value) } : {}),
       parents: Object.values(n.inputs).map((p) => p.connections.map((c) => +c.node)),
     }))
   const progress = runProgress($('.graphDesk'), signal, () => execute(true), node)
@@ -169,6 +170,7 @@ export async function graph({
       prompts.hidden = false
       promptControls(el, { ...entry, id }, cache, () => execute())
     } else if (value != null) el.querySelector('input,select').value = value
+    if (type === 'print') el.querySelector('[name=mix]').value = entry.mix ?? 82
     for (const field of el.querySelectorAll('textarea,input,select'))
       field.onchange = () => execute()
     if (type === 'input') {

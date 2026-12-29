@@ -102,7 +102,9 @@ Use the tab addresses below to return directly to a collection. Each tab has a s
 | Templates | `#nodes?tab=templates` | A blank graph and eleven starting points with labels for free pixel art, ComfyUI and paid image nodes. Image input nodes start with your current canvas. |
 | Quick filters | `#nodes?tab=filters` | The linear filter editor. Add or remove effects and select a look for each step. **Save workflow** stores the filter list. **Reset filters** restores the default pair in the editor. **Back to overview** returns to Projects. |
 
-**Quick filters** reopens the last saved list and starts with the current canvas. Save the processed picture separately with **Save output to Files**. For multiple named projects with saved inputs, use **New Workflow** and **Save graph**.
+**Quick filters** reopens the last saved list and starts with the current canvas. Each card previews its effect on the previous image. Use the arrows to move a filter earlier or later. **Save workflow** remembers the order and strength. Older lists reopen at their original 72% strength. Save the processed picture separately with **Save output to Files**.
+
+Choose **Edit in Graph** to carry your input and up to 22 filters into a connected graph. **Save graph** stores that project with its input. **Save as app** packages the filter settings and leaves the input for the next person to choose.
 
 ## Pocket icons
 

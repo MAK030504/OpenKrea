@@ -177,3 +177,51 @@ test('blank graph link survives reload and leaves the default starter intact', a
   await page.goto('./#graph')
   await expect(page.locator('.drawflow-node')).toHaveCount(3)
 })
+
+test('Quick filters keeps reordered strengths through reload, Graph and app export', async ({
+  page,
+}) => {
+  await page.goto('./#nodes?tab=filters')
+  const output = page.locator('#nodeResult canvas')
+  await expect(output).toBeVisible()
+  const base = await digest(output)
+  await page.getByLabel('Filter 1 strength').press('Home')
+  await expect.poll(() => digest(output)).not.toBe(base)
+  await button(page, 'Move filter 1 later').click()
+  await expect(page.locator('#step1')).toHaveValue('Cyanotype')
+  await expect(page.getByLabel('Filter 2 strength')).toHaveValue('0')
+  await page.getByLabel('Filter 2 strength').press('PageUp')
+  await expect(page.getByLabel('Filter 2 strength')).toHaveValue('10')
+  const adjusted = await digest(output)
+  await button(page, 'Save workflow').click()
+  await expect(page.locator('#toast')).toContainText('Workflow saved')
+  await page.reload()
+  await expect(page.getByLabel('Filter 2 strength')).toHaveValue('10')
+  expect(await digest(output)).toBe(adjusted)
+  await page.locator('#changeInput').click()
+  await page.locator('#assetGrid button').last().click()
+  await expect.poll(() => digest(output)).not.toBe(adjusted)
+  const photo = await digest(output)
+  await button(page, 'Edit in Graph').click()
+  await expect(page.locator('.graph-print [name=mix]').last()).toHaveValue('10')
+  await expect.poll(() => digest(page.locator('.graph-output canvas'))).toBe(photo)
+  await button(page, 'Save as app').click()
+  const exportFile = page.waitForEvent('download')
+  await button(page, 'Export app').click()
+  const { readFile } = await import('node:fs/promises')
+  const app = JSON.parse(await readFile(await (await exportFile).path(), 'utf8'))
+  expect(app.entries.filter((n) => n.type === 'print').map((n) => [n.value, n.mix])).toEqual([
+    ['Mono', 72],
+    ['Cyanotype', 10],
+  ])
+  expect(JSON.stringify(app)).not.toContain('data:image')
+  app.entries[1].mix = -12
+  await page
+    .locator('.appLibrary input[type=file]')
+    .setInputFiles({
+      name: 'invalid.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(app)),
+    })
+  await expect(page.locator('#toast')).toContainText('Filter strength')
+})
