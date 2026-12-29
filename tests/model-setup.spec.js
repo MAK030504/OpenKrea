@@ -390,6 +390,9 @@ for (const [provider, name] of [
       await expect(page.locator('#guidedName')).toContainText(name)
       await expect(page.locator('#modelSummary')).toContainText('Selected in your private launcher')
       await expect(page.locator('#modelNext')).toBeHidden()
+      await expect(page.locator('#modelGuidance')).toBeHidden()
+      await expect(page.locator('#modelGuidance')).toHaveText('')
+      expect(await page.locator('#settings').innerText()).not.toContain('Start with provider')
       await expect(page.locator('#token')).toBeHidden()
       await page.locator('#useModel').click()
       await expect(page.locator('#currentModel')).toContainText(name)
@@ -425,6 +428,8 @@ test('phone manual setup directs users to the private launcher without requestin
   await expect(page.locator('#nextTitle')).toHaveText('Connect Replicate privately')
   await expect(page.locator('#modelGuidance')).toContainText('Start with provider')
   await expect(page.locator('#modelGuidance')).toContainText('arrow keys to select Replicate')
+  await expect(page.locator('#modelGuidance')).toContainText('Earlier downloads')
+  await expect(page.locator('#modelGuidance')).toContainText('use Advanced')
   await expect(page.locator('#getLocal')).toHaveAttribute(
     'href',
     'https://github.com/imagine-art/OpenKrea/releases/latest',

@@ -153,13 +153,16 @@ export function modelGuide({
         (download?.gb ? ' of ' + download.gb + ' GB' : '') +
         '. Leave the local app running.'
     } else if (paid) {
-      title = 'Connect ' + hostedImages[choice].name + ' privately'
-      hint =
-        (status ? '' : 'On your computer, download the app and unzip it. ') +
-        'Open “Start with provider” in the app folder. Use the arrow keys to select ' +
-        hostedImages[choice].name +
-        ' and press Enter. Paste your API key only in that window. ' +
-        'In the new tab, click Choose a model. Close the launcher to end the session.'
+      if (!ready) {
+        title = 'Connect ' + hostedImages[choice].name + ' privately'
+        hint =
+          'Use a build with “Start with provider”. Earlier downloads may only have the standard launcher. ' +
+          'If the second launcher is missing, use Advanced or build the latest source. ' +
+          'Close the previous launcher first. Open “Start with provider” and use the arrow keys to select ' +
+          hostedImages[choice].name +
+          ' and press Enter. Paste your API key only in that window. ' +
+          'In the new tab, click Choose a model. Close the launcher to end the session.'
+      }
     } else if (!status) {
       title = 'Want to generate images?'
       hint = describeHost() + ' It checks which models fit your computer.'

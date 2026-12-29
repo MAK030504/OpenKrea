@@ -33,6 +33,8 @@
 | [Packaged launcher](https://github.com/imagine-art/OpenKrea/releases/latest) | Choose the archive for your operating system and unzip it. **Start OpenKrea** opens a browser with the local runner connected. ComfyUI and large models are separate installations. The launcher scripts are unsigned. |
 | [Source checkout](#start-drawing) | The development server runs the browser app. Follow the Advanced steps below to run a paired launcher from your own build. |
 
+The latest ZIP during the 29 December tests predated **Start with provider**. The instructions here describe the current source. Check which launchers are in your extracted folder before choosing a method.
+
 The website, development server and launcher use separate browser storage. Reopen the same browser profile and local address for your files. Export projects before moving between them.
 
 ## Verified on a Mac with 24 GB of unified memory
@@ -202,7 +204,9 @@ Z-Image Turbo uses [separate model, text encoder and VAE files](runtime/workflow
 
 ## Generate from text with your own API key
 
-1. [Download the local app](https://github.com/imagine-art/OpenKrea/releases/latest) for your computer and unzip it. For a paid account, open **Start with provider.command** on Mac, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux.
+**Start with provider** is available in builds from current source. The older [download](https://github.com/imagine-art/OpenKrea/releases/latest) may only include **Start OpenKrea**. To use the private prompt from source, follow the [source setup](#start-drawing) through installing runtime dependencies, then run `node runtime/launch.mjs --with-provider` from the repository root. The provider controls were tested with simulated credentials and requests.
+
+1. Close any running launcher. In an archive that includes the second launcher, open **Start with provider.command** on Mac, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. If you started the private prompt from source, go straight to step 2.
 2. Select **fal**, **Replicate** or **ImagineArt** with the arrow keys and press Enter. Paste your own API key in the masked launcher prompt, then press Enter. Keep this window open while you work. The browser does not need your API key.
 3. In the tab that opens, click **Choose a model**. Check the preselected provider, then click **Use**. Choosing **Use the best model for my computer** keeps automatic setup free.
 4. Write a prompt and review the request. Image and Realtime send your prompt only after confirmation. The canvas stays on your device. Your provider may charge you. Check your account history before retrying a timeout.
