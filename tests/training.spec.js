@@ -2,11 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
 
-const files = [
-  'dye-valley',
-  'floating-studio',
-  'paper-flowers',
-].map((name) => 'public/photos/' + name + '.jpg')
+const files = ['docs/runs/image/output.png', 'docs/brand/hero.jpg', 'docs/runs/subject/output.png']
 
 async function pair(page) {
   await page.locator('#hardwareButton').click()

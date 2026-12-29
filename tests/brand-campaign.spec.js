@@ -28,7 +28,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('[data-total]')).toHaveText('4 of 12 ads')
     const picker = page.waitForEvent('filechooser')
     await page.locator('.adCampaign [data-new]').click()
-    await (await picker).setFiles('public/photos/floating-studio.jpg')
+    await (await picker).setFiles('docs/brand/hero.jpg')
     await expect(product).toHaveValue('')
     await product.fill('Travel case')
     await product.blur()
@@ -71,7 +71,7 @@ test('Shopify imports stay offline until a photo is requested and paid backgroun
   await page.route('https://store.example/**', (route) => {
     contacts.push(route.request())
     return route.fulfill({
-      path: 'public/photos/floating-studio.jpg',
+      path: 'docs/brand/hero.jpg',
       contentType: 'image/jpeg',
       headers: { 'access-control-allow-origin': '*' },
     })

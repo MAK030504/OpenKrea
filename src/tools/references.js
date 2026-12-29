@@ -6,6 +6,17 @@ export function surface(width, height) {
   return canvas
 }
 
+// Our gallery photos are AVIF files. Model servers expect a JPEG, so convert a photo before it is sent.
+export async function pictureFile(src, options) {
+  const file = await (await fetch(src, options)).blob()
+  if (file.type !== 'image/avif') return file
+  const image = await createImageBitmap(file)
+  const canvas = new OffscreenCanvas(image.width, image.height)
+  canvas.getContext('2d').drawImage(image, 0, 0)
+  image.close()
+  return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.95 })
+}
+
 export async function loadImage(src) {
   const image = new Image()
   image.src = src

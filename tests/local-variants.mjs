@@ -34,7 +34,7 @@ try {
   assert((await (await connected).json()).models.includes('Z-Image Turbo'))
   await page.locator('#useModel').click()
   assert.equal(await page.locator('#currentModel').innerText(), 'Z-Image Turbo')
-  for (const [i, path] of ['docs/runs/image/output.png', 'public/photos/floating-studio.jpg'].entries()) {
+  for (const [i, path] of ['docs/runs/image/output.png', 'docs/brand/hero.jpg'].entries()) {
     const pick = page.waitForEvent('filechooser')
     await page.locator('#uploadRef').click()
     await (await pick).setFiles(path)

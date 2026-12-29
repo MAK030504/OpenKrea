@@ -1,5 +1,6 @@
 import { inspectTracks } from './transfer-tracks.js'
 import { transferReview } from './transfer-review.js'
+import { pictureFile } from './references.js'
 
 const descriptions = {
   recast: 'Change a person or outfit in a clip. Try the same presenter from two angles using the same description for both pictures.',
@@ -150,7 +151,7 @@ export function bindTransfer({ id, form, signal, dataURL, toast, assets }) {
     const input = event.target.closest('fieldset').querySelector('[type=file]')
     assets(async url => {
       try {
-        const file = await (await fetch(url, { signal })).blob()
+        const file = await pictureFile(url, { signal })
         if (form.inert || !input.isConnected) return
         if (!input.accept.split(',').includes(file.type)) throw Error('Choose a PNG, JPEG or WebP picture.')
         setFile(input, new File([file], 'From Files', { type: file.type }))

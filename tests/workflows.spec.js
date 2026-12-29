@@ -131,11 +131,7 @@ test('train rights reset and finished weights transfer with trigger, no automati
   await page
     .locator('[name=dataset]')
     .setInputFiles(
-      [
-        'dye-valley',
-        'floating-studio',
-        'paper-flowers',
-      ].map((name) => 'public/photos/' + name + '.jpg'),
+      ['docs/runs/image/output.png', 'docs/brand/hero.jpg', 'docs/runs/subject/output.png'],
     )
   await expect(page.locator('[name=rights]')).not.toBeChecked()
   await page.locator('[name=rights]').check()

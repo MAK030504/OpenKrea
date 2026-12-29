@@ -14,7 +14,7 @@ test('restore the exact edited photo, playhead, layer, zoom and sound, then expo
   await page.goto('./#motion-studio')
   await expect(page.locator('.motionFoot')).toContainText('24 fps')
   await press('upload')
-  await page.locator('#upload').setInputFiles('public/photos/lantern-camp.jpg')
+  await page.locator('#upload').setInputFiles('docs/brand/hero.jpg')
   await expect(page.locator('.motionTrack')).toHaveCount(5)
   await field('Playhead').fill('650')
   const initial = await pixels()

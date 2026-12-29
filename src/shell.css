@@ -506,7 +506,7 @@ nav a,
 .nodeLanding .banner {
   background:
     linear-gradient(40deg, #101011e0, #10101040),
-    url(../public/photos/koi-crossing.jpg) center/cover;
+    url(../public/photos/koi-crossing.avif) center/cover;
   align-items: start;
   aspect-ratio: auto;
   height: 412px;

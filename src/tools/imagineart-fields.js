@@ -1,4 +1,5 @@
 import { dataURL } from './media.js'
+import { pictureFile } from './references.js'
 
 // /media accepts up to 16 MiB of JSON, including base64 expansion and settings.
 const uploadLimit = 11 * 1024 ** 2
@@ -138,7 +139,7 @@ function mediaField({ assets, signal, toast }, field, group, draft, change) {
     preparing = true
     try {
       const file = source instanceof Blob ? source :
-        await (await fetch(source, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })).blob()
+        await pictureFile(source, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
       add([{ file, title: file.name || label }])
     } catch {
       if (!signal.aborted) toast('Could not open the source. Choose a local file.')

@@ -1,7 +1,8 @@
 <h1 align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/hero.jpg">
-    <img src="docs/brand/hero.webp" width="100%" alt="OpenKrea. A painter pushes a wide broom across a white floor and the blue stroke behind it is a real sea with waves and a small boat.">
+    <source type="image/avif" srcset="docs/brand/hero.avif">
+    <img src="docs/brand/hero.jpg" width="100%" alt="OpenKrea. A painter pushes a wide broom across a white floor and the blue stroke behind it is a real sea with waves and a small boat.">
   </picture>
 </h1>
 

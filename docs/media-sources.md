@@ -8,24 +8,24 @@ Run `node tests/media-sources.mjs` from the project root to check file coverage,
 
 All sixteen pictures in the gallery are ours. We wrote the prompts and made them with [ImagineArt](https://www.imagine.art/) through its API on 29 December 2026. The people, places and products in them do not exist. [photos.json](photos.json) keeps the model, the full prompt, the size and the checksum of each one. Names below are [local gallery labels](../src/tools/gallery.js). The app reuses these files in example cards, reference boards and motion previews.
 
-| Sample | Local JPEG | Source |
+| Sample | Local picture | Source |
 |---|---|---|
-| Dye valley | [dye-valley.jpg](../public/photos/dye-valley.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Floating studio | [floating-studio.jpg](../public/photos/floating-studio.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Paper flowers | [paper-flowers.jpg](../public/photos/paper-flowers.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Koi crossing | [koi-crossing.jpg](../public/photos/koi-crossing.jpg) | ImagineArt 1.5 Pro, [prompt](photos.json) |
-| Kite road | [kite-road.jpg](../public/photos/kite-road.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Indigo profile | [indigo-profile.jpg](../public/photos/indigo-profile.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Silk shore | [silk-shore.jpg](../public/photos/silk-shore.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Lantern camp | [lantern-camp.jpg](../public/photos/lantern-camp.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Blank sheet | [blank-sheet.jpg](../public/photos/blank-sheet.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Type desk | [type-desk.jpg](../public/photos/type-desk.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Poppy suit | [poppy-suit.jpg](../public/photos/poppy-suit.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Whale class | [whale-class.jpg](../public/photos/whale-class.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Cobalt face | [cobalt-face.jpg](../public/photos/cobalt-face.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Paper dress | [paper-dress.jpg](../public/photos/paper-dress.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Red boot | [red-boot.jpg](../public/photos/red-boot.jpg) | ImagineArt 2.0, [prompt](photos.json) |
-| Tea terraces | [tea-terraces.jpg](../public/photos/tea-terraces.jpg) | ImagineArt 2.0, [prompt](photos.json) |
+| Dye valley | [dye-valley.avif](../public/photos/dye-valley.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Floating studio | [floating-studio.avif](../public/photos/floating-studio.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Paper flowers | [paper-flowers.avif](../public/photos/paper-flowers.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Koi crossing | [koi-crossing.avif](../public/photos/koi-crossing.avif) | ImagineArt 1.5 Pro, [prompt](photos.json) |
+| Kite road | [kite-road.avif](../public/photos/kite-road.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Indigo profile | [indigo-profile.avif](../public/photos/indigo-profile.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Silk shore | [silk-shore.avif](../public/photos/silk-shore.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Lantern camp | [lantern-camp.avif](../public/photos/lantern-camp.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Blank sheet | [blank-sheet.avif](../public/photos/blank-sheet.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Type desk | [type-desk.avif](../public/photos/type-desk.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Poppy suit | [poppy-suit.avif](../public/photos/poppy-suit.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Whale class | [whale-class.avif](../public/photos/whale-class.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Cobalt face | [cobalt-face.avif](../public/photos/cobalt-face.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Paper dress | [paper-dress.avif](../public/photos/paper-dress.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Red boot | [red-boot.avif](../public/photos/red-boot.avif) | ImagineArt 2.0, [prompt](photos.json) |
+| Tea terraces | [tea-terraces.avif](../public/photos/tea-terraces.avif) | ImagineArt 2.0, [prompt](photos.json) |
 
 Earlier versions used photos from Unsplash. Some of the older screen captures in this guide still show them.
 
@@ -80,8 +80,8 @@ We made these with [ImagineArt](https://www.imagine.art/) from our own prompts a
 
 | File | Source |
 |---|---|
-| [Animated header](brand/hero.webp) and [still header](brand/hero.jpg) | A picture made with ImagineArt 2.0, animated with Happy Wan |
-| [Social preview](brand/social-preview.png) | The same picture with the wordmark |
+| [Animated header](brand/hero.avif) and [still header](brand/hero.jpg) | A picture made with ImagineArt 2.0, animated with Happy Wan |
+| [Social preview](brand/social-preview.jpg) | The same picture with the wordmark |
 | [Picture wall](brand/gallery.webp) | Ten of the gallery pictures listed above |
 
 ## Interface captures

@@ -23,6 +23,7 @@ import { transferFields, bindTransfer } from './video-transfer.js'
 import { mountPaidDirection } from './video-direction.js'
 import { imagineChoice } from './video-provider.js'
 import { mergeRecords, reuseRecords, sharedRecords } from './shared-records.js'
+import { pictureFile } from './references.js'
 
 const modes = {
   'motion-transfer': ['Motion transfer', 'Kling 2.6 Pro · Motion control', 5],
@@ -231,7 +232,7 @@ export function media(ctx) {
       if (face) Object.assign(request, await transfer.read())
       if (image) {
         if (!state.source) throw Error('Choose a reference image.')
-        const file = await (await fetch(state.source, { signal })).blob()
+        const file = await pictureFile(state.source, { signal })
         if (file.size > 11000000) throw Error('Use an image under 11 MB.')
         if (guide) {
           if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw Error('Use a PNG, JPEG or WebP picture.')

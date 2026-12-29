@@ -11,7 +11,7 @@ const board = {
 async function gallery(page) {
   const requests = []
   let granted
-  const image = await readFile('public/photos/floating-studio.jpg')
+  const image = await readFile('docs/brand/hero.jpg')
   await page.route(origin + '/**', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname

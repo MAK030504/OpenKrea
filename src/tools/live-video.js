@@ -1,5 +1,6 @@
 import { saveRecording } from './audio-files.js'
 import { recordClip, startSession } from './live-session.js'
+import { pictureFile } from './references.js'
 
 export function director(ctx, stopCapture) {
   const { $, runner, signal, save, toast, flatten } = ctx
@@ -195,7 +196,7 @@ export function director(ctx, stopCapture) {
     run.timeout = setTimeout(() => finish('Connection timed out. Check your plan before retrying.'), 90000)
     try {
       const image = source.value === 'file' ? picker.files[0] :
-        source.value === 'draw' ? await (await fetch(frame.src)).blob() : undefined
+        source.value === 'draw' ? await pictureFile(frame.src) : undefined
       controller.signal.throwIfAborted()
       run.session = await startSession({
         signal: controller.signal, request: runner.liveVideo, prompt, portrait, image,

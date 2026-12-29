@@ -13,7 +13,7 @@ test('upload a photo, revise a workflow, reopen with the same view and history, 
   const original = await output(page)
   const file = page.waitForEvent('filechooser')
   await button(page, 'Upload').click()
-  await (await file).setFiles('public/photos/lantern-camp.jpg')
+  await (await file).setFiles('docs/brand/hero.jpg')
   await expect.poll(async () => (await output(page)) === original).toBe(false)
   const first = await output(page)
   const effect = page.getByLabel('Filter strength')
