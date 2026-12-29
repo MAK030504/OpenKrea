@@ -1,0 +1,26 @@
+.orgPanel {
+  display: grid;
+  max-width: 900px;
+  margin-inline: auto;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.orgPanel :is(h2,h3,p) { margin: 0; }
+.orgPanel :is(section,form,details[open],[data-verify],[data-config],[data-secret]) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.orgPanel :is(section,details) { border: 1px solid #8885; padding: 18px; border-radius: 14px; }
+.orgPanel section { background: #8881; }
+.orgPanel p { font-size: 14px; line-height: 1.5; opacity: .84; }
+.orgPanel :is(button,summary) { cursor: pointer; justify-self: start; }
+.orgPanel label { display: grid; gap: 6px; min-width: 0; }
+.orgPanel :is(input:not([type=checkbox]),textarea) { min-width: 0; width: 100%; padding: 9px; }
+.orgPanel input[readonly] { font-family: monospace; }
+.orgPanel [data-tools] div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; }
+.orgPanel [data-tools] label { display: flex; align-items: center; }
+.orgPanel [role=status] { color: #92caff; }
+.orgPanel :is([hidden],[role=status]:empty) { display: none !important; }
