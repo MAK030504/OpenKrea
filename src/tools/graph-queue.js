@@ -107,7 +107,15 @@ export async function paidStep({ n, inputs, runner, signal, note, cache }) {
     throw Error('Still waiting. Retry to check the same job.')
   } catch (e) {
     if (signal.aborted) {
-      await call('cancel', { requestId }).then(() => cache.delete(slot)).catch(() => {})
+      try {
+        await call('cancel', { requestId })
+        cache.delete(slot)
+      } catch (cause) {
+        const warning = Error('The workflow stopped, but fal may still be running job ' +
+          requestId + '. Check its status before retrying.', { cause })
+        warning.cancelFailed = true
+        throw warning
+      }
       throw signal.reason
     }
     throw Error(e.message + ' · fal job ' + requestId)

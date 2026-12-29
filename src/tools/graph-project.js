@@ -1,5 +1,6 @@
 import { loadImage, surface } from './references.js'
 import { modules, processNode } from './pipeline.js'
+import { draftEntries, draftForm, projectView } from './graph-history-file.js'
 
 // A graph without a picture still has its own arrangement and connections.
 // Show that structure on the library tile, with no unrelated sample image.
@@ -50,7 +51,7 @@ export function graphThumbnail(entries) {
 
 // Keep project-only media outside portableGraph. Exported apps contain
 // controls and wiring, never uploaded photos, recordings or paid renders.
-export function graphProject(current, { states, index }) {
+export function graphProject(current, { states = [], index } = {}) {
   // IndexedDB preserves object identity. Share a picture across all the undo
   // states that use it rather than storing another copy for every edit.
   const pictures = new Map()
@@ -72,7 +73,7 @@ export function graphProject(current, { states, index }) {
         if (n.type === 'clip' && source) entry.video = source
         const result = renders.get(n.id)
         if (result) {
-          entry.render = result.value instanceof HTMLCanvasElement
+          entry.render = typeof HTMLCanvasElement !== 'undefined' && result.value instanceof HTMLCanvasElement
             ? { key: result.key, picture: picture(result.value) }
             : result
         }
@@ -81,8 +82,13 @@ export function graphProject(current, { states, index }) {
     }
   }
   const project = pack(current)
-  project.preview = project.entries.find((entry) => entry.picture)?.picture.image
-  project.undo = { index, states: states.map((state, i) => i === index ? null : pack(state)) }
+  for (const entry of project.entries) {
+    if (!entry.picture) continue
+    entry.image = entry.picture.image
+    delete entry.picture
+  }
+  if (states.length)
+    project.undo = { index, states: states.map((state, i) => i === index ? null : pack(state)) }
   return project
 }
 
@@ -90,36 +96,42 @@ export function graphProject(current, { states, index }) {
 // don't leave a partially restored project over the previous work.
 export async function graphSession(project, signal) {
   const decoded = new Map()
-  async function picture(asset) {
-    if (!decoded.has(asset)) {
+  async function picture(asset, input = false) {
+    if (!/^data:image\/(png|webp|jpeg);base64,/.test(asset?.image))
+      throw Error('Choose a project with local pictures.')
+    // The live input is stored as an image URL for library thumbnails, while
+    // history keeps a picture object. Render canvases belong to distinct cards.
+    const key = input ? asset.image : asset
+    if (!decoded.has(key)) {
       const img = await loadImage(asset.image)
       signal.throwIfAborted()
       const canvas = surface(img.width, img.height)
       canvas.getContext('2d').drawImage(img, 0, 0)
-      decoded.set(asset, canvas)
+      decoded.set(key, canvas)
     }
-    return decoded.get(asset)
+    return decoded.get(key)
   }
   async function unpack({ entries, name, form, layout, view }) {
+    const draft = draftEntries(entries)
     const sources = new Map()
     const renders = new Map()
-    const nodes = []
-    for (const { image, picture: asset, sound, video, render, ...entry } of entries) {
-      const { id, type } = entry
-      if (type === 'input' && asset) sources.set(id, await picture(asset))
-      else if (type === 'input' && image) sources.set(id, await loadImage(image))
+    for (const { id, type, image, picture: asset, sound, video, render } of entries) {
+      signal.throwIfAborted()
+      if (type === 'input' && (asset || image)) sources.set(id, await picture(asset || { image }, true))
       if (type === 'clip' && video instanceof Blob) sources.set(id, video)
       if (type === 'recording' && sound instanceof Blob) sources.set(id, sound)
       if (render?.picture) renders.set(id, { key: render.key, value: await picture(render.picture) })
       else if (render) renders.set(id, render)
-      nodes.push(entry)
-      signal.throwIfAborted()
     }
-    return { entries: nodes, name, form, layout, view, sources, renders }
+    return {
+      entries: draft, name, form: draftForm(draft, form), layout,
+      view: projectView(view), sources, renders,
+    }
   }
-  const current = await unpack(project)
   const { index, states } = project.undo || { index: 0, states: [null] }
+  if (!Array.isArray(states) || states.length > 33 || !Number.isInteger(index) || index < 0 || index >= states.length)
+    throw Error('The saved undo history cannot be opened.')
   const restored = []
-  for (const [i, state] of states.entries()) restored.push(i === index ? current : await unpack(state))
+  for (const [i, state] of states.entries()) restored.push(await unpack(i === index ? project : state))
   return { index, states: restored }
 }

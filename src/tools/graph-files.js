@@ -97,7 +97,8 @@ export function resultPlayers({
       try {
         if (video) {
           const key = crypto.randomUUID()
-          await update('video-library-v1', (items = []) => [{ id: key, blob, name }, ...items], db)
+          await update('video-library-v1', (items = []) =>
+            [{ id: key, blob, name, created: Date.now() }, ...items], db)
         } else await saveRecording({ allFiles, storeFiles }, blob, name)
         keep.textContent = 'Saved'
         toast('Saved in Files.')
