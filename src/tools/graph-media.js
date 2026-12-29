@@ -18,6 +18,53 @@ const sizes = [
 const select = (title, choices) => ({ choices, fields: option('', title, choices) })
 const outlet = (label, kind) => ({ label, inputs: 1, ports: [kind], output: null, fields: '' })
 export const mediaNodes = {
+  join: {
+    label: 'Join text',
+    inputs: 2,
+    ports: ['text', 'text'],
+    output: 'text',
+    ...select('Between', ['Space', 'New line', 'Comma', 'Dash']),
+  },
+  split: {
+    label: 'Split text',
+    inputs: 1,
+    ports: ['text'],
+    output: 'text',
+    ...select('Keep', [
+      'First line',
+      'Second line',
+      'Third line',
+      'Last line',
+      'First sentence',
+      'Last sentence',
+    ]),
+  },
+  writer: {
+    label: 'Local writer',
+    inputs: 1,
+    ports: ['text'],
+    output: 'text',
+    run: true,
+    ...select('Token limit', ['64', '128', '256']),
+  },
+  textOut: outlet('Text output', 'text'),
+  overlay: {
+    label: 'Overlay',
+    inputs: 2,
+    ...select('Position', [
+      'Center',
+      'Top left',
+      'Top right',
+      'Bottom left',
+      'Bottom right',
+      'Fit',
+    ]),
+  },
+  mask: {
+    label: 'Image mask',
+    inputs: 2,
+    ...select('Mask', ['White keeps', 'Black keeps', 'Alpha keeps', 'Alpha removes']),
+  },
   subject: {
     label: 'Find subject',
     inputs: 1,
@@ -108,6 +155,9 @@ export const mediaNodes = {
   audioOut: outlet('Audio output', 'audio'),
   videoOut: outlet('Video output', 'video'),
 }
+mediaNodes.overlay.fields += '<small>Base first, overlay second</small>'
+mediaNodes.mask.fields += '<small>Image first, mask second</small>'
+mediaNodes.writer.fields += '<small>SmolLM2 · 367 MB on first use</small>'
 mediaNodes.trim.fields +=
   '<label>Start %<input name="from" type="number" min="0" max="99" value="0" required></label><label>End %<input name="to" type="number" min="1" max="100" value="50" required></label>'
 mediaNodes.stitch.fields += '<small>First then second · up to 45 s</small>'
@@ -241,6 +291,20 @@ async function wanClip(n, [image, prompt], runner, signal, note) {
 export async function mediaStep({ n, inputs, source, runner, signal, note }) {
   const progress = (p) => note(mediaNodes[n.type].label + ' · ' + p + '%')
   switch (n.type) {
+    case 'writer': {
+      const { draft } = await import('./graph-text.js')
+      return draft(inputs[0], +n.value, runner, signal, note)
+    }
+    case 'join':
+    case 'split': {
+      const { combine, split } = await import('./graph-text.js')
+      return n.type === 'join' ? combine(inputs, n.value) : split(inputs[0], n.value)
+    }
+    case 'overlay':
+    case 'mask': {
+      const { overlay, applyMask } = await import('./graph-layers.js')
+      return n.type === 'overlay' ? overlay(inputs, n.value) : applyMask(inputs, n.value)
+    }
     case 'subject': {
       const [{ subjectMask }, { composeCutout }] = await Promise.all([
         import('./subject.js'),
@@ -310,6 +374,7 @@ export async function mediaStep({ n, inputs, source, runner, signal, note }) {
       return wanClip(n, inputs, runner, signal, note)
     case 'mux':
       return encodeTrack(inputs[0], inputs[1], n.value, signal, progress)
+    case 'textOut':
     case 'audioOut':
     case 'videoOut':
       return inputs[0]

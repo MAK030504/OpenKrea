@@ -85,3 +85,54 @@
   height: 174px;
   object-fit: contain;
 }
+.graphDesk .textSlot {
+  margin: 8px 0;
+  padding: 10px;
+  background: #edf0f6;
+  color: #232431;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.textSlot pre,
+.graphWriter pre {
+  margin: 4px 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow: auto;
+  line-height: 1.45;
+  user-select: text;
+}
+.textSlot .outputActions,
+.graphWriter .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+.graphWriter pre {
+  padding: 12px;
+  background: #18191f;
+  border-radius: 12px;
+}
+.graphWriter {
+  width: min(420px, 92vw);
+}
+/* Reserve the full slot before an automatic preview arrives. Fit can position
+   the download and handoff actions above the bottom toolbar on restore. */
+.graphDesk .textSlot {
+  height: 112px;
+  display: flex;
+  flex-direction: column;
+}
+.graphDesk .graph-textOut .textSlot {
+  height: 206px;
+}
+.graphDesk .textSlot pre {
+  min-height: 0;
+  flex: 1;
+}
+.graphDesk .textSlot .outputActions button {
+  padding: 5px;
+}

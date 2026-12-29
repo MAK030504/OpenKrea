@@ -119,7 +119,7 @@ export function order(nodes) {
     finished.add(node)
     result.push(node)
   }
-  if (!nodes.some(isOutput)) throw Error('Add an image, audio or video output.')
+  if (!nodes.some(isOutput)) throw Error('Add an image, audio, video or text output.')
   nodes.filter(isOutput).forEach(visit)
   const unused = nodes.find((n) => (isGenerator(n) || modules[n.type].run) && !finished.has(n))
   if (unused) throw Error('Connect node #' + unused.id + ' to a matching output.')
@@ -467,7 +467,7 @@ export async function renderGraph({
     signal.throwIfAborted()
     const canvas = value instanceof HTMLCanvasElement ? value : undefined
     cache.set(n.id, { key, inputs, source, value, canvas })
-    if (typeof value !== 'string') onUpdate?.(n.id, value)
+    if (n.type !== 'text') onUpdate?.(n.id, value)
     report('Done')
   }
 }

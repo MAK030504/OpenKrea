@@ -2,6 +2,7 @@ import Drawflow from 'drawflow'
 import { get, set, update } from 'idb-keyval'
 import { decoratePorts, portIssue, outputType } from './graph-ports.js'
 import { portableForm } from './app-schema.js'
+import { showText } from './graph-text.js'
 import { mediaNodes } from './graph-media.js'
 import { resultPlayers, attachMedia, mediaReady } from './graph-files.js'
 import './graph-media.css'
@@ -32,6 +33,7 @@ export async function graph({
   signal,
   go,
   routeData,
+  sendPrompt,
   save: download,
   openTool,
   openVideo,
@@ -114,7 +116,16 @@ export async function graph({
         note,
         onUpdate: (id, canvas) => {
           const el = node(id)
-          if (canvas instanceof Blob) {
+          if (typeof canvas === 'string') {
+            const output = el.classList.contains('graph-textOut')
+            showText(
+              el.querySelector('.textSlot'),
+              canvas,
+              output ? download : undefined,
+              sendPrompt,
+            )
+            flow.updateConnectionNodes('node-' + id)
+          } else if (canvas instanceof Blob) {
             const actions =
               el.classList.contains('graph-videoOut') || el.classList.contains('graph-audioOut')
             players.show(id, el.querySelector('.mediaSlot'), canvas, actions)
@@ -129,9 +140,11 @@ export async function graph({
         },
       })
       const format =
-        rendered[0] instanceof Blob
-          ? rendered[0].type
-          : rendered[0].width + ' × ' + rendered[0].height
+        typeof rendered[0] === 'string'
+          ? rendered[0].length + ' characters'
+          : rendered[0] instanceof Blob
+            ? rendered[0].type
+            : rendered[0].width + ' × ' + rendered[0].height
       note('Rendered ' + entries.length + ' nodes · ' + format)
       layout.draw()
       return true
@@ -227,6 +240,14 @@ export async function graph({
         (spec.ports?.[0] === 'audio' && type === 'audioOut') || spec.output === 'audio'
           ? 'Audio preview'
           : 'Video preview'
+      for (const event of ['mousedown', 'touchstart'])
+        slot.addEventListener(event, (e) => e.stopPropagation(), { signal })
+      el.querySelector('canvas').replaceWith(slot)
+    }
+    if ((outputType(spec) === 'text' && type !== 'text') || type === 'textOut') {
+      const slot = document.createElement('div')
+      slot.className = 'textSlot'
+      slot.textContent = 'Text preview'
       for (const event of ['mousedown', 'touchstart'])
         slot.addEventListener(event, (e) => e.stopPropagation(), { signal })
       el.querySelector('canvas').replaceWith(slot)

@@ -200,6 +200,18 @@ In **Node Editor**, start a blank graph. Select a card’s arrow to see steps th
 
 **Save graph** keeps uploaded inputs in this browser. **Save as app** and **Export app** include prompts and settings but exclude uploaded image, video and sound bytes. Anyone using the app supplies fresh media. [Browser checks](../tests/graph-media.spec.js) decode the exported sound and exercise stopping and resuming a simulated Wan request.
 
+## Combine text and image layers
+
+Choose **+ Media** in a workflow or use the arrow on a card to connect a matching input.
+
+- **Split text** extracts a nonempty line or the first or last sentence from a **Text** card. Connect the same text to multiple split cards for separate results. **Join text** combines two inputs in order with a space, comma, dash or new line.
+- **Text output** lets you inspect the result as plain text, download a TXT file or transfer it to the Image prompt. You still decide when to generate. The app form exposes these controls even when imported without a custom form.
+- **Local writer** turns text into a short English draft with SmolLM2. Review the text before allowing a run. First use can fetch 367 MB of verified model files. The browser tests use a simulated writer to exercise approval, cancellation, retry and app export. A live writer result on this Mac is still unverified.
+- **Image mask** takes an image first and a mask second. White or black can control which pixels survive, or you can keep or remove the area covered by the second picture’s alpha channel. A mask is resized to the base image. Choose **Alpha keeps** to use a local subject selection.
+- **Overlay** draws its second input on top of the first. Fit uses the largest size that fits the picture, Center uses half that size and the four corner settings use 30%. Transparent parts show the underlying image.
+
+[Text and mask checks](../tests/graph-layers.spec.js) compare individual pixels and verify the exact exported text. [Writer checks](../tests/local-writer.spec.js) block external calls.
+
 ## Edit clips in a workflow
 
 Choose **+ Media** on the workflow canvas. Connect a clip from **Video input**, **Camera clip** or **Wan clip**. Video input accepts a playable MP4 or WebM up to 40 MB, 45 seconds and 1920 px on the long side.

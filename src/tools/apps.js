@@ -3,6 +3,7 @@ import { get, update } from 'idb-keyval'
 import { portableForm } from './app-schema.js'
 import { attachMedia, resultPlayers, mediaReady } from './graph-files.js'
 import './graph-media.css'
+import { showText } from './graph-text.js'
 import { appInputs } from './app-fields.js'
 import { appHistory, deleteHistory } from './app-history.js'
 import './app-fields.css'
@@ -493,9 +494,14 @@ export async function apps(ctx) {
       toast,
     })
     const fields = new Map()
-    const custom = row.form
-      ? appInputs({ row, inputs, assets, upload, signal, button, toast, cache, fields })
-      : null
+    // A workflow with text or media settings should remain editable even when
+    // its author accepted the default form or imported an older portable file.
+    const defaultFields =
+      !row.starter && row.entries.some((n) => n.type === 'text' || modules[n.type].choices)
+    const custom =
+      row.form || defaultFields
+        ? appInputs({ row, inputs, assets, upload, signal, button, toast, cache, fields })
+        : null
     if (!custom) {
       for (const [index, n] of row.entries.filter((n) => n.type === 'input').entries()) {
         const group = document.createElement('div')
@@ -574,11 +580,16 @@ export async function apps(ctx) {
       )
       button.before(group)
     }
-    if (row.entries.some((n) => ['wan', 'narration', 'upscale', 'subject'].includes(n.type))) {
+    if (
+      row.entries.some((n) => ['wan', 'narration', 'upscale', 'subject', 'writer'].includes(n.type))
+    ) {
       const warning = document.createElement('small')
       warning.textContent = [
         row.entries.some((n) => n.type === 'wan')
           ? 'Set up Wan in Video → Local video before running.'
+          : '',
+        row.entries.some((n) => n.type === 'writer')
+          ? 'The local writer asks before a 367 MB first use.'
           : '',
         row.entries.some((n) => n.type === 'subject')
           ? 'Find subject may download 4.6 MB on first use.'
@@ -639,7 +650,12 @@ export async function apps(ctx) {
         note.textContent = outputs[index].description
         wrap.append(note)
       }
-      if (canvas instanceof Blob) {
+      if (typeof canvas === 'string') {
+        const slot = document.createElement('div')
+        slot.className = 'textSlot'
+        showText(slot, canvas, save, ctx.sendPrompt)
+        wrap.append(slot)
+      } else if (canvas instanceof Blob) {
         const slot = document.createElement('div')
         slot.className = 'mediaSlot'
         players.show(id, slot, canvas)
