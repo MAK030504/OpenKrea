@@ -155,19 +155,22 @@ export async function community(ctx) {
       await list(job)
     })
   }
+  async function copyPicture(row, index, job) {
+    const src = await pictureFromPost(client.url(row, row.pictures[index]), job)
+    job.throwIfAborted()
+    return {
+      id: crypto.randomUUID(), src, kind: 'image', created: Date.now(),
+      title: row.title + (row.pictures.length > 1 ? ' ' + (index + 1) : ''),
+      generationContext: {
+        refs: [], community: { origin: client.origin, post: row.id, artist: row.owner, index },
+      },
+    }
+  }
   async function copyPost(row, job) {
     const incoming = []
-    for (const [i, picture] of row.pictures.entries()) {
+    for (const i of row.pictures.keys()) {
       status.textContent = 'Saving picture ' + (i + 1) + ' of ' + row.pictures.length
-      const src = await pictureFromPost(client.url(row, picture), job)
-      job.throwIfAborted()
-      incoming.push({
-        id: crypto.randomUUID(), src, kind: 'image', created: Date.now(),
-        title: row.title + (row.pictures.length > 1 ? ' ' + (i + 1) : ''),
-        generationContext: {
-          refs: [], community: { origin: client.origin, post: row.id, artist: row.owner, index: i },
-        },
-      })
+      incoming.push(await copyPicture(row, i, job))
     }
     if (row.category === 'board') {
       const id = crypto.randomUUID()
@@ -192,11 +195,12 @@ export async function community(ctx) {
       const pictures = document.createElement('div')
       pictures.className = 'galleryFrames'
       for (const [i, name] of row.pictures.entries()) {
-        const cover = button('', run('Opening this picture…', async (job) => {
-          const src = await pictureFromPost(client.url(row, name), job)
-          if (!job.aborted) openAsset('image', src)
+        const cover = button('', run('Saving a reference to Files…', async (job) => {
+          const source = await copyPicture(row, i, job)
+          await storeFiles([source, ...allFiles()])
+          if (!job.aborted) openAsset('image', source.src, source.id)
         }))
-        cover.title = 'Use picture ' + (i + 1) + ' in Image'
+        cover.title = 'Save picture ' + (i + 1) + ' to Files and use it in Image'
         cover.append(thumb(client.url(row, name, true), row.title + ' · ' + (i + 1)))
         pictures.append(cover)
       }
@@ -221,7 +225,9 @@ export async function community(ctx) {
       const article = document.createElement('article')
       const sent = mode === 'sent'
       const contact = row.expand?.[sent ? 'viewer' : 'owner']
-      article.append(el('strong', row.title), el('p', (sent ? 'To @' : 'From @') + (contact?.handle || 'unknown')))
+      const handle = '@' + (contact?.handle || 'unknown')
+      article.append(el('strong', row.title), el('p', (sent ? 'To ' : 'From ') + handle))
+      if (row.created) article.append(el('small', new Date(row.created).toLocaleString()))
       article.append(button('Download file', run('Checking access…', async (job) => {
         const blob = await client.download(row.id, job)
         if (job.aborted) return
@@ -229,9 +235,15 @@ export async function community(ctx) {
         status.textContent = 'Download started.'
       })))
       if (sent) article.append(button('Revoke access', run('Revoking access…', async (job) => {
-        if (confirm('Delete the hosted file and stop future downloads? Copies already saved cannot be recalled.'))
-          await client.revoke(row.id)
+        if (!confirm('Stop sharing “' + row.title + '” with ' + handle + '? This deletes the hosted file. Copies already saved cannot be recalled.')) {
+          status.textContent = 'Access unchanged.'
+          return
+        }
+        await client.revoke(row.id)
+        job.throwIfAborted()
+        article.remove()
         await list(job)
+        status.textContent = 'Access revoked. ' + handle + ' can no longer download this copy.'
       })))
       grid.append(article)
     }
@@ -264,7 +276,7 @@ export async function community(ctx) {
     if (page < found.totalPages) pages.append(button('Next', run('Loading…', (job) => list(job, page + 1))))
     status.textContent = !results.length
       ? 'No results here. Try another search or choose another collection.'
-      : posts ? 'Select a picture to use it in Image.' : 'Only the sender and recipient have access. Download files from people you trust.'
+      : posts ? 'Select a picture to save it to Files and use it in Image.' : 'Only the sender and recipient have access. Download files from people you trust.'
   }
   function reviewShare() {
     review.replaceChildren()

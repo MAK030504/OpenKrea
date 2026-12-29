@@ -1,4 +1,5 @@
 import { get } from 'idb-keyval'
+import { resolveStyle } from './style-access.js'
 import './styles.css'
 
 const make = (tag, content, className) => {
@@ -141,10 +142,10 @@ export async function styles({ root, api, signal, me, go, db, openTool, params }
     lookupCode.value = ''
   }
   // Resolve again on use. A copied link, stale card or code is never authority.
-  async function use(item) {
-    const current = await api('/styles/select', { code: item.code })
+  async function use({ code, version }) {
+    const current = await resolveStyle({ workspace: me.workspace, code, version }, signal)
     if (signal.aborted) return
-    openTool('style', { weights: current.weights, trigger: current.trigger })
+    openTool('style', current)
   }
   function card(item) {
     const own = item.owner === me.userId

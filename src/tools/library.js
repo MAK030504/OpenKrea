@@ -221,13 +221,19 @@ export async function library(ctx) {
           f.provenance?.model,
           f.provenance?.trigger,
           f.provenance?.styleJob,
+          f.provenance?.requestId,
+          f.provenance?.workspaceStyle?.name,
+          f.provenance?.workspaceStyle?.code,
           f.recipe?.model,
           f.recipe?.draft,
           f.generationContext?.board?.name,
+          f.generationContext?.linkedStyle,
+          f.generationContext?.linkedWorkspaceStyle?.name,
+          f.generationContext?.linkedWorkspaceStyle?.code,
           f.recipe?.style,
           f.recipe?.aspect,
           ...(f.tags || []),
-        ].some((s) => s?.toLowerCase().includes(query)),
+        ].some((s) => typeof s === 'string' && s.toLowerCase().includes(query)),
     )
     chosen.sort((a, b) =>
       sort === 'title'

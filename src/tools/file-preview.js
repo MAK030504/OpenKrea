@@ -159,7 +159,7 @@ export function previewFiles(ctx, draw) {
           ['enhancer', 'Enhance'],
           ['motion-studio', 'Motion Studio'],
         ])
-          action(label, () => openAsset(id, row.src))
+          action(label, () => openAsset(id, row.src, row.id))
       } else if (kind === 'video') action('Video Editor', () => openVideo(file))
     } catch {
       if (current.aborted) return

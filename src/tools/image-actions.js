@@ -24,8 +24,10 @@ export function modelChoice(runner) {
 // crop is added to this private record for exact retries and excluded from ZIPs.
 export function privateInputs(runner, urls, files, ids = []) {
   const refs = urls.map((src, index) => {
-    if (photos.includes(src)) return { sample: src }
     const id = ids[index]
+    const sample = photos.indexOf(src)
+    if (sample >= 0 && (!id || (id === 'sample-' + sample && !files.some(item => item.id === id))))
+      return { sample: src }
     if (id) {
       if (!files.some((item) => item.id === id && item.src === src && !item.deletedAt))
         throw Error('Restore the reference in Files or choose another picture.')
@@ -44,7 +46,7 @@ export function retryInputs(item, runner, files) {
     throw Error('Choose ' + name + ' first, then retry this picture.')
   }
   const refs = generationContext.refs.map((ref) => {
-    if (ref.id) return files.find((f) => f.id === ref.id)?.src
+    if (ref.id) return files.find((f) => f.id === ref.id && !f.deletedAt)?.src
     if (photos.includes(ref.sample)) return ref.sample
     if (/^data:image\/(png|jpeg|webp);base64,/i.test(ref.snapshot)) return ref.snapshot
   })
