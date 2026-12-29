@@ -288,10 +288,14 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       get('jobs-train', db)
         .then((rows = []) => {
           if (!links.isConnected) return
-          for (const job of rows.filter((row) => row.url).slice(0, 12)) {
+          const trained = rows.filter((row) => row.url && (!row.kind || row.kind === 'train'))
+          for (const job of trained.slice(0, 12)) {
             const btn = document.createElement('button')
-            btn.textContent = job.trigger || job.requestId
-            btn.onclick = () => openTool('style', { weights: job.url, trigger: job.trigger })
+            btn.textContent = [job.title, job.trigger].filter(Boolean).join(' · ') || job.requestId
+            btn.title = job.requestId || ''
+            btn.onclick = () => openTool('style', {
+              weights: job.url, trigger: job.trigger, styleJob: job.requestId,
+            })
             links.append(btn)
           }
           if (!links.children.length) links.textContent = 'Finish training to use a style here.'

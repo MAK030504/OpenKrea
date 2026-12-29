@@ -24,7 +24,7 @@ import {
 } from './image-actions.js'
 import { imageSessions } from './image-sessions.js'
 import { colab } from './colab.js'
-import { blendReferences, dimensions, loadImage, promptWithStyle, styles } from './references.js'
+import { blendReferences, dimensions, loadImage, openImageGuides, promptWithStyle, styles } from './references.js'
 
 const options = (items) => items.map((name) => '<option>' + name + '</option>').join('')
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648
@@ -40,29 +40,11 @@ const controls = {
   referenceStrength: 'redraw',
 }
 
-export function imageView({
-  screen,
-  $,
-  ico,
-  cards,
-  listFiles,
-  filesReady,
-  db,
-  state,
-  runner,
-  go,
-  signal,
-  assets,
-  upload,
-  keep,
-  toast,
-  src,
-  sourceId,
-  routeData,
-  openAsset,
-  openTool,
-  save,
-}) {
+export function imageView(context) {
+  const {
+    screen, $, ico, cards, listFiles, filesReady, db, state, runner, go, signal,
+    assets, upload, keep, toast, src, sourceId, routeData, openAsset, openTool, save,
+  } = context
   if (!state.refs)
     Object.assign(state, {
       refs: [],
@@ -101,6 +83,7 @@ export function imageView({
           <button id="imageModel">Choose model</button>
           <button id="pickRef" title="Current canvas, Files or examples">${ico(ImagePlus)} Image prompt</button>
           <button id="uploadRef" title="Upload reference">${ico(Upload)}</button>
+          <button id="imageGuides" title="Style, portrait, movement and region controls with your paid fal account">Style &amp; regions · paid fal</button>
           <select id="imageAspect" aria-label="Aspect ratio">${options(aspects)}</select>
           <select id="imageStyle" aria-label="Prompt style">${options(Object.keys(styles))}</select>
           <button id="drawRef" title="Sketch to image">${ico(Paintbrush)}</button>
@@ -418,7 +401,7 @@ export function imageView({
         ? 'Remove image prompts or switch models. Mini Pixel Art uses text only.'
         : '16 × 16 · First 12 English words · Free in your browser · Up to 36 MB'
       : hasRefs && !local()
-        ? 'Choose a local model or Colab for image prompts. You can also edit or download this mix.'
+        ? 'Choose a local model or Colab for image prompts. For a paid request, open Style & regions and review the pictures first.'
         : cloud()
           ? 'Text only · One paid request per confirmation'
           : local()
@@ -482,6 +465,13 @@ export function imageView({
   }
   $('pickRef').onclick = () => assets(add, true)
   $('uploadRef').onclick = () => upload(add, undefined, true)
+  $('imageGuides').onclick = () => openImageGuides(context, {
+    prompt: description.value,
+    refs: [...state.refs],
+    ids: [...state.referenceIds],
+    aspect: state.aspect,
+    seed: state.seed,
+  })
   $('dropMix').onclick = () => mixed().toBlob(blob => {
     if (blob) save(blob, 'reference.png')
     else if (!signal.aborted) toast('Could not export the mix. Try a smaller picture.')
@@ -664,4 +654,5 @@ export function imageView({
   sessions.draw()
   references()
   if (routeData?.engine) runner.pair(routeData.engine, routeData.checkpoint)
+  if (routeData?.guideFile) openImageGuides(context, { guideFile: routeData.guideFile })
 }

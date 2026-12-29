@@ -233,15 +233,25 @@ export async function community(ctx) {
       const sent = mode === 'sent'
       const contact = row.expand?.[sent ? 'viewer' : 'owner']
       const handle = '@' + (contact?.handle || 'unknown')
+      const shareAction = (label, action) => run(label, async (job) => {
+        try {
+          await action(job)
+        } catch (error) {
+          if (job.aborted || error.status !== 404) throw error
+          // A sender can revoke a grant while the recipient still has this page open.
+          article.remove()
+          status.textContent = 'This file is no longer shared. Refresh the list to see current files.'
+        }
+      })
       article.append(el('strong', row.title), el('p', (sent ? 'To ' : 'From ') + handle))
       if (row.created) article.append(el('small', new Date(row.created).toLocaleString()))
-      article.append(button('Download file', run('Checking access…', async (job) => {
+      article.append(button('Download file', shareAction('Checking access…', async (job) => {
         const blob = await client.download(row.id, job)
         if (job.aborted) return
         save(blob, row.title.replace(/[\\/]/g, '-'))
         status.textContent = 'Download started.'
       })))
-      if (sent) article.append(button('Revoke access', run('Revoking access…', async (job) => {
+      if (sent) article.append(button('Revoke access', shareAction('Revoking access…', async (job) => {
         if (!confirm('Stop sharing “' + row.title + '” with ' + handle + '? This deletes the hosted file. Copies already saved cannot be recalled.')) {
           status.textContent = 'Access unchanged.'
           return
@@ -249,7 +259,12 @@ export async function community(ctx) {
         await client.revoke(row.id)
         job.throwIfAborted()
         article.remove()
-        await list(job)
+        try {
+          await list(job)
+        } catch {
+          if (!job.aborted) status.textContent = 'Access revoked. Reopen Manage shared files to refresh the list.'
+          return
+        }
         status.textContent = 'Access revoked. ' + handle + ' can no longer download this copy.'
       })))
       grid.append(article)

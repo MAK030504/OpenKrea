@@ -23,6 +23,7 @@ async function installed() {
     const { folder, files } = JSON.parse(await readFile(marker, 'utf8'))
     if (!files?.['model_index.json'] || !files['unet/diffusion_pytorch_model.safetensors']) return
     await stat(python)
+    await stat(join(root, 'src/streamdiffusion/pipeline.py'))
     for (const [name, size] of Object.entries(files))
       if ((await stat(join(folder, name))).size !== size) return
     return folder
@@ -131,6 +132,11 @@ export function createStream(env = process.env) {
     if (!await start(found[0], [...found.slice(1), '-I', '-m', 'venv', venv]).done)
       throw Error('Python could not create an environment. Check free space and install Python with venv.')
     signal.throwIfAborted()
+    stage = 'Downloading StreamDiffusion…'
+    const installer = fileURLToPath(new URL('./install-source.py', import.meta.url))
+    if (!await start(python, [...flags, installer, 'StreamDiffusion', root]).done)
+      throw Error('Could not download or verify StreamDiffusion. Check your connection and retry setup.')
+    signal.throwIfAborted()
     stage = 'Installing the drawing tools…'
     const torch = windows && env.OPENKREA_CUDA === '1'
       ? ['--extra-index-url', 'https://download.pytorch.org/whl/cu124', 'torch==2.6.0+cu124']
@@ -161,7 +167,7 @@ export function createStream(env = process.env) {
       const folder = await installed()
       if (!folder) throw Error('Open Local redraw and install the drawing model first.')
       signal.throwIfAborted()
-      start(python, [...flags, bridge, 'serve', folder], { offline: true })
+      start(python, [...flags, bridge, 'serve', folder, root], { offline: true })
     }
     stage = 'Preparing your frame…'
     const worker = child

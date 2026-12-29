@@ -187,8 +187,11 @@ export default {
     }
     const { createFalClient } = await import('@fal-ai/client')
     const client = createFalClient({ credentials: env.FAL_KEY, fetch: trainingTransfer(input, oneSubmission()), retry: { maxRetries: 0 } })
-    if (input.kind === 'references' || input.kind === 'layout')
-      return (await import('./image-references.mjs')).runReferences(input, client, env)
+    if (input.kind === 'references' || input.kind === 'layout' ||
+        (typeof input.kind === 'string' && input.kind.startsWith('krea2-'))) {
+      const { runReferences, referenceClient } = await import('./image-references.mjs')
+      return runReferences(input, referenceClient(client), env)
+    }
     if (input.action === 'rate' && (input.kind === 'style' || Object.hasOwn(transferEndpoints, input.kind)))
       return graphRate(endpoints[input.kind], env.FAL_KEY)
     if (input.workflow === true) return graphQueue(client)(input, env)

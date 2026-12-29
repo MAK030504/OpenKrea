@@ -34,7 +34,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   const video = createWan(overrides.wan)
   const state = { installing: false, progress: 0 };
   let busy = false;
-  const locked = () => busy || state.installing
+  const locked = () => busy || state.installing || selected.training.busy()
   let stream
   let videoSubmitted = false
   // A submitted Wan job lives beyond the HTTP request. Don't start a second
@@ -98,8 +98,23 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
-      if (req.method !== 'POST' || !['/stream', '/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
+      if (req.method !== 'POST' || !['/local-training', '/stream', '/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
       const input = await body(req)
+      if (req.url === '/local-training') {
+        const exclusive = ['install', 'submit', 'resume', 'generate'].includes(input.action)
+        if (exclusive && locked()) return reply(409, { error: 'Wait for the current job to finish.' })
+        if (exclusive) busy = true
+        try {
+          if (exclusive) {
+            await waitForVideo()
+            await stream?.close()
+            if (res.destroyed) return
+          }
+          return reply(200, await selected.training.run(input, env))
+        } finally {
+          if (exclusive) busy = false
+        }
+      }
       if (req.url === '/stream') {
         const exclusive = ['install', 'frame'].includes(input.action)
         if (exclusive && locked()) return reply(409, { error: 'Wait for the current job to finish.' })
@@ -174,6 +189,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   });
   service.once('close', () => jobs.close())
   service.once('close', () => stream?.close())
+  service.once('close', () => selected.training.close())
   return service
 }
 

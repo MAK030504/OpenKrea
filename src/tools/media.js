@@ -26,7 +26,7 @@ const modes = {
   film: ['Text to video', 'Wan 2.2 · 14B', 4],
   animate: ['Animate a photo', 'Wan 2.2 · 5B', 6],
   speech: ['Text to speech', 'Kokoro · US English', 1],
-  train: ['Style training', 'FLUX · Style training', 14],
+  train: ['Style training', 'Pictures and clips', 14],
   mesh: ['Image to 3D', 'TRELLIS', 12],
   remove: ['Cut out a subject', 'BiRefNet v2', 5],
 }
@@ -84,7 +84,7 @@ export function media(ctx) {
     speech: 'Welcome to our walking tour. Our first stop is the old observatory.',
   }[id]
   screen.innerHTML = `<div class="nodeLanding mediaStudio">
-    <div class="banner"><h1></h1><p></p><button class="primary" id="composeMedia">${train ? 'Prepare images' : 'Create new'}</button></div>
+    <div class="banner"><h1></h1><p></p><button class="primary" id="composeMedia">${train ? 'Prepare examples' : 'Create new'}</button></div>
     <form class="studioPanel" hidden>
     <div class="row"><b>${model}</b><span class="space"></span><button type="button" id="pairMedia">Set up fal</button></div>
     ${image ? '<div class="row"><button type="button" id="mediaAsset">Select asset</button><button type="button" id="mediaUpload">Upload</button><img id="mediaThumb" hidden alt="Input"></div>' : ''}
@@ -118,12 +118,17 @@ export function media(ctx) {
   if (train) {
     banner.querySelector('h1').insertAdjacentHTML('afterbegin', badge('train'))
     banner.querySelector('p').textContent =
-      'Teach a style from pictures or clips. Prepare examples here for free, then train with your paid fal account.'
+      'Teach a style from your pictures or clips, then use it to create new work on a compatible computer or with a paid fal account.'
     const how = document.createElement('button')
     how.className = 'learnTraining'
     how.textContent = 'Learn more'
     const guide = document.createElement('dialog')
-    guide.innerHTML = `<h2>Prepare a style LoRA</h2><p>Choose 3–30 authorized images with a consistent style and a variety of subjects. Keep pictures under 10 MB in total. For a video style, use MP4 or MOV clips totalling up to 125 MB.</p><p>Choose a unique word to use in future prompts. Describe each picture to separate the subject from the style. For example, try a blue teapot in morning light. Save a version or export the pictures and captions as a ZIP.</p><p>For hosted training, pair a runner with a fal key, choose steps and review the upload. Charges apply after confirmation. Check the job status here, then choose Generate with this LoRA to reuse the weights.</p><button>Close</button>`
+    guide.innerHTML = `<h2>Prepare a style</h2>
+      <p>Choose 3–30 examples you have permission to use. Pick different subjects in the same style. Use up to 10 MB of pictures or 125 MB of MP4 or MOV clips.</p>
+      <p>Give the style a unique word and describe each example, such as a blue teapot in morning light. You can save a version here or export your examples and captions together.</p>
+      <p>To train locally, open the local app and choose a picture or video model. Check the memory and disk requirements before installing it. Keep the local app open until the job finishes.</p>
+      <p>For hosted training, connect your fal account and review the upload. Charges apply after confirmation. Find the finished style in Recent jobs to make a picture or clip.</p>
+      <button>Close</button>`
     guide.querySelector('button').onclick = () => guide.close()
     banner.append(guide)
     how.onclick = () => guide.showModal()

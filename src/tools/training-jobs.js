@@ -68,7 +68,11 @@ export function trainingJobs(ctx, reopen) {
     const row = {
       id, blobKey: 'attachment-' + id, kind: 'attachment', title: job.trigger + (clip ? '.mp4' : '.safetensors'),
       created: Date.now(), size: file.size, mime: clip ? 'video/mp4' : file.type, collection: 'Trained styles',
-      provenance: { origin: 'fal', model: modelName(job), trigger: job.trigger, requestId: job.requestId },
+      provenance: {
+        origin: 'fal', model: modelName(job), trigger: job.trigger, requestId: job.requestId,
+        kind: job.kind, trainer: job.trainer, version: job.version, steps: job.steps,
+        prompt: job.prompt, styleStrength: job.scale,
+      },
     }
     await storeFiles([row, ...allFiles()], [[row.blobKey, file]])
     toast('Saved to Files.')
@@ -108,7 +112,7 @@ export function trainingJobs(ctx, reopen) {
       action('Save to Files', () => saveResult(job))
       if (job.kind === 'train') {
         action('Generate with this LoRA', () =>
-          openTool('style', { weights: job.url, trigger: job.trigger, trainer: job.requestId }))
+          openTool('style', { weights: job.url, trigger: job.trigger, styleJob: job.requestId }))
       } else if (job.kind === 'train-video') {
         const prompt = videoPrompt(job, submit, () => {
           if (runner.hostedReady('fal')) return true

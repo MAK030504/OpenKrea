@@ -61,7 +61,7 @@ def serve(folder):
     from PIL import Image
     from diffusers import LatentConsistencyModelPipeline
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vendor/StreamDiffusion/src"))
+    sys.path.insert(0, str(Path(sys.argv[3]) / "src"))
     from streamdiffusion import StreamDiffusion
 
     device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
