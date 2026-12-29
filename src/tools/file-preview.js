@@ -1,3 +1,4 @@
+import { showSource } from './asset-source.js'
 import { filename, payload, archive } from './file-import.js'
 
 export async function shareFiles(rows, db, save, toast) {
@@ -34,7 +35,7 @@ export function previewFiles(ctx, draw) {
   }
   dialog.onclose = clear
   signal.addEventListener('abort', clear, { once: true })
-  async function open(row) {
+  async function open(row, showDetails = false) {
     clear()
     controller = new AbortController()
     const current = controller.signal
@@ -73,14 +74,14 @@ export function previewFiles(ctx, draw) {
     }
     const metadata = [
       row.mime || row.kind,
-      row.provenance &&
+      row.provenance?.origin === 'Colab' ?
         'Imported via ' +
           row.provenance.origin +
           ' · ' +
           row.provenance.width +
           ' × ' +
           row.provenance.height +
-          ' · Model unverified',
+          ' · Model unverified' : row.provenance?.model,
       row.collection,
       row.tags?.join(', '),
       row.recipe?.style,
@@ -88,6 +89,8 @@ export function previewFiles(ctx, draw) {
       row.recipe?.seed != null ? 'Seed ' + row.recipe.seed : null,
     ]
     get('small').textContent = metadata.filter(Boolean).join(' · ')
+    void showSource(ctx, row, current, get('.fileActions'), open, draw)
+    if (showDetails) get('.assetSource').open = true
     if (!row.deletedAt) {
       action('Rename', async () => {
         const name = prompt('File name', row.title)?.trim()
@@ -176,6 +179,7 @@ export function previewFiles(ctx, draw) {
             ...row,
             blobKey: 'attachment-' + row.id,
             src: undefined,
+            recipe: undefined, generationContext: undefined, provenance: undefined, prompt: undefined,
             kind: 'attachment',
             mime: file.type,
             size: file.size,

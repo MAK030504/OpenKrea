@@ -137,3 +137,52 @@ test('local CLIP ranks content with no public gallery upload', async ({ page }) 
   await expect(page.locator('.boardGrid article strong').first()).toHaveText('Red sneaker')
   expect(outbound).toEqual([])
 })
+
+test('asset source links use stable IDs and keep applied styles separate from related styles', async ({ page }) => {
+  await page.goto('./#files')
+  await page.locator('#saveCanvas').click()
+  await expect(page.locator('#filesList article')).toHaveCount(1)
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('openkrea-library')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const canvas = document.createElement('canvas')
+    const src = canvas.toDataURL()
+    const source = { id: 'scan1', title: 'Original scan', src, kind: 'upload' }
+    const duplicate = { ...source, id: 'scan2', title: 'Copy of scan' }
+    const art = {
+      id: 'image', src, title: 'Illustration', kind: 'image',
+      generationContext: { refs: [{ id: duplicate.id }, { id: source.id }] },
+      provenance: { styleJob: 'blue', requestId: 'generation01', model: 'FLUX', styleStrength: 0.4 },
+    }
+    const tx = db.transaction('items', 'readwrite')
+    tx.objectStore('items').put([source, duplicate, art], 'data')
+    tx.objectStore('items').put([
+      { trigger: 'AQUA', requestId: 'blue', url: 'https://example.invalid/blue' },
+      { trigger: 'INK', requestId: 'black', url: 'https://example.invalid/black' },
+    ], 'jobs-train')
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+  })
+  await page.reload()
+  const open = async () => {
+    await page.getByRole('button', { name: 'Preview Illustration' }).click()
+    await page.locator('.assetSource summary').click()
+  }
+  await open()
+  await expect(page.locator('.assetSource')).toContainText('Reference 1 · Copy of scan')
+  await expect(page.locator('.assetSource')).toContainText('Reference 2 · Original scan')
+  await page.locator('.assetSource select').selectOption('black')
+  await expect(page.locator('.assetSource')).toContainText('Open related style · INK')
+  await page.reload()
+  await open()
+  await expect(page.locator('.assetSource select')).toHaveValue('black')
+  await expect(page.locator('.assetSource')).toContainText('Reuse trained style · AQUA')
+  await page.getByRole('button', { name: 'Reference 1 · Copy of scan' }).click()
+  await expect(page.locator('.filePreview b')).toHaveText('Copy of scan')
+})

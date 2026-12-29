@@ -22,11 +22,15 @@ export function modelChoice(runner) {
 
 // Link existing files by ID. Unsaved canvases need a snapshot. The submitted
 // crop is added to this private record for exact retries and excluded from ZIPs.
-export function privateInputs(runner, urls, files) {
-  const refs = urls.map((src) => {
-    const file = files.find((item) => item.src === src)
-    if (file) return { id: file.id }
+export function privateInputs(runner, urls, files, ids = []) {
+  const refs = urls.map((src, index) => {
     if (photos.includes(src)) return { sample: src }
+    const id = ids[index]
+    if (id) {
+      if (!files.some((item) => item.id === id && item.src === src && !item.deletedAt))
+        throw Error('Restore the reference in Files or choose another picture.')
+      return { id }
+    }
     if (/^data:image\/(png|jpeg|webp);base64,/i.test(src)) return { snapshot: src }
     return {}
   })

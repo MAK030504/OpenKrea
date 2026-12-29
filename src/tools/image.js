@@ -42,6 +42,7 @@ export function imageView({
   keep,
   toast,
   src,
+  sourceId,
   routeData,
   openAsset,
   openTool,
@@ -50,6 +51,7 @@ export function imageView({
   if (!state.refs)
     Object.assign(state, {
       refs: [],
+      referenceIds: [],
       aspect: '1:1',
       style: 'No style',
       seed: '',
@@ -58,7 +60,10 @@ export function imageView({
       mix: 50,
       redraw: 60,
     })
-  if (src) state.refs = [src]
+  if (src) {
+    state.refs = [src]
+    state.referenceIds = [sourceId]
+  }
   screen.innerHTML = `
     <div class="imageWorkspace">
       <dialog id="colabDialog"></dialog>
@@ -170,6 +175,7 @@ export function imageView({
     try {
       const refs = retryInputs(item, runner, listFiles())
       state.refs = refs
+      state.referenceIds = item.generationContext?.refs.map((ref) => ref.id) || []
       loadPrompt(recipe.draft, recipe)
       const loaded = await references()
       if (signal.aborted || !loaded || busy) return
@@ -233,6 +239,7 @@ export function imageView({
       const draft = await readSettings(file)
       if (signal.aborted || busy) return
       state.refs = []
+      state.referenceIds = []
       loadPrompt(draft.draft, draft)
       await references()
       if (!signal.aborted)
@@ -313,6 +320,7 @@ export function imageView({
       button.firstChild.src = url
       button.onclick = () => {
         state.refs.splice(i, 1)
+        state.referenceIds.splice(i, 1)
         references()
       }
       $('references').append(button)
@@ -330,13 +338,14 @@ export function imageView({
         toast('Remove the unreadable reference and try another image.')
     }
   }
-  const add = (url) => {
+  const add = (url, id) => {
     if (signal.aborted || state.refs.length >= 2) return
     state.refs.push(url)
+    state.referenceIds.push(id)
     references()
   }
-  $('pickRef').onclick = () => assets(add)
-  $('uploadRef').onclick = () => upload(add)
+  $('pickRef').onclick = () => assets(add, true)
+  $('uploadRef').onclick = () => upload(add, undefined, true)
   $('dropMix').onclick = () => mixed().toBlob((blob) => save(blob, 'reference.png'))
   $('editMix').onclick = () => openAsset('edit', mixed().toDataURL())
   description.value = state.draft || ''
@@ -414,7 +423,7 @@ export function imageView({
       stop.hidden = stop.disabled = false
       const generationContext = previous?.generationContext
         ? { ...previous.generationContext }
-        : privateInputs(runner, state.refs, listFiles())
+        : privateInputs(runner, state.refs, listFiles(), state.referenceIds)
       const referenceCount = state.refs.length
       const mix = withImage ? +state.mix : undefined
       const initial = readSeed()

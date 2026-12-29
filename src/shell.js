@@ -335,17 +335,17 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     if (route === id) show()
     else go(id)
   }
-  function openAsset(id, src) {
-    target = { id, src }
+  function openAsset(id, src, sourceId) {
+    target = { id, src, sourceId }
     if (route === id) show()
     else go(id)
   }
   const demo = [12, 14, 4, 5, 7, 10, 6, 1]
-  function upload(fn, origin) {
-    uploading = (file) => read(file, fn, origin)
+  function upload(fn, origin, includeId = false) {
+    uploading = (file) => read(file, fn, origin, includeId)
     $('upload').click()
   }
-  function read(file, fn, origin) {
+  function read(file, fn, origin, includeId = false) {
     if (
       !file ||
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
@@ -364,8 +364,9 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
           origin === 'Colab'
             ? { origin, width: img.naturalWidth, height: img.naturalHeight }
             : undefined
-        keep(img.src, file.name, 'upload', undefined, undefined, provenance)
-        fn(img.src)
+        const saved = keep(img.src, file.name, 'upload', undefined, undefined, provenance)
+        if (includeId) fn(img.src, saved.id)
+        else fn(img.src)
       } catch {
         toast('This image could not open. Try a different PNG, JPEG or WebP.')
       }
@@ -377,10 +378,11 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     if (e.target.files[0]) uploading?.(e.target.files[0])
     e.target.value = ''
   }
-  function assets(fn) {
+  function assets(fn, includeId = false) {
+    const library = activeImages()
     const sources = [
       flatten().toDataURL(),
-      ...activeImages().map((f) => f.src),
+      ...library.map((f) => f.src),
       ...demo.map((i) => photos[i]),
     ]
     $('assetGrid').replaceChildren()
@@ -389,10 +391,12 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         img = new Image()
       img.src = src
       img.alt = i === 0 ? 'Current canvas' : 'Asset ' + i
+      if (library[i - 1]) b.title = library[i - 1].title
       b.append(img)
       b.onclick = () => {
         $('assets').close()
-        fn(src)
+        if (includeId) fn(src, library[i - 1]?.id)
+        else fn(src)
       }
       $('assetGrid').append(b)
     })
@@ -440,7 +444,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         write()
         btn.closest('article').remove()
       }
-    } else openAsset(action, f.src)
+    } else openAsset(action, f.src, f.id)
   })
   async function mount(src) {
     const context = {
@@ -448,6 +452,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       $,
       src,
       routeData: target?.routeData,
+      sourceId: target?.sourceId,
       params: routeParams,
       openTool,
       sourceVideo: target?.video,
@@ -548,8 +553,9 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   }
   screen.ondrop = (e) => {
     if (route === 'files') return
-    read(e.dataTransfer.files[0], (src) =>
-      openAsset(registry.resolve(route).acceptsAsset ? route : 'edit', src),
+    read(e.dataTransfer.files[0], (src, sourceId) =>
+      openAsset(registry.resolve(route).acceptsAsset ? route : 'edit', src, sourceId),
+      undefined, true,
     )
   }
   window.addEventListener('hashchange', show)

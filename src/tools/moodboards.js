@@ -260,7 +260,7 @@ export async function moodboards(context) {
         button('Earlier', () => move(-1), !i)
         button('Later', () => move(1), i === rows.length - 1)
       } else button('Similar', () => match(row.src))
-      button('Use', () => openAsset('image', row.src))
+      button('Use', () => openAsset('image', row.src, row.id))
       grid.append(item)
     })
   }

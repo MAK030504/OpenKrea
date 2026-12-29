@@ -1,4 +1,5 @@
 import { del, delMany, get, setMany } from 'idb-keyval'
+import { collectionMetadata } from './asset-source.js'
 import { zipSync, strToU8 } from 'fflate'
 
 const queue = 'pending-imports-v1'
@@ -61,8 +62,7 @@ export async function archive(rows, db, includeMetadata) {
         .at(-1)
         .replace(/[^a-z0-9]/gi, '')
         .slice(0, 10) || 'bin')
-    const { src, blobKey, generationContext, ...metadata } = row
-    if (includeMetadata) index.push({ ...metadata, filename: path })
+    if (includeMetadata) index.push({ ...collectionMetadata(row), filename: path })
     entries[path] = new Uint8Array(await blob.arrayBuffer())
   }
   if (includeMetadata) entries['index.json'] = strToU8(JSON.stringify(index, null, 2))

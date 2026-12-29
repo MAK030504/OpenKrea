@@ -159,7 +159,7 @@ export function home({
         (el.onclick = () => {
           modal.close()
           if (i === 2) openTool('video', { frames: [item.src] })
-          else openAsset(['image', 'retouch', 'video', 'moodboards'][i], item.src)
+          else openAsset(['image', 'retouch', 'video', 'moodboards'][i], item.src, item.id)
         }),
     )
     modal.showModal()
