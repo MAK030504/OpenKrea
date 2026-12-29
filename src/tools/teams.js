@@ -127,8 +127,14 @@ export async function teams({ root, api, me, refresh, signal, go }) {
     if (!register && !invite) {
       const company = card(panel, 'Sign in with your organization',
         'Use the domain your administrator connected to your organization.')
-      const sso = form(company, ({ domain }) => {
-        location.assign('/api/organization/sso?domain=' + encodeURIComponent(domain.trim()))
+      const sso = form(company, async ({ domain }) => {
+        const query = new URLSearchParams({ domain: domain.trim(), format: 'json' })
+        const { redirect } = await api('/organization/sso?' + query)
+        if (signal.aborted) return
+        const url = new URL(redirect)
+        if (url.protocol !== 'https:' || url.username || url.password)
+          throw Error('Ask your administrator to check your company sign-in address.')
+        location.assign(url.href)
       })
       field(sso, 'Company domain', 'domain', { placeholder: 'example.org', maxLength: 253 })
       sso.append(button('Continue with company sign-in'))
@@ -232,6 +238,8 @@ export async function teams({ root, api, me, refresh, signal, go }) {
   }
   const directory = card(panel, 'Members · ' + members.length,
     'Admins can invite and remove members. Only the owner can change roles or transfer ownership.')
+  if (admin) directory.append(control('p', 'Before removing someone, open shared projects and transfer their work to another member.'))
+  directory.append(button('Open shared projects', () => go('workspace?tab=projects')))
   for (const person of members) {
     const line = control('div', '', 'teamRow')
     const name = control('span')
