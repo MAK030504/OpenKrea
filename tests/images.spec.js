@@ -353,3 +353,195 @@ test('Queue two region prompts on a phone and retry only the failed edit', async
   expect(calls[1].mask).not.toEqual(calls[0].mask)
   expect(calls[1].image).not.toEqual(calls[0].image)
 })
+
+async function stripedPhoto(page) {
+  await page.goto('./#edit')
+  const bytes = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 120
+    c.height = 80
+    const g = c.getContext('2d')
+    g.fillStyle = '#ae5432'
+    g.fillRect(0, 0, 60, 80)
+    g.fillStyle = '#3687dd'
+    g.fillRect(60, 0, 60, 80)
+    return c.toDataURL().split(',')[1]
+  })
+  const chooser = page.waitForEvent('filechooser')
+  await page.locator('#uploadPhoto').click()
+  await (
+    await chooser
+  ).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') })
+  await expect(page.locator('#resolutionInfo')).toHaveText('120 × 80')
+}
+const pixels = (p) => p.locator('#result').evaluate((c) => c.toDataURL())
+
+test('Camera, lighting and sampled palette remain editable after save and reload', async ({
+  page,
+}) => {
+  await stripedPhoto(page)
+  const original = await pixels(page)
+  await page.locator('#temperature').fill('58')
+  const warm = await pixels(page)
+  expect(warm).not.toBe(original)
+  await page.locator('#photoUndo').click()
+  expect(await pixels(page)).toBe(original)
+  await page.locator('#photoRedo').click()
+  expect(await pixels(page)).toBe(warm)
+  await page.getByRole('button', { name: 'Reset Temperature' }).click()
+  expect(await pixels(page)).toBe(original)
+  await page.locator('#photoUndo').click()
+  expect(await pixels(page)).toBe(warm)
+  await page.locator('#lighting summary').click()
+  await page.locator('[data-place=key]').click()
+  const stage = await page.locator('#result').boundingBox()
+  await page.mouse.move(stage.x + 0.45 * stage.width, stage.y + 0.5 * stage.height)
+  await page.mouse.down()
+  await page.mouse.move(stage.x + 0.65 * stage.width, stage.y + 0.48 * stage.height, { steps: 3 })
+  await page.mouse.up()
+  await expect(page.locator('#keyPower')).toHaveValue('60')
+  expect(Number(await page.locator('#keyX').inputValue())).toBeGreaterThan(58)
+  const bright = await pixels(page)
+  expect(bright).not.toBe(warm)
+  await page.locator('#cameraPanel summary').click()
+  await page.locator('#turn').fill('34')
+  const angle = await pixels(page)
+  expect(angle).not.toBe(bright)
+  expect(
+    await page.locator('#result').evaluate((c) => {
+      const g = c.getContext('2d')
+      // A right turn pulls the left edge toward the lens and the right away.
+      return [g.getImageData(0, 0, 1, 1).data[3], g.getImageData(c.width - 1, 0, 1, 1).data[3]]
+    }),
+  ).toEqual([255, 0])
+  await page.locator('#palettePanel summary').click()
+  await page.locator('#samplePalette').click()
+  await page.locator('#assetGrid button').last().click()
+  await expect(page.locator('#sampledColors button').nth(2)).toBeVisible()
+  await page.locator('#sampledColors button').first().click()
+  await expect(page.locator('#photoMix')).toHaveValue('60')
+  const tinted = await pixels(page)
+  expect(tinted).not.toBe(angle)
+  await page.locator('#savePhoto').click()
+  await expect(page.locator('#editStatus')).toContainText('Edits saved')
+  await page.reload()
+  await page.locator('#resumePhoto').click()
+  await expect(page.locator('#editStatus')).toContainText('controls restored')
+  await expect(page.locator('#turn')).toHaveValue('34')
+  expect(await pixels(page)).toBe(tinted)
+  await page.locator('#resetPhoto').click()
+  expect(await pixels(page)).toBe(original)
+  await page.locator('#photoUndo').click()
+  expect(await pixels(page)).toBe(tinted)
+})
+
+test('Photo extension masks only added edges and restores precise center pixels', async ({
+  page,
+}) => {
+  await stripedPhoto(page)
+  const calls = await installMock(page)
+  await pair(page)
+  await page.locator('#expandPanel summary').click()
+  await page.locator('#left').fill('50')
+  await page.locator('#bottom').fill('25')
+  await expect(page.locator('#resolutionInfo')).toHaveText('180 × 100')
+  const preview = await pixels(page)
+  await page.locator('#photoAI summary').click()
+  await page.locator('#editPrompt').fill('Extend with sea grass')
+  await page.locator('#editStrength').fill('88')
+  await page.locator('#redrawPhoto').click()
+  await expect(page.locator('#editStatus')).toContainText('Redraw ready')
+  expect(calls).toHaveLength(1)
+  const { width, height, strength, mask, image } = calls[0]
+  expect(strength).toBe(0.88)
+  expect(
+    await page.evaluate(
+      async ({ width, height, mask, image }) => {
+        const c = document.createElement('canvas')
+        c.width = width
+        c.height = height
+        const g = c.getContext('2d')
+        const samples = []
+        for (const url of [mask, image]) {
+          const img = new Image()
+          img.src = url
+          await img.decode()
+          if (img.naturalWidth !== width || img.naturalHeight !== height) return null
+          g.drawImage(img, 0, 0)
+          samples.push(
+            [
+              [0.1, 0.5],
+              [0.5, 0.5],
+              [0.85, 0.5],
+              [0.8, 0.95],
+            ].map(([x, y]) => g.getImageData(x * width, y * height, 1, 1).data[0]),
+          )
+        }
+        return samples
+      },
+      { width, height, mask, image },
+    ),
+  ).toEqual([
+    [255, 0, 0, 255],
+    [174, 174, 54, 54],
+  ])
+  const rendered = await pixels(page)
+  expect(rendered).not.toBe(preview)
+  const wrong = await page.locator('#result').evaluate((c) => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    let errors = 0
+    for (let i = 0; i < c.width * c.height; i++) {
+      const x = i % c.width,
+        y = Math.floor(i / c.width)
+      const expected =
+        x < 60 || y >= 80 ? [0, 255, 0, 255] : x < 120 ? [174, 84, 50, 255] : [54, 135, 221, 255]
+      if (expected.some((n, k) => data[i * 4 + k] !== n)) errors++
+    }
+    return errors
+  })
+  expect(wrong).toBe(0)
+  await page.locator('#photoUndo').click()
+  expect(await pixels(page)).toBe(preview)
+  await page.locator('#photoRedo').click()
+  expect(await pixels(page)).toBe(rendered)
+  await page.locator('#savePhoto').click()
+  await expect(page.locator('#editStatus')).toContainText('Edits saved')
+  await page.reload()
+  await page.locator('#resumePhoto').click()
+  await expect(page.locator('#editStatus')).toContainText('controls restored')
+  expect(await pixels(page)).toBe(rendered)
+  expect(calls).toHaveLength(1)
+})
+
+test('Phone photo editor adjusts crop, sends a reference redraw and stops a new request', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await stripedPhoto(page)
+  const calls = await installMock(page)
+  await pair(page)
+  await page.locator('#aspect').selectOption('1:1')
+  await expect(page.locator('#resolutionInfo')).toHaveText('80 × 80')
+  await page.locator('#photoAI summary').click()
+  await page.locator('#editPrompt').fill('Change the light')
+  await page.locator('#redrawPhoto').click()
+  await expect(page.locator('#editStatus')).toContainText('Redraw ready')
+  expect(calls).toHaveLength(1)
+  expect(calls[0].image).toMatch(/^data:image\/png/)
+  expect(calls[0].mask).toBeUndefined()
+  const previous = await pixels(page)
+  let release
+  const pending = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route('http://127.0.0.1:8789/generate', async (route) => {
+    await pending
+    await route.abort().catch(() => {})
+  })
+  await page.locator('#redrawPhoto').click()
+  await page.locator('#cancelPhoto').click()
+  await expect(page.locator('#editStatus')).toContainText('Stopped')
+  release()
+  expect(await pixels(page)).toBe(previous)
+  expect(await page.locator('#desk').evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+})

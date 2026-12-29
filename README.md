@@ -94,6 +94,8 @@ The browser keeps one current canvas per origin. Save a project file before clea
 3. With ComfyUI connected, use the sliders button for a seed and one to four variations. Set the aspect ratio and redraw strength, then generate. Results appear in Image and Files.
 4. From Files choose **Region**. Paint, draw a rectangle or tap **Wand** to select a connected color. Apply Heal, Blur, Pixelate, Tint or Monochrome. **AI redraw** sends a selection mask to local ComfyUI. The browser preserves unselected pixels. For several changes choose **Add selection to list** after each one and **Apply list** when ready. Pick an earlier revision to branch from it. Save your chosen revision before changing tools.
 
+**Edit** lets you crop or extend edges, drag two lights, adjust perspective and sample a palette. **Save edits** keeps one editable project in the browser. **Save to Files** makes a flat picture. [Editor controls and limits](docs/creative-tools.md#edit-a-picture).
+
 [Image tools and limits](docs/creative-tools.md#image-creation-and-retouching) · [Browser checks](tests/images.spec.js)
 
 ## Make a pixel icon

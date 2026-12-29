@@ -1,0 +1,221 @@
+.editDesk.photoLab {
+  align-items: flex-start;
+  padding: 18px;
+  gap: 18px;
+  background: #101010;
+}
+.photoStage {
+  position: sticky;
+  top: 18px;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: calc(100dvh - 52px);
+}
+.photoLab .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.photoLab small,
+.photoLab p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bdbdbd;
+  margin: 0;
+}
+.photoLab button {
+  font-size: 12px;
+  padding: 8px 11px;
+}
+.photoStage #resolutionInfo {
+  margin-left: auto;
+}
+.photoStage #picture {
+  border-radius: 16px;
+  overflow: hidden;
+  width: 100%;
+  background-color: #161616;
+  background-image:
+    linear-gradient(45deg, #181818 25%, transparent 25%),
+    linear-gradient(-45deg, #181818 25%, transparent 25%);
+  background-size: 24px 24px;
+}
+.photoStage #before {
+  pointer-events: none;
+}
+.photoStage #result.placing {
+  cursor: crosshair;
+  touch-action: none;
+}
+.photoCompare {
+  justify-content: center;
+}
+.photoCompare label {
+  gap: 8px;
+  font-size: 12px;
+}
+.photoCompare input {
+  width: 100px;
+}
+.photoPanel.properties {
+  width: 314px;
+  gap: 10px;
+  min-width: 0;
+}
+.photoLab .photoPanel h2 {
+  font-weight: 530;
+  font-size: 19px;
+}
+.photoPanel [hidden] {
+  display: none !important;
+}
+.photoPanel details {
+  background: #1c1c1c;
+  padding: 14px;
+  border-radius: 14px;
+}
+.photoPanel summary {
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.photoPanel details[open] summary {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2c2c2c;
+}
+.photoPanel label {
+  font-size: 13px;
+  color: #eee;
+  gap: 8px;
+}
+.photoPanel input[type='color'] {
+  width: 70px;
+  height: 32px;
+  padding: 3px;
+}
+.photoPanel .photoSlider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px 40px;
+  gap: 4px 8px;
+}
+.photoPanel .photoSlider button {
+  min-height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font-size: 15px;
+}
+.photoPanel .photoSlider output {
+  font-size: 12px;
+  border-radius: 6px;
+  background: #2d2d2d;
+  padding: 3px;
+  grid-area: 1/3/1/4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.photoPanel .photoSlider input[type='range'] {
+  width: 100%;
+  height: 20px;
+  grid-column: 1/-1;
+  margin: 0;
+  accent-color: #f2f2f2;
+}
+.photoPanel details > :not(summary),
+.photoPanel .lamp > * {
+  margin-top: 12px;
+}
+.photoPanel select {
+  font-size: 13px;
+  width: 60%;
+  background: #191919;
+}
+.photoPanel textarea {
+  min-height: 72px;
+  background: #111;
+  width: 100%;
+  font-size: 14px;
+  resize: vertical;
+}
+.photoPanel details button {
+  width: 100%;
+}
+.photoPanel .lamp button[aria-pressed='true'] {
+  color: #a6c9ff;
+  background: #24374e;
+  border-color: #5279bf;
+}
+#sampledColors {
+  display: flex;
+  gap: 6px;
+}
+.photoPanel #sampledColors button {
+  border-radius: 8px;
+  min-width: 0;
+  padding: 0;
+  height: 37px;
+}
+.photoPanel .row:not(:first-child) button {
+  flex: 1 1 auto;
+}
+.photoPanel :is(#keep, #exportArt, #savePhoto) {
+  min-height: 38px;
+}
+@media (max-width: 1030px) {
+  .editDesk.photoLab {
+    flex-direction: column;
+  }
+  .photoLab .photoStage {
+    position: sticky;
+    top: 0;
+    background: #101010;
+    z-index: 2;
+    height: auto;
+    padding-bottom: 6px;
+  }
+  .editDesk.photoLab #picture {
+    position: relative;
+    height: clamp(130px, 34dvh, 370px);
+    min-height: 0;
+    flex: none;
+  }
+  .photoLab .photoPanel {
+    width: 100%;
+  }
+  .photoLab .photoStage .row {
+    justify-content: center;
+  }
+}
+@media (max-width: 640px) {
+  .editDesk.photoLab {
+    padding: 10px 14px 36px;
+  }
+  .photoLab .photoStage {
+    gap: 9px;
+  }
+  .photoLab .photoStage button {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .photoStage #resolutionInfo {
+    width: 100%;
+    text-align: center;
+    font-size: 11px;
+  }
+  .photoLab .photoCompare {
+    gap: 4px;
+  }
+  .photoCompare input {
+    width: 66px;
+  }
+  .photoLab .photoPanel .photoSlider input[type='range'] {
+    min-height: 30px;
+  }
+}
+@media (max-height: 680px) and (max-width: 1030px) {
+  .photoLab .photoStage {
+    position: static;
+  }
+}

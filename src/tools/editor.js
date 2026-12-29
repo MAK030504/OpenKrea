@@ -7,7 +7,6 @@ import { localVideo } from './local-video.js'
 import { option } from './controls.js'
 const info = {
   enhancer: ['Upscale images and adjust contrast, saturation and detail in your browser.', 12],
-  edit: ['Crop, recolor and adjust an image. Keep the original in Files.', 5],
   video: ['Animate an image into a video with camera moves and timing controls.', 4],
   motion: ['Turn a still into a moving title card with animated text.', 7],
   ads: ['Create a campaign image with your product, headline and brand colors.', 14],
@@ -50,6 +49,10 @@ export function assetEditor(context) {
     state,
     db,
   } = context
+  if (id === 'edit')
+    return import('./photo-editor.js').then(({ photoEditor }) =>
+      signal.aborted ? undefined : photoEditor(context),
+    )
   if (id === 'video' && (routeData?.frames || routeData?.restore || routeData?.resume))
     return import('./sequence.js').then((module) =>
       signal.aborted ? undefined : module.sequence(context),
@@ -98,7 +101,6 @@ export function assetEditor(context) {
       'Select asset</button></div><small>PNG, JPEG or WebP · 25 MB</small></div></div>'
     const routes = {
       video: ['film', 'animate', 'video-editor', 'lipsync'],
-      edit: ['retouch', 'image', 'remove', 'vectorize'],
       enhancer: ['video-enhancer', 'vectorize'],
       motion: ['motion-studio', 'animate', 'video-editor'],
     }
@@ -279,14 +281,6 @@ export function assetEditor(context) {
       kitButton.textContent = 'Brand kit with this product'
       kitButton.onclick = () => openAsset('ad-studio', src)
       screen.querySelector('.properties').append(kitButton)
-    }
-    if (id === 'edit') {
-      for (const tool of ['retouch', 'image', 'enhancer', 'animate']) {
-        const action = document.createElement('button')
-        action.textContent = tool === 'image' ? 'Make variations' : label(tool)
-        action.onclick = () => openAsset(tool, c.toDataURL())
-        screen.querySelector('.properties').append(action)
-      }
     }
     const ctx = c.getContext('2d'),
       before = $('before'),
