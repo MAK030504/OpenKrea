@@ -188,3 +188,25 @@ for (const viewport of sizes)
       }
     })
   }
+
+for (const viewport of sizes)
+  test('Ad Studio entry and manual kit at ' + viewport.width, async ({ page }) => {
+    const phone = viewport.width === 390
+    await page.setViewportSize(viewport)
+    await page.goto('./#ads')
+    await page.evaluate(() => document.fonts.ready)
+    await landmark(
+      page,
+      '.campaignStart h1',
+      phone ? { y: 452, height: 36 } : { y: 396, height: 40 },
+    )
+    await landmark(page, '#brandWebsite', phone ? { y: 554, height: 28 } : { y: 506, height: 28 })
+    await landmark(page, '#openKit', phone ? { y: 620, height: 52 } : { y: 572, height: 52 })
+    await page.locator('#savedAsset').click()
+    await expect(page.locator('#assets')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.locator('#openKit').click()
+    await expect(page.locator('.kitForm input[name=brand]')).toBeVisible()
+    await expect(page.locator('.kitFrames canvas')).toHaveCount(3)
+    await expect(page.locator('.brandImport')).toBeHidden()
+  })

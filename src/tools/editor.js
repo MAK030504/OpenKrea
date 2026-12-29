@@ -1,4 +1,4 @@
-import { ChevronDown, Image as Picture, Plus } from 'lucide'
+import { ChevronDown, Image as Picture, Plus, Globe } from 'lucide'
 import { get } from 'idb-keyval'
 import { photos } from '../photos.js'
 import { catalog } from './discover.js'
@@ -61,6 +61,24 @@ export function assetEditor(context) {
   function landing(id) {
     const [caption, pic] = info[id]
     const choose = (src) => openAsset(id, src)
+    if (id === 'ads') {
+      screen.innerHTML = `<section class="campaignStart">
+        <h1>${badge('ads')}${label('ads')}</h1>
+        <p>Build a campaign from your website or a product photo.</p>
+        <div class="campaignChoices">
+          <button id="brandWebsite">${ico(Globe)}Import from website</button>
+          <button id="savedAsset">${ico(Picture)}Select asset</button>
+        </div>
+        <button id="openKit">Set up a brand kit manually</button>
+        <div class="row"><button id="uploadPhoto">Upload product</button><button id="adCutout">Remove background</button></div>
+      </section>`
+      $('brandWebsite').onclick = () => openTool('ad-studio', { importBrand: true })
+      $('savedAsset').onclick = () => assets(choose)
+      $('uploadPhoto').onclick = () => upload(choose)
+      $('openKit').onclick = () => go('ad-studio')
+      $('adCutout').onclick = () => go('remove')
+      return
+    }
     screen.innerHTML =
       '<div class="modelbar"><button id="samplePick"><span>Source</span> Browser ' +
       ico(ChevronDown) +
@@ -83,7 +101,6 @@ export function assetEditor(context) {
       edit: ['retouch', 'image', 'remove', 'vectorize'],
       enhancer: ['video-enhancer', 'vectorize'],
       motion: ['motion-studio', 'animate', 'video-editor'],
-      ads: ['ad-studio', 'remove'],
     }
     const nav = document.createElement('div')
     nav.className = 'relatedTools'
@@ -92,12 +109,6 @@ export function assetEditor(context) {
       btn.textContent = label(tool) + ' ↗'
       btn.onclick = () => go(tool)
       nav.append(btn)
-    }
-    if (id === 'ads') {
-      const site = document.createElement('button')
-      site.textContent = 'Import from website'
-      site.onclick = () => openTool('ad-studio', { importBrand: true })
-      nav.prepend(site)
     }
     screen.querySelector('.intro').append(nav)
     $('samplePick').onclick = $('savedAsset').onclick = () => assets(choose)

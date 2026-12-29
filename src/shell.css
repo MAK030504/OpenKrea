@@ -2681,3 +2681,67 @@ body[data-tool='train'] .trainActions .learnTraining {
     overflow-x: auto;
   }
 }
+
+.campaignStart {
+  min-height: calc(100dvh - 16px);
+  padding: clamp(96px, 50dvh - 62px, 630px) 12px 46px;
+  text-align: center;
+  background: #0c0c0c;
+}
+.campaignStart h1 {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+.campaignStart .badge { width: 36px; height: 36px; border-radius: 9px; }
+.campaignStart p { margin: 12px auto 30px; color: #c6c6c6; font-size: 16px; line-height: 24px; }
+.campaignChoices {
+  display: inline-flex;
+  justify-content: center;
+  max-width: 100%;
+  padding: 4px;
+  gap: 4px;
+  background: #292929;
+  border-radius: 28px;
+}
+.campaignChoices button {
+  border-radius: 22px;
+  background: none;
+  font-size: 13px;
+  height: 28px;
+  min-height: 28px;
+  padding: 4px 10px;
+  gap: 6px;
+  border: none;
+}
+.campaignChoices button:first-child { background: #444; }
+.campaignChoices button:hover { background: #545454; }
+.campaignChoices svg { width: 15px; height: 15px; }
+#openKit {
+  margin: 34px auto 8px;
+  height: 52px;
+  background: transparent;
+  color: #c9c9c9;
+  font-weight: 430;
+  border: 0;
+  justify-content: center;
+  padding: 6px 18px;
+}
+#openKit:hover { color: white; text-decoration: underline; }
+.campaignStart > .row { justify-content: center; gap: 8px; }
+.campaignStart > .row button { background: #1e1e1e; border-radius: 22px; font-size: 12px; }
+@media(max-width:800px) {
+  .campaignStart {
+    min-height: calc(100dvh - 136px - env(safe-area-inset-bottom));
+    padding-top: clamp(64px, min(50dvh - 34px, 100dvh - 422px), 570px);
+  }
+  .campaignStart h1 { font-size: 30px; line-height: 36px; }
+  .campaignStart p { margin-bottom: 28px; line-height: 22px; font-size: 13px; }
+  .campaignChoices button { padding-inline: 8px; font-size: 12px; }
+}
