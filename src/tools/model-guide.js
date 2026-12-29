@@ -12,6 +12,7 @@ import { hostedLabel, hostedImages } from './hosted-images.js'
 export function modelGuide({
   $,
   getStatus,
+  getPreferred,
   getInstall,
   desktopState,
   sync,
@@ -20,6 +21,7 @@ export function modelGuide({
   select,
 }) {
   let choice,
+    waitingForLauncher = false,
     review = false
   const localById = (id) => localModels.find((item) => item.id === id)
   const describeHost = () =>
@@ -31,6 +33,7 @@ export function modelGuide({
     )
   const close = () => $('settings').close()
   function reset() {
+    waitingForLauncher = false
     review = false
     $('consent').checked = false
     $('install').disabled = true
@@ -102,7 +105,8 @@ export function modelGuide({
       : browser
         ? 'Draw, edit and try live effects for free on this device. Creating an image from text needs an image model.'
         : paid
-          ? 'Text only. The provider may charge your account. You review each request before it is sent.'
+          ? (choice === getPreferred() ? 'Selected in your private launcher. ' : '') +
+            'Text only. The provider may charge your account. You review each request before it is sent.'
           : ready
             ? 'Create images from text or a reference on this computer. No provider charges.'
             : 'Run this image model on your computer without provider charges.'
@@ -149,10 +153,13 @@ export function modelGuide({
         (download?.gb ? ' of ' + download.gb + ' GB' : '') +
         '. Leave the local app running.'
     } else if (paid) {
-      title = 'Connect your provider account'
-      hint = status
-        ? 'This provider is not set up. Add your key in the local app, restart it and check again.'
-        : 'Use the local app with your provider key. ' + describeHost()
+      title = 'Connect ' + hostedImages[choice].name + ' privately'
+      hint =
+        (status ? '' : 'On your computer, download the app and unzip it. ') +
+        'Open “Start with provider” in the app folder. Use the arrow keys to select ' +
+        hostedImages[choice].name +
+        ' and press Enter. Paste your API key only in that window. ' +
+        'In the new tab, click Choose a model. Close the launcher to end the session.'
     } else if (!status) {
       title = 'Want to generate images?'
       hint = describeHost() + ' It checks which models fit your computer.'
@@ -236,7 +243,21 @@ export function modelGuide({
     }
   }
   $('automaticChoice').onclick = () => choose()
-  $('manualChoice').onclick = () => choose(choice || automaticModel(getStatus())?.id || 'browser')
+  $('manualChoice').onclick = () => {
+    const pending = !choice && !getStatus()
+    choose(choice || getPreferred() || automaticModel(getStatus())?.id || 'browser')
+    waitingForLauncher = pending
+  }
+  function sessionReady() {
+    // Status may arrive after the chooser opened. Preserve any intervening click.
+    if (!waitingForLauncher || !$('settings').open) return
+    waitingForLauncher = false
+    const preferred = getPreferred()
+    if (preferred) {
+      choice = preferred
+      select(preferred)
+    }
+  }
   $('friendlyModel').onchange = () => choose($('friendlyModel').value)
   $('reviewInstall').onclick = () => {
     review = true
@@ -265,5 +286,5 @@ export function modelGuide({
     $('modelFeedback').hidden = !message
     $('modelFeedback').textContent = message
   }
-  return { open, manual, render, reset, feedback, offerDetails }
+  return { open, manual, render, reset, feedback, offerDetails, sessionReady }
 }

@@ -46,6 +46,17 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     apply,
     display,
     getStatus: () => status,
+    // Only the active packaged session can suggest its private provider.
+    getPreferred: () => {
+      const name = status?.preferredProvider
+      if (
+        boot &&
+        boot.token === token &&
+        Object.hasOwn(hostedImages, name) &&
+        status?.providers?.includes(name)
+      )
+        return name
+    },
     desktopState,
     getInstall: () => installation,
     select: (provider, checkpoint) => {
@@ -174,6 +185,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       if (session !== token) return
       const priorOffer = guide.offerDetails().rec
       status = next
+      guide.sessionReady()
       if (status.comfy || ['install', 'manual', 'restart'].includes(status.desktop)) {
         openingUntil = 0
       } else if (status.desktop === 'opening' && !openingUntil && boot?.token === session) {
@@ -323,23 +335,42 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     guide.open(provider, file)
   }
   $('engine').onclick = $('connect').onclick = () => openSettings()
-  $('cancel').onclick = () => $('bill').close()
-  let reviewedRecipe
+  let reviewed
+  function clearReview() {
+    reviewed = undefined
+    $('reviewedText').textContent = ''
+  }
+  $('bill').oncancel = clearReview
+  $('cancel').onclick = () => {
+    clearReview()
+    $('bill').close()
+  }
   $('generate').onclick = () => reviewPrompt()
   function reviewPrompt(recipe) {
     if (pending) return
-    reviewedRecipe = recipe
-    if (!$('prompt').value.trim()) return toast('Write a prompt first.')
+    const prompt = $('prompt').value.trim()
+    if (!prompt) return toast('Write a prompt first.')
     if (active === 'comfyui') return generate()
+    reviewed = { provider: active, prompt, session: token, recipe }
+    $('reviewedText').textContent = prompt
     $('charge').textContent =
       'Your prompt will be sent to ' +
       names[active] +
-      ' using your runner key. The canvas stays local. Total cost depends on your provider plan and is unknown here.'
+      ' using your provider account. The canvas stays local. Check your plan for the price.'
     $('bill').showModal()
   }
   $('confirm').onclick = () => {
+    const approved = reviewed
+    clearReview()
     $('bill').close()
-    generate(reviewedRecipe)
+    if (
+      !approved ||
+      approved.provider !== active ||
+      approved.session !== token ||
+      approved.prompt !== $('prompt').value.trim()
+    )
+      return toast('The request changed. Review your prompt and provider again.')
+    generate(approved.recipe)
   }
   async function generate(recipe) {
     if (pending) return

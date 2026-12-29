@@ -162,7 +162,12 @@ Z-Image Turbo uses [separate model, text encoder and VAE files](runtime/workflow
 
 ## Generate from text with your own API key
 
-Open **Choose a model** and select a paid option after configuring your own account on the local runner. Each request requires confirmation. Image and Realtime send the text prompt. The canvas stays local. Check your provider’s history before retrying a timeout.
+1. [Download the local app](https://github.com/imagine-art/OpenKrea/releases/latest) for your computer and unzip it. For a paid account, open **Start with provider.command** on Mac, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux.
+2. Select **fal**, **Replicate** or **ImagineArt** with the arrow keys and press Enter. Paste your own API key in the masked launcher prompt, then press Enter. Keep this window open while you work. The browser does not need your API key.
+3. In the tab that opens, click **Choose a model**. Check the preselected provider, then click **Use**. Choosing **Use the best model for my computer** keeps automatic setup free.
+4. Write a prompt and review the request. Image and Realtime send your prompt only after confirmation. The canvas stays on your device. Your provider may charge you. Check your account history before retrying a timeout.
+
+Close the launcher to end the session. The key entered at that prompt is used for this session only. If you see a request for a pairing token in Advanced, leave it blank when using the packaged launcher.
 
 <details>
 <summary>Advanced · Configure provider credentials and manual pairing</summary>

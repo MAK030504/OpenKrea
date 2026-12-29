@@ -365,9 +365,10 @@
         background. Use Ctrl or ⌘ with Z to undo, Shift Z to redo.
       </p>
     </dialog>
-    <dialog id="bill">
-      <h2>Send a paid request?</h2>
+    <dialog id="bill" aria-labelledby="chargeTitle">
+      <h2 id="chargeTitle">Send a paid request?</h2>
       <p id="charge"></p>
+      <pre id="reviewedText" dir="auto"></pre>
       <div class="row">
         <button id="cancel">Cancel</button><button id="confirm" class="primary">Send prompt</button>
       </div>

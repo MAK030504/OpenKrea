@@ -781,3 +781,15 @@ a {
     font-size: 19px;
   }
 }
+
+#reviewedText {
+  max-height: min(32dvh, 218px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.5;
+  padding: 12px;
+  border-radius: 10px;
+  background: #15161a;
+}

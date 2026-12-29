@@ -361,3 +361,134 @@ for (const width of [1440, 390]) {
     },
   )
 }
+
+for (const [provider, name] of [
+  ['fal', 'fal'],
+  ['replicate', 'Replicate'],
+  ['imagineart', 'ImagineArt'],
+]) {
+  test(
+    'private launcher preselects ' + name + ' only in manual setup and requires paid review',
+    async ({ page }) => {
+      const calls = await launcher(page, {
+        providers: ['comfyui', provider],
+        preferredProvider: provider,
+        models: [turbo.name],
+        recommendation: { ...turbo },
+      })
+      await page.goto('./#image?setup=auto')
+      await expect(page.locator('#modelConnection')).toHaveText('Local app connected')
+      await expect(page.locator('#guidedName')).toHaveText('Z-Image Turbo')
+      await page.locator('#manualChoice').click()
+      await expect(page.locator('#friendlyModel')).toHaveValue(provider)
+      await expect(page.locator('#guidedName')).toContainText(name)
+      await expect(page.locator('#modelSummary')).toContainText('Selected in your private launcher')
+      await expect(page.locator('#modelNext')).toBeHidden()
+      await expect(page.locator('#token')).toBeHidden()
+      await page.locator('#useModel').click()
+      await expect(page.locator('#currentModel')).toContainText(name)
+      await page.locator('#description').fill('A blue vase beside a window')
+      await page.locator('#submit').click()
+      await expect(page.locator('#charge')).toContainText(name)
+      await expect(page.locator('#reviewedText')).toHaveText('A blue vase beside a window')
+      await page.locator('#cancel').click()
+      await expect(page.locator('#reviewedText')).toBeEmpty()
+      expect(calls).toEqual([])
+      expect(page.url()).not.toContain(provider)
+      // The paired launcher here is a test fixture. Review still gates the request.
+      await page.locator('#submit').click()
+      await page.locator('#confirm').click()
+      await expect(page.locator('#imageHistory article')).toHaveCount(1)
+      expect(calls).toEqual([{ provider, prompt: 'A blue vase beside a window' }])
+      await page.goto('./#files')
+      await expect(page.locator('#filesList article')).toHaveCount(1)
+      await page.reload()
+      await expect(page.locator('#filesList article img')).toHaveJSProperty('naturalWidth', 300)
+      expect(
+        await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+      ).not.toContain(token)
+    },
+  )
+}
+test('phone manual setup directs users to the private launcher without requesting a key', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./#image?setup=manual')
+  await page.locator('#friendlyModel').selectOption('replicate')
+  await expect(page.locator('#nextTitle')).toHaveText('Connect Replicate privately')
+  await expect(page.locator('#modelGuidance')).toContainText('Start with provider')
+  await expect(page.locator('#modelGuidance')).toContainText('arrow keys to select Replicate')
+  await expect(page.locator('#getLocal')).toHaveAttribute(
+    'href',
+    'https://github.com/imagine-art/OpenKrea/releases/latest',
+  )
+  await expect(page.locator('#settings input:visible')).toHaveCount(0)
+  await expect(page.locator('#useModel')).toBeHidden()
+  expect(await page.locator('#settings').innerText()).not.toMatch(
+    /npm |token|127\.0\.0\.1|REPLICATE_API_TOKEN/,
+  )
+  await page.locator('#automaticChoice').click()
+  await expect(page.locator('#modelGuidance')).not.toContainText('Start with provider')
+})
+for (const userChoice of [false, true]) {
+  test(
+    'delayed launcher choice respects ' +
+      (userChoice ? 'a newer selection' : 'the requested provider'),
+    async ({ page }) => {
+      const calls = await launcher(page, {
+        providers: ['replicate'],
+        preferredProvider: 'replicate',
+      })
+      let release
+      const waiting = new Promise((resolve) => {
+        release = resolve
+      })
+      await page.route(origin + '/status', async (route) => {
+        await waiting
+        await route.fallback()
+      })
+      try {
+        await page.goto('./#image?setup=manual', { waitUntil: 'domcontentloaded' })
+        await expect(page.locator('#friendlyModel')).toBeVisible()
+        if (userChoice) await page.locator('#friendlyModel').selectOption('pixel')
+      } finally {
+        release()
+      }
+      await expect(page.locator('#modelConnection')).toHaveText('Local app connected')
+      await expect(page.locator('#friendlyModel')).toHaveValue(userChoice ? 'pixel' : 'replicate')
+      expect(calls).toEqual([])
+    },
+  )
+}
+test('a stale or unavailable launcher provider is ignored and no paid option is chosen', async ({
+  page,
+}) => {
+  const calls = await launcher(page, { providers: ['fal'], preferredProvider: 'imagineart' })
+  await page.goto('./#image?setup=manual')
+  await expect(page.locator('#modelConnection')).toHaveText('Local app connected')
+  await expect(page.locator('#friendlyModel')).toHaveValue('browser')
+  await page.locator('#friendlyModel').selectOption('imagineart')
+  await expect(page.locator('#nextTitle')).toHaveText('Connect ImagineArt privately')
+  await expect(page.locator('#modelGuidance')).toContainText('Start with provider')
+  await expect(page.locator('#useModel')).toBeHidden()
+  expect(calls).toEqual([])
+})
+
+test('review binds the exact text, provider and launcher session before sending', async ({
+  page,
+}) => {
+  const calls = await launcher(page, { preferredProvider: 'fal' })
+  await page.goto('./#image?setup=manual')
+  await expect(page.locator('#friendlyModel')).toHaveValue('fal')
+  await page.locator('#useModel').click()
+  await page.locator('#description').fill('Blue <b>boat</b>')
+  await page.locator('#submit').click()
+  await expect(page.locator('#reviewedText')).toHaveText('Blue <b>boat</b>')
+  await expect(page.locator('#reviewedText b')).toHaveCount(0)
+  await page.locator('#prompt').evaluate((input) => (input.value = 'Different prompt'))
+  await page.locator('#confirm').click()
+  await expect(page.locator('#toast')).toContainText('The request changed')
+  await expect(page.locator('#reviewedText')).toBeEmpty()
+  expect(calls).toEqual([])
+})
