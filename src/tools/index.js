@@ -288,7 +288,21 @@ export const builtinTools = {
     label: 'Image to 3D',
     icon: Boxes,
     color: '#8855df',
-    mount: media,
+    async mount(ctx) {
+      if (ctx.src || ctx.params.get('provider') === 'fal' || ctx.routeData?.compose) {
+        media(ctx)
+        const back = document.createElement('button')
+        back.textContent = '← Compare local relief'
+        back.onclick = () => {
+          if (ctx.params.get('provider') === 'fal') history.replaceState(null, '', '#mesh')
+          ctx.openTool('mesh', { preview: ctx.state.source || ctx.src })
+        }
+        ctx.screen.querySelector('.mediaStudio').prepend(back)
+        return
+      }
+      const { geometry } = await import('./geometry.js')
+      if (!ctx.signal.aborted) return geometry({ ...ctx, src: ctx.routeData?.preview })
+    },
     acceptsAsset: true,
   },
   remove: {

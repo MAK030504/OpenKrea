@@ -63,7 +63,7 @@ export function media({
   screen.innerHTML = `<div class="nodeLanding mediaStudio">
     <div class="banner"><h1></h1><p></p><button class="primary" id="composeMedia">${train ? 'Train new LoRA' : 'Create new'}</button></div>
     <form class="studioPanel" hidden>
-    <div class="row"><b>${model}</b><span class="space"></span><button type="button" id="pairMedia">Pair runner</button></div>
+    <div class="row"><b>${model}</b><span class="space"></span><button type="button" id="pairMedia">Set up fal</button></div>
     ${image ? '<div class="row"><button type="button" id="mediaAsset">Select asset</button><button type="button" id="mediaUpload">Upload</button><img id="mediaThumb" hidden alt="Input"></div>' : ''}
     ${prompt ? '<textarea aria-label="Prompt" required placeholder="Enter your text…" maxlength="2000" rows="4"></textarea>' : ''}
     ${
@@ -267,7 +267,7 @@ export function media({
           const button = document.createElement('button')
           button.textContent = action === 'status' ? 'Check status' : 'Request cancellation'
           button.onclick = guard(async () => {
-            if (!runner.connected()) return runner.pair('fal')
+            if (!runner.hostedReady('fal')) return runner.pair('fal')
             const result = await runner.media({ kind: id, requestId: entry.requestId, action })
             await store({ ...entry, ...result })
             refresh()
@@ -280,7 +280,7 @@ export function media({
   refresh().catch(() => toast('Job history is unavailable.'))
   form.onsubmit = async (event) => {
     event.preventDefault()
-    if (!runner.connected()) return runner.pair('fal')
+    if (!runner.hostedReady('fal')) return runner.pair('fal')
     const button = form.querySelector('[type=submit]')
     button.disabled = true
     try {

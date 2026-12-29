@@ -22,7 +22,7 @@ The geometry contains 32,768 triangles sampled from brightness. It is an open su
 
 Choose GLB to keep the texture, or use the binary [FBX exporter](https://github.com/Comfy-Org/fbx-exporter-three). STL, PLY and OBJ here carry geometry. Wireframe is a display setting. You can also connect an image to **+ Media → 3D relief** in a workflow and choose a file format there. [Browser checks](../tests/relief.spec.js) read back all five meshes and verify the triangle count, depth and shape.
 
-A text description opens Image as a draft. After generating, go to Files and select **3D** on the picture. **TRELLIS** is a separate paid service for reconstructing a full mesh from a picture. Opening its form carries the selected picture into the form without sending it.
+A text description opens Image as a draft. After generating, go to Files and select **3D** on the picture. **TRELLIS** is a separate paid service for reconstructing a full mesh from a picture. Open **Image to 3D** and choose a picture to compare the local relief. **Review TRELLIS · Paid** opens the form with your picture. **Compare local relief** takes it back. Only confirming the paid request sends the picture. Use **Review recent TRELLIS jobs** on the mesh page to check a saved request ID or open its result.
 
 ## Trace an image
 

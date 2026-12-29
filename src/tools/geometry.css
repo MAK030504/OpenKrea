@@ -246,3 +246,18 @@
   color: white;
   background: #16181a88;
 }
+
+.meshJobs {
+  display: block;
+  text-align: center;
+  font-size: 14px;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+  margin-top: 8px;
+}
+
+@media (min-width: 961px) {
+  .reliefLayout:has(.meshJobs) > section {
+    margin-bottom: 26px;
+  }
+}

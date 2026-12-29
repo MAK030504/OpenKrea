@@ -299,3 +299,9 @@ The preview traces the local canvas, with file selection and export available wi
 I compared the [public 3D app](https://www.krea.ai/apps/ai-3d-model-generator) side by side with the [desktop](screens/preview/3d-1440.jpg) and [phone](screens/preview/3d-390.jpg) views. The previous tool went straight to a mesh editor with controls at the side. The 1440 px view now includes a 504 px square comparison at (732, 112), an upload action at (836, 560) and a prompt panel below it. The heading starts one pixel below the public title. The 390 px view keeps the two-line heading, 358 px comparison at (16, 281) and wide prompt action. Depth and material settings remain below the comparison.
 
 The local relief uses image brightness on an open surface. The rotating preview uses the current drawing. Prompt input opens Image before generation. Full-object reconstruction uses a separately labeled paid form. [Reader tests](../tests/relief.spec.js) check all five export choices and the graph handoff.
+
+## Mesh review, 29 December
+
+I compared the [public 3D app](https://www.krea.ai/apps/ai-3d-model-generator) with the [desktop](screens/preview/mesh-1440.jpg) and [phone](screens/preview/mesh-390.jpg) entry points. The previous mesh page opened a banner and a paid form. It now has the same split comparison, image input and text draft as 3D relief. The 504 px comparison starts at (732, 112) on desktop and the 358 px comparison at (16, 281) on mobile. The extra link below the prompt reopens saved TRELLIS jobs. On desktop its height is offset so the heading stays aligned with the comparison.
+
+A local relief is the only preview before submission. The [browser tests](../tests/mesh.spec.js) check that the image survives a return from the paid form, a dismissed confirmation sends nothing and a saved job can be checked again. Those tests simulate fal. No paid reconstruction has been verified.

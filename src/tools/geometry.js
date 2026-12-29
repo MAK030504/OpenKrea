@@ -8,6 +8,7 @@ import './geometry.css'
 
 export function geometry({
   screen,
+  id,
   $,
   src,
   assets,
@@ -23,12 +24,14 @@ export function geometry({
   ico,
 }) {
   if (signal.aborted) return
+  const meshPage = id === 'mesh'
+  let selected = !!src
   screen.innerHTML = `<div class="assetEntry meshEntry">
     <div class="reliefLayout">
       <section>
-        <div class="entryTrail"><a href="#home">OpenKrea</a> / <a href="#apps">Apps</a> / 3D relief</div>
-        <h1>Image to<br>3D relief</h1>
-        <p>Turn a picture into a textured surface by raising its brightest areas. Rotate the view, adjust its depth and export GLB, OBJ, FBX, PLY or STL.</p>
+        <div class="entryTrail"><a href="#home">OpenKrea</a> / <a href="#apps">Apps</a> / ${meshPage ? 'Image to 3D' : '3D relief'}</div>
+        <h1>Image to<br>${meshPage ? '3D mesh' : '3D relief'}</h1>
+        <p>${meshPage ? 'Choose a picture for a paid TRELLIS reconstruction. Compare a local relief first, or export that surface on your device for free.' : 'Turn a picture into a textured surface by raising its brightest areas. Rotate the view, adjust its depth and export GLB, OBJ, FBX, PLY or STL.'}</p>
       </section>
       <div class="reliefTool">
         <div class="entryDemo">
@@ -43,7 +46,8 @@ export function geometry({
           <textarea id="toMesh" rows="2" maxlength="1100" placeholder="A cobalt enamel flower with a golden center"></textarea>
           <div><button id="meshPick">Choose from Files</button><button id="meshSubmit">Upload an image</button></div>
         </div>
-        <p id="meshHint">Use the slider to compare. A prompt opens Image. After generating, choose 3D in Files.</p>
+        <p id="meshHint"></p>
+        ${meshPage ? '<a class="meshJobs" href="#mesh?provider=fal">Review recent TRELLIS jobs ↗</a>' : ''}
       </div>
     </div>
     <section class="reliefControls">
@@ -112,7 +116,9 @@ export function geometry({
     $('meshRotate').textContent = enabled ? 'Compare original' : 'Rotate view'
     $('meshHint').textContent = enabled
       ? 'Drag the surface to rotate. Scroll or pinch to zoom.'
-      : 'Use the slider to compare. A prompt opens Image. After generating, choose 3D in Files.'
+      : meshPage
+        ? 'The preview is a local relief. Submitting a full mesh to fal requires confirmation.'
+        : 'Use the slider to compare. A prompt opens Image. After generating, choose 3D in Files.'
   }
   $('meshHandle').onclick = () => orbit(!controls.enabled)
   $('meshRotate').onclick = () => {
@@ -127,7 +133,7 @@ export function geometry({
     redraw()
   }
   let sequence = 0
-  async function change(source) {
+  async function change(source, picked = true) {
     const current = ++sequence
     try {
       const next = await loadImage(source)
@@ -138,6 +144,8 @@ export function geometry({
         model.dispose()
       }
       image = next
+      selected = picked
+      $('toMesh').oninput()
       model = nextModel
       scene.add(model.mesh)
       original.src = source
@@ -153,11 +161,16 @@ export function geometry({
   $('meshUpload').onclick = () => upload(change)
   $('meshPick').onclick = () => assets(change)
   $('toMesh').oninput = () => {
-    $('meshSubmit').textContent = $('toMesh').value.trim() ? 'Open in Image' : 'Upload an image'
+    $('meshSubmit').textContent = $('toMesh').value.trim()
+      ? 'Open in Image'
+      : meshPage && selected
+        ? 'Review TRELLIS · Paid'
+        : 'Upload an image'
   }
   $('meshSubmit').onclick = () => {
     const prompt = $('toMesh').value.trim()
     if (prompt) sendPrompt(prompt)
+    else if (meshPage && selected) $('trellis').click()
     else upload(change)
   }
   $('trellis').onclick = () => {
@@ -211,5 +224,5 @@ export function geometry({
     },
     { once: true },
   )
-  return change(src || flatten().toDataURL())
+  return change(src || flatten().toDataURL(), !!src)
 }
