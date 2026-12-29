@@ -1,5 +1,6 @@
 import {
   Home,
+  PanelsTopLeft,
   Image as Picture,
   Video,
   WandSparkles,
@@ -362,6 +363,17 @@ export const builtinTools = {
     color: '#d868d6',
     mount: media,
     acceptsAsset: false,
+  },
+  hosts: {
+    contract: 1,
+    version: '1.0.0',
+    label: 'Desktop apps',
+    icon: PanelsTopLeft,
+    color: '#7061dc',
+    async mount(ctx) {
+      const module = await import('./hosts.js')
+      if (!ctx.signal.aborted) return module.hosts(ctx)
+    },
   },
   'motion-studio': {
     contract: 1,

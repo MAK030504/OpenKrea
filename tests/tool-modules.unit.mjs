@@ -18,7 +18,8 @@ import { builtinTools } from '../src/tools/index.js'
 
 test('all studio tools register and unknown hashes resolve to home', () => {
   const tools = createRegistry(builtinTools)
-  assert.equal(tools.ids.length, 31)
+  assert.equal(tools.ids.length, 32)
+  assert.equal(tools.resolve('hosts').label, 'Desktop apps')
   assert.equal(tools.resolve('__proto__').id, 'home')
   assert.equal(tools.resolve('nodes').projectMenu, true)
   assert.equal(tools.resolve('edit').acceptsAsset, true)

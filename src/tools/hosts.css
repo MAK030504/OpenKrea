@@ -1,0 +1,20 @@
+.hostDesk {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(22px, 5vw, 80px) clamp(14px, 3vw, 42px);
+}
+.hostDesk h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  letter-spacing: -.05em;
+  margin: 0;
+}
+.hostDesk h2, .hostDesk h3 { font-size: 17px; margin: 0; line-height: 1.4 }
+.hostDesk p, .hostDesk small { line-height: 1.6; color: #c6c6c6 }
+.hostDesk nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 30px 0 18px }
+.hostDesk button { padding: 10px 14px; min-height: 40px; height: auto }
+.hostDesk button[aria-pressed=true] { background: #f6f6f6; color: #171717 }
+.hostFlow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,245px), 1fr)); gap: 12px }
+.hostFlow section { padding: 22px; background: #1f1f1f; border: 1px solid #343434; border-radius: 18px }
+.hostFlow small { display: block; margin-top: 16px }
+.hostFlow button { display: flex; align-items: center; gap: 8px }
+.hostFlow svg { width: 17px; height: 17px }
