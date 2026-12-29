@@ -100,21 +100,25 @@ async function discover() {
   }
 }
 
-// Only expose the three shared speech assets. Never mount the models directory.
-// The browser verifies each pinned SHA-256 before creating its ONNX session.
-const speech = new Map([
-  ['cmudict.dict', 3618488],
-  ['voices/af_heart.bin', 522240],
-  ['onnx/model_q8f16.onnx', 86033585],
+// Exact local assets only. A worker verifies pinned SHA-256 bytes before
+// creating its ONNX session. Never mount the entire ComfyUI models folder.
+const localAssets = new Map([
+  ['kokoro/cmudict.dict', ['kokoro/cmudict.dict', 3618488]],
+  ['kokoro/voices/af_heart.bin', ['kokoro/af_heart.bin', 522240]],
+  ['kokoro/onnx/model_q8f16.onnx', ['kokoro/model_q8f16.onnx', 86033585]],
+  ['mini-pixel-art/model.onnx', ['mini-pixel-art/model.onnx', 35359894]],
+  ['mini-pixel-art/palette.bin', ['mini-pixel-art/palette.bin', 12291]],
+  ['mini-pixel-art/vocab.json', ['mini-pixel-art/vocab.json', 192974]],
 ])
-async function serveSpeech(path, home, method, res) {
-  const name = path.slice('/__models/kokoro/'.length)
-  if (!home || !speech.has(name)) return res.writeHead(404).end()
+async function serveAsset(path, home, method, res) {
+  const entry = localAssets.get(path.slice('/__models/'.length))
+  if (!home || !entry) return res.writeHead(404).end()
+  const [name, size] = entry
   let file
   try {
     file = await openFile(join(home, name), flags.O_RDONLY | (flags.O_NOFOLLOW || 0))
     const info = await file.stat()
-    if (!info.isFile() || info.size !== speech.get(name)) return res.writeHead(404).end()
+    if (!info.isFile() || info.size !== size) return res.writeHead(404).end()
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': info.size })
     if (method === 'HEAD') return res.end()
     const stream = file.createReadStream()
@@ -130,7 +134,7 @@ async function serveSpeech(path, home, method, res) {
 }
 
 // Keep the studio's private session out of public builds, URLs, logs and saved settings.
-export function serve({ directory, html, token, origin, comfyOrigin, speechDirectory }) {
+export function serve({ directory, html, token, origin, comfyOrigin, modelDirectory }) {
   const assets = sirv(directory, { etag: true, maxAge: 0 })
   const page = html.replace(/<head>/i, '<head><script src="/.studio.js"></script>')
   const proxy = createProxyServer({
@@ -170,8 +174,7 @@ export function serve({ directory, html, token, origin, comfyOrigin, speechDirec
     const same = headers['sec-fetch-site'] === 'same-origin'
     if (path.startsWith('/__models/')) {
       if (!same || !['GET', 'HEAD'].includes(req.method)) return deny()
-      if (!path.startsWith('/__models/kokoro/')) return res.writeHead(404).end()
-      return void serveSpeech(path, speechDirectory, req.method, res)
+      return void serveAsset(path, modelDirectory, req.method, res)
     }
     if (path === '/.studio.js') {
       if (!same || req.method !== 'GET' || headers['sec-fetch-dest'] !== 'script') return deny()
@@ -234,7 +237,7 @@ export async function launch({ localPort = port } = {}) {
       token,
       origin: 'http://' + host + ':' + api.address().port,
       comfyOrigin,
-      speechDirectory: checkpoints && join(checkpoints, '..', 'audio', 'kokoro'),
+      modelDirectory: checkpoints && join(checkpoints, '..'),
     })
     ui.listen(localPort, host)
     await once(ui, 'listening')

@@ -34,14 +34,16 @@ test('launcher keeps pairing out of public responses and restricts ComfyUI to th
     }),
   )
   const origin = 'http://127.0.0.1:8789'
-  const speechDirectory = await mkdtemp(join(tmpdir(), 'studio-speech-'))
-  t.after(() => rm(speechDirectory, { recursive: true, force: true }))
-  await mkdir(join(speechDirectory, 'voices'))
-  await writeFile(join(speechDirectory, 'voices/af_heart.bin'), Buffer.alloc(522240, 88))
-  await writeFile(join(speechDirectory, 'cmudict.dict'), 'truncated')
-  await writeFile(join(speechDirectory, 'private'), 'never serve')
+  const modelDirectory = await mkdtemp(join(tmpdir(), 'studio-models-'))
+  t.after(() => rm(modelDirectory, { recursive: true, force: true }))
+  await mkdir(join(modelDirectory, 'kokoro'))
+  await writeFile(join(modelDirectory, 'kokoro/af_heart.bin'), Buffer.alloc(522240, 88))
+  await writeFile(join(modelDirectory, 'kokoro/cmudict.dict'), 'truncated')
+  await writeFile(join(modelDirectory, 'kokoro/private'), 'never serve')
+  await mkdir(join(modelDirectory, 'mini-pixel-art'))
+  await writeFile(join(modelDirectory, 'mini-pixel-art/palette.bin'), Buffer.alloc(12291, 80))
   const base = await listen(
-    serve({ directory, html: '<head></head>', token: 'test-session', origin, comfyOrigin, speechDirectory }),
+    serve({ directory, html: '<head></head>', token: 'test-session', origin, comfyOrigin, modelDirectory }),
   )
   const get = (path, headers = {}, method = 'GET') =>
     new Promise((resolve, reject) => {
@@ -69,6 +71,10 @@ test('launcher keeps pairing out of public responses and restricts ComfyUI to th
   assert.equal(bytes.headers['cache-control'], 'no-store')
   for (const name of ['private', 'voices/../private', 'cmudict.dict', 'onnx/model_q8f16.onnx'])
     assert.equal((await get('/__models/kokoro/' + name, script)).code, 404)
+  const palette = '/__models/mini-pixel-art/palette.bin'
+  assert.equal((await get(palette, script)).data, 'P'.repeat(12291))
+  assert.equal((await get(palette)).code, 403)
+  assert.equal((await get('/__models/mini-pixel-art/model.onnx', script)).code, 404)
   const entry = '/.studio.js'
   for (const bad of [
     {},
