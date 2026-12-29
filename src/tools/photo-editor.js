@@ -1,3 +1,5 @@
+import { studioShortcuts } from './studio-shortcuts.js'
+import { saveView } from './save-view.js'
 import { get, set } from 'idb-keyval'
 import { palette } from './color-samples.js'
 import { surface, loadImage } from './references.js'
@@ -33,10 +35,10 @@ export async function photoEditor({
   go,
   place,
   save,
-  keep,
   toast,
   db,
   label,
+  ...library
 }) {
   const project = routeData?.project
   const original = project?.source || src || photos[5]
@@ -215,15 +217,7 @@ export async function photoEditor({
   }
   $('photoUndo').onclick = () => restore(index - 1)
   $('photoRedo').onclick = () => restore(index + 1)
-  window.addEventListener('keydown', (event) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('dialog[open]')) return
-    if (event.target.matches('textarea, [contenteditable]')) return
-    const key = event.key.toLowerCase()
-    if (!['z', 'y', 's'].includes(key)) return
-    event.preventDefault()
-    if (key === 's') $('savePhoto').click()
-    else restore(index + (event.shiftKey || key === 'y' ? 1 : -1))
-  }, { signal })
+  studioShortcuts({ signal, undo: $('photoUndo'), redo: $('photoRedo'), save: $('savePhoto') })
   for (const reset of screen.querySelectorAll('[data-zero]')) {
     const id = reset.dataset.zero
     reset.onclick = () => {
@@ -366,13 +360,14 @@ export async function photoEditor({
   $('savedAsset').onclick = () => assets((url) => openAsset('edit', url))
   $('uploadPhoto').onclick = () => upload((url) => openAsset('edit', url))
   $('exportArt').onclick = () => canvas.toBlob((blob) => save(blob, 'edit.png'))
-  $('keep').onclick = () => {
-    keep(canvas.toDataURL(), 'Edit · ' + new Date().toLocaleTimeString())
-    go('files')
-  }
-  $('send').onclick = () => {
-    go('realtime')
-    place(canvas.toDataURL())
+  saveView({ ...library, signal, go, toast }, $('keep'), canvas, () => 'Edit · ' + new Date().toLocaleTimeString())
+  $('send').onclick = async () => {
+    try {
+      await place(canvas.toDataURL())
+      if (!signal.aborted) go('realtime')
+    } catch {
+      if (!signal.aborted) toast('Could not add the picture. Download a PNG and open it in Realtime.')
+    }
   }
   for (const tool of ['retouch', 'image', 'enhancer', 'animate']) {
     const button = document.createElement('button')

@@ -1,10 +1,11 @@
 import { director } from './live-video.js'
+import { saveView } from './save-view.js'
 import { loadImage, surface } from './references.js'
 
 // One active source per Realtime session. Input changes revoke automatic
 // redraw permission, including when a browser display track ends on its own.
-export function live(ctx) {
-  const { $, resize, place, toast, signal, runner, keep, openAsset, assets } = ctx
+export function live(context) {
+  const { $, resize, place, toast, signal, runner, openAsset, assets } = context
   resize()
   // Display track handling adapted from webrtc/samples getdisplaymedia
   // (BSD-3-Clause, see public/third-party-notices.txt).
@@ -136,7 +137,7 @@ export function live(ctx) {
       }
     }
   }
-  director(ctx, stop)
+  director(context, stop)
   $('webcam').onclick = () => start('getUserMedia', 'camera')
   $('shareScreen').onclick = () => start('getDisplayMedia', 'screen')
   $('stopCapture').onclick = $('drawSource').onclick = () => stop()
@@ -147,10 +148,7 @@ export function live(ctx) {
     stop()
     place(src)
   }
-  $('saveLive').onclick = () => {
-    keep($('preview').toDataURL(), 'Realtime · ' + new Date().toLocaleTimeString())
-    toast('Preview saved to Files.')
-  }
+  saveView(context, $('saveLive'), $('preview'), () => 'Realtime · ' + new Date().toLocaleTimeString(), false)
   $('enhanceLive').onclick = () => openAsset('enhancer', $('preview').toDataURL())
   $('animateLive').onclick = () => openAsset('animate', $('preview').toDataURL())
   $('assetLive').onclick = () =>
