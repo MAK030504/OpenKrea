@@ -5,13 +5,27 @@ export async function inspectWeights(file) {
   const length = bytes.byteLength === 8 ? Number(bytes.getBigUint64(0, true)) : 0
   if (!length || length > 16_000_000 || length + 8 >= file.size)
     throw Error('The style file is incomplete.')
-  const fields = JSON.parse(await file.slice(8, 8 + length).text())
-  const tensors = Object.entries(fields).filter(([key]) => key !== '__metadata__')
-  if (!tensors.length || !tensors.every(([, tensor]) => {
-    const [start, end] = tensor.data_offsets || []
-    return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 &&
-      start <= end && end <= file.size - 8 - length
-  })) throw Error('The style file is missing its weights.')
+  const header = await file.slice(8, 8 + length).text()
+  let fields
+  try {
+    if (header.startsWith('{')) fields = JSON.parse(header)
+  } catch {
+    throw Error('The style file has a damaged header. Check the original job on fal.')
+  }
+  // Safetensors indexes every byte exactly once. JSON key order is arbitrary,
+  // including for empty tensors sharing an offset with the next tensor.
+  const ranges = Object.entries(fields || {}).filter(([key]) => key !== '__metadata__')
+    .map(([, tensor]) => tensor?.data_offsets)
+  const invalid = Error('The style file is missing its weights. Check the original job on fal.')
+  if (ranges.some(range => !Array.isArray(range) || range.length !== 2 ||
+      !range.every(Number.isSafeInteger))) throw invalid
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  let offset = 0
+  for (const [start, end] of ranges) {
+    if (start !== offset || end < start) throw invalid
+    offset = end
+  }
+  if (offset !== file.size - 8 - length) throw invalid
 }
 
 export async function inspectMesh(file) {

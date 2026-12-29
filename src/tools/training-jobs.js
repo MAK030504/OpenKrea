@@ -1,5 +1,6 @@
 import { getMany, update } from 'idb-keyval'
 import { videoPrompt } from './training-video.js'
+import { downloadResult } from './provider-result.js'
 
 // Keep the existing image queue key for the style sidebar. Requests are
 // resumed by provider ID. A status check never repeats a paid submission.
@@ -44,15 +45,11 @@ export function trainingJobs(ctx, reopen) {
   }
 
   async function saveResult(job) {
-    const response = await fetch(job.url, { credentials: 'omit', signal })
-    if (!response.ok) throw Error('Open the provider result to check if the file is still available.')
-    const file = await response.blob()
-    if (!file.size || /^(text\/|application\/json)/.test(file.type))
-      throw Error('This file is unavailable. Check the job on fal.')
+    const clip = job.kind === 'style-video'
+    const file = await downloadResult(clip ? job.kind : 'train', job.url, signal)
     await filesReady
     signal.throwIfAborted()
     const id = crypto.randomUUID()
-    const clip = job.kind === 'style-video'
     if (clip && !['video/mp4', 'application/octet-stream'].includes(file.type))
       throw Error('Open the provider result to download this video.')
     const row = {
@@ -84,7 +81,7 @@ export function trainingJobs(ctx, reopen) {
       actions.append(button)
     }
     if (job.version && versions.has(job.version)) action('Edit and retrain', () => reopen(job.version))
-    if (job.url) {
+    if (/^https:\/\/(?:[\w-]+\.)*fal\.media\//i.test(job.url)) {
       const link = document.createElement('a')
       link.href = job.url
       link.target = '_blank'
@@ -94,7 +91,7 @@ export function trainingJobs(ctx, reopen) {
       action('Save to Files', () => saveResult(job))
       if (job.kind === 'train') {
         action('Generate with this LoRA', () =>
-          openTool('style', { weights: job.url, trigger: job.trigger }))
+          openTool('style', { weights: job.url, trigger: job.trigger, trainer: job.requestId }))
       } else if (job.kind === 'train-video') {
         const prompt = videoPrompt(job, submit, () => {
           if (runner.hostedReady('fal')) return true
