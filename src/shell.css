@@ -2987,3 +2987,45 @@ body[data-tool='train'] .trainActions .learnTraining {
   display: block;
   line-height: 1.5;
 }
+#hero .studioIntro {
+  max-width: 40ch;
+  font-size: clamp(15px, 1.45vw, 20px);
+  text-align: center;
+  line-height: 1.36;
+  color: white;
+  text-shadow: 0 1px 6px #000;
+  text-wrap: balance;
+}
+#hero #firstProject {
+  min-height: 40px;
+  border-radius: 999px;
+  background: #161616dc;
+  border: 1px solid #fff7;
+  padding-inline: 17px;
+  margin-top: 14px;
+}
+#hero #firstProject:hover {
+  background: #333;
+}
+#hero:not(.firstVisit) #firstProject {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  margin: 0;
+}
+#hero.firstVisit small {
+  color: #eee;
+  margin: 4px 0 0;
+}
+@media (max-width: 800px) {
+  #hero:not(.firstVisit) #firstProject {
+    top: 12px;
+    left: 12px;
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  #hero:not(.firstVisit) h1 {
+    text-align: center;
+    text-wrap: balance;
+  }
+}

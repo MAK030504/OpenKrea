@@ -191,21 +191,27 @@ export function home({
     openTool('moodboards', { query: $('homeGallery').value })
   }
   $('homeVisual').onclick = () => assets((url) => openAsset('moodboards', url))
+  const welcome = '<p class="studioIntro">OpenKrea is a studio for making pictures, videos and voiceovers.</p>'
+  const tutorial = '<button id="firstProject">Try a guided photo edit</button>'
+  const guide = () => openTool('edit', { firstProject: true })
   function slide() {
     state.cycle = cycle
     const [title, id, pic] = slides[cycle]
     $('hero').style.backgroundImage =
-      'linear-gradient(0deg,#0009,transparent 62%), url("' + pic + '")'
+      'linear-gradient(0deg,#000c,transparent 80%), url("' + pic + '")'
     $('hero').innerHTML =
+      welcome +
       '<h1>' +
       title +
       '</h1>' +
       link(id, 'Open ' + label(id)) +
+      tutorial +
       '<div id="arrows"><button title="Previous">' +
       ico(ArrowLeft) +
       '</button><button title="Next">' +
       ico(ArrowRight) +
       '</button></div>'
+    $('firstProject').onclick = guide
     $('arrows').firstChild.onclick = () => {
       cycle = (cycle + slides.length - 1) % slides.length
       slide()
@@ -220,10 +226,13 @@ export function home({
     const hero = $('hero')
     hero.classList.add('firstVisit')
     hero.style.backgroundImage =
-      'linear-gradient(0deg,#000c,transparent 95%), url("' + photos[5] + '")'
+      'linear-gradient(0deg,#000d,#0003), url("' + photos[5] + '")'
     hero.innerHTML =
-      '<h1>Choose an image model</h1>' +
+      '<h1>Make your first picture</h1>' +
+      welcome +
       '<div class="startChoices"><a href="#image?setup=auto">Use the best model for my computer</a>' +
-      '<a href="#image?setup=manual">Choose a model</a></div>'
+      '<a href="#image?setup=manual">Choose a model</a></div>' +
+      tutorial + '<small>No setup needed for the guided edit</small>'
+    $('firstProject').onclick = guide
   } else slide()
 }

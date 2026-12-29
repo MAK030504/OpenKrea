@@ -87,7 +87,13 @@ export const builtinTools = {
     label: 'Edit',
     icon: PencilRuler,
     color: '#8848bd',
-    mount: assetEditor,
+    async mount(context) {
+      await assetEditor(context)
+      if (context.routeData?.firstProject && !context.signal.aborted) {
+        const { firstProject } = await import('./first-project.js')
+        if (!context.signal.aborted) firstProject(context)
+      }
+    },
     acceptsAsset: true,
   },
   motion: {
