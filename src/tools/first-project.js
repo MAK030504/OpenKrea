@@ -67,3 +67,32 @@ export function firstProject({ $, signal }) {
   }, { once: true })
   tour.drive()
 }
+
+export function showExample(field, title, description, label, action) {
+  const tour = driver({
+    animate: false,
+    popoverClass: 'photoGuide',
+    showButtons: ['close', 'next'],
+    doneBtnText: label || 'Got it',
+    closeBtnLabel: 'Leave guide',
+    scrollIntoView: { block: 'center', inline: 'nearest' },
+    steps: [{
+      element: field,
+      popover: { title, description },
+      onHighlightStarted() {
+        const details = field.closest('details')
+        if (details) details.open = true
+      },
+    }],
+    onDoneClick() {
+      tour.destroy()
+      if (!field.isConnected || field.matches(':disabled')) return
+      if (action) action()
+      else field.focus()
+    },
+  })
+  tour.drive()
+  return () => {
+    if (tour.isActive()) tour.destroy()
+  }
+}

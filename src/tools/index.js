@@ -194,7 +194,7 @@ export const builtinTools = {
   graph: {
     contract: 1,
     version: '1.3.1',
-    label: 'Freeform nodes',
+    label: 'Workflow editor',
     projectMenu: true,
     icon: Network,
     color: '#3878fa',
@@ -259,7 +259,7 @@ export const builtinTools = {
   lipsync: {
     contract: 1,
     version: '1.0.0',
-    label: 'Video Lipsync',
+    label: 'Lip sync',
     icon: AudioWaveform,
     color: '#8865e4',
     mount: media,
@@ -267,7 +267,7 @@ export const builtinTools = {
   recast: {
     contract: 1,
     version: '1.0.0',
-    label: 'Video Recast',
+    label: 'Replace a person',
     icon: UsersRound,
     color: '#c160ad',
     mount: media,
@@ -385,7 +385,7 @@ export const builtinTools = {
   style: {
     contract: 1,
     version: '1.2.0',
-    label: 'Generate with LoRA',
+    label: 'Use a trained style',
     icon: Palette,
     color: '#d868d6',
     mount: media,

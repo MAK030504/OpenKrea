@@ -3029,3 +3029,65 @@ body[data-tool='train'] .trainActions .learnTraining {
     text-wrap: balance;
   }
 }
+
+/* First-use help lives in the existing navigation, clear of the workspace. */
+#rail .toolStart {
+  display: none;
+}
+#sidebar .toolStart {
+  flex-shrink: 0;
+  justify-content: space-between;
+  border: 1px solid #353537;
+  padding: 12px;
+  gap: 12px;
+  background: #222225;
+  margin: 0 4px 12px;
+}
+.toolStart span {
+  font-size: 13px;
+  text-align: left;
+  line-height: 1.35;
+  white-space: normal;
+  text-wrap: balance;
+}
+.toolStart b {
+  color: #b7d6ff;
+  background: #25384b;
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 24px;
+}
+#sidebar .toolStart:hover,
+#rail .toolStart:hover {
+  background: #34343a;
+}
+@media (max-width: 800px) {
+  .collapsed #rail .toolStart {
+    display: flex;
+    position: fixed;
+    top: 8px;
+    right: 16px;
+    left: 68px;
+    width: auto;
+    height: 48px;
+    padding: 0;
+    gap: 8px;
+    justify-content: space-between;
+    background: #101010;
+    color: #eee;
+  }
+}
+@media (min-width: 801px) {
+  .collapsed #rail .toolStart {
+    display: flex;
+    justify-content: center;
+  }
+  .collapsed #rail .toolStart > * {
+    display: none;
+  }
+  .collapsed #rail .toolStart::before {
+    content: '?';
+    font-size: 16px;
+    font-weight: 600;
+  }
+}

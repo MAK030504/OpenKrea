@@ -51,6 +51,30 @@ for (const width of [1440, 390]) {
     }, edited)
     expect(result).toEqual({ exact: true, square: true, gray: true, visible: true })
   })
+
+  test('open an example and keep an existing prompt at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('./#image')
+    const help = page.locator('.toolStart:visible')
+    await expect(help).toBeInViewport()
+    await help.click()
+    const next = page.locator('.photoGuide .driver-popover-next-btn')
+    await expect(next).toHaveText('Use this text')
+    await next.click()
+    await expect(page.locator('#description')).toHaveValue(/red umbrella/)
+    await page.locator('#description').fill('My own draft')
+    await help.click()
+    await expect(next).toHaveText('Got it')
+    await next.click()
+    await expect(page.locator('#description')).toHaveValue('My own draft')
+    await expect(page.locator('#imageHistory article')).toHaveCount(0)
+    await page.goto('./#enhancer')
+    await expect(page.locator('#uploadPhoto')).toBeVisible()
+    await help.click()
+    await expect(next).toHaveText('Open example')
+    await next.click()
+    await expect(page.locator('#result')).toBeVisible()
+  })
 }
 
 test('the guide respects manual adjustments and closes without creating a file', async ({ page }) => {

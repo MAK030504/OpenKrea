@@ -30,5 +30,17 @@ for (const width of [1440, 390]) {
       await expect(image).toHaveJSProperty('naturalHeight', h)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const broken = await page.evaluate(async width => {
+      const failures = []
+      for (const [, route, large, small, name] of globalThis.screenGuide) {
+        const img = new Image()
+        img.src = width === 1440 ? large : small
+        await img.decode()
+        if (!name || img.naturalWidth !== width || img.naturalHeight !== (width === 1440 ? 900 : 844))
+          failures.push(route)
+      }
+      return failures
+    }, width)
+    expect(broken).toEqual([])
   })
 }

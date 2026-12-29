@@ -26,6 +26,7 @@ import {
 import { photos } from './photos.js'
 import { builtinTools } from './tools/index.js'
 import { createRegistry } from './tools/registry.js'
+import { toolStart } from './tools/tool-start.js'
 
 const ico = (s) => createElement(s).outerHTML
 const escape = (s) =>
@@ -53,7 +54,8 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     route = '',
     routeParams,
     target,
-    uploading
+    uploading,
+    closeStart
   const activeImages = () => files.filter((item) => item.src && !item.deletedAt)
   // A retry may retain a blend of two sources. Purging either must discard
   // those private pixels, including on results that arrive after the purge.
@@ -211,7 +213,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
           ico(Plus) +
           'Start a graph</button><div id="projectLinks"></div>'
         : training
-          ? nav('train') + nav('style') + '<a href="#workspace?tab=styles">Style library</a><p>LoRAs</p><div id="trainedLinks"></div>'
+          ? nav('train') + nav('style') + '<a href="#workspace?tab=styles">Style library</a><p>Your trained styles</p><div id="trainedLinks"></div>'
           : registry.ids
               .slice(0, 7)
               .map((id) =>
@@ -271,7 +273,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
             btn.onclick = () => openTool('style', { weights: job.url, trigger: job.trigger })
             links.append(btn)
           }
-          if (!links.children.length) links.textContent = 'Finished training runs appear here.'
+          if (!links.children.length) links.textContent = 'Finish training to use a style here.'
         })
         .catch(() => toast('Training history is unavailable.'))
     }
@@ -365,9 +367,10 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
         keep(img.src, file.name, 'upload', undefined, undefined, provenance)
         fn(img.src)
       } catch {
-        toast('Unable to open file.')
+        toast('This image could not open. Try a different PNG, JPEG or WebP.')
       }
     }
+    reader.onerror = () => toast('The picture could not be read. Try a local copy.')
     reader.readAsDataURL(file)
   }
   $('upload').onchange = (e) => {
@@ -492,6 +495,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     }
   }
   function show() {
+    closeStart?.()
     registry.dispose()
     if ($('settings').open) $('settings').close()
     $('auto').checked = false
@@ -523,6 +527,12 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     screen.innerHTML = ''
     $('desk').scrollTop = 0
     menu()
+    closeStart = toolStart({
+      id: route, $, openAsset, toast,
+      onOpen: () => {
+        if (narrow.matches) setSidebar(true)
+      },
+    })
     if (route === 'nodes' && routeParams.get('tab') === 'apps') {
       $('sidebar').querySelector('[data-tool=nodes]').classList.remove('active')
       $('sidebar').querySelector('[data-tool=apps]').classList.add('active')
@@ -548,6 +558,6 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       files = data || []
       if (route !== 'files') refreshFiles()
     })
-    .catch(() => toast('Browser storage unavailable.'))
+    .catch(() => toast('Files could not open. Allow browser storage and reload the studio.'))
   show()
 }

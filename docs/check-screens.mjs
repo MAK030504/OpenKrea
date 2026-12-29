@@ -1,6 +1,6 @@
-// Run after the production build. Read the screen map without overwriting reviewed evidence.
+// Run after the production build. Refresh gallery pictures only on explicit request.
 import { createServer } from 'node:http'
-import { readFileSync, realpathSync, mkdtempSync, statSync, createReadStream } from 'node:fs'
+import { readFileSync, realpathSync, mkdtempSync, statSync, createReadStream, copyFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { extname, join, sep } from 'node:path'
@@ -10,7 +10,10 @@ const root = realpathSync(fileURLToPath(new URL('../dist', import.meta.url)))
 const output = mkdtempSync(join(tmpdir(), 'OpenKrea-screens-'))
 const rows = readFileSync(new URL('local-screen-check.md', import.meta.url), 'utf8')
 const inventory = [...rows.matchAll(/^\| `(#[^`]+|#)` \|/gm)].map((m) => m[1])
-const routes = process.argv.length > 2 ? process.argv.slice(2) : inventory
+const refresh = process.argv.includes('--refresh-guide')
+const requested = process.argv.slice(2).filter(arg => arg !== '--refresh-guide')
+const routes = requested.length ? requested : inventory
+const captures = []
 if (!routes.length || routes.some((route) => !inventory.includes(route)))
   throw Error('Use an exact route from the screen table including its # prefix.')
 const types = {
@@ -80,11 +83,13 @@ try {
           .slice(1)
           .replace(/^\//, '')
           .replace(/[^a-z0-9-]/gi, '-') || 'landing'
+      const picture = label + '-' + width + '.jpg'
       await page.screenshot({
-        path: join(output, label + '-' + width + '.jpg'),
+        path: join(output, picture),
         quality: 85,
         animations: 'disabled',
       })
+      captures.push(picture)
     }
     await page.close()
   }
@@ -94,6 +99,12 @@ try {
   if (issues.length) {
     console.error(issues)
     process.exitCode = 1
+  } else if (refresh) {
+    for (const picture of captures)
+      if (!rows.includes('(screens/preview/' + picture + ')'))
+        throw Error('No gallery entry for ' + picture)
+    for (const picture of captures)
+      copyFileSync(join(output, picture), new URL('screens/preview/' + picture, import.meta.url))
   }
 } finally {
   await browser.close()

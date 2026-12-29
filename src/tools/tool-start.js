@@ -1,0 +1,225 @@
+// The example opens a control in the current tool. Never start a job, send a
+// file, request device access or overwrite a draft from the help button.
+import { photos, teapot } from '../photos.js'
+
+const movie = '.movieWelcome [data-upload], .movieProps [data-replace]'
+const relief = '#depth, #mediaAsset, #composeMedia'
+const speech = '#voiceText, #soundFile, #speech, #composeMedia, .mediaStudio textarea'
+const clipDraft = '.videoComposer textarea, .mediaStudio textarea'
+const paperBoat = 'A folded paper boat turns slowly in a pool of rainwater.'
+const narration = 'The tide has turned. Follow the gulls past the lighthouse.'
+
+// One short introduction, an example, the associated controls, and an
+// optional input. Alternatives account for the landing and editing states.
+export const toolStarts = {
+  image: [
+    'Make a picture from words.',
+    'Describe a scene, then choose a model. Try a red umbrella on a snowy footbridge.',
+    '#description', 'A red umbrella on a snowy footbridge, reflected in a dark canal.',
+  ],
+  video: [
+    'Turn still photos into a video.',
+    'Try three landscapes, change a camera move and preview the sequence.',
+    '#sequenceDemo, #moves, .seqTransport [data-play]',
+  ],
+  enhancer: [
+    'Enlarge and sharpen a photo.',
+    'Use the portrait to compare the original with a sharper, larger copy.',
+    '#uploadPhoto, #compare', photos[12],
+  ],
+  ads: [
+    'Design a product ad.',
+    'Try the teapot picture, write a headline and choose a crop.',
+    '#uploadPhoto, #headline', teapot,
+  ],
+  edit: [
+    'Crop a photo and adjust its colors.',
+    'Choose a square crop, then move Saturation to zero for a black-and-white picture.',
+    '#aspect',
+  ],
+  motion: [
+    'Animate a photo and headline.',
+    'Try an editable title card. Change the words and preview the motion.',
+    '.motionChoices button, #headline',
+  ],
+  realtime: [
+    'Draw and see changes as you go.',
+    'Open an example, choose Select and move one shape. Use Undo to go back.',
+    '#examples',
+  ],
+  nodes: [
+    'Join steps in a reusable workflow.',
+    'Open the blue print and change its filter. Save the result to Files.',
+    '#workflow, #changeInput',
+  ],
+  files: [
+    'Find and organize your work.',
+    'Make a folder named Summer trip, then upload your favorite photos.',
+    '#newFolder',
+  ],
+  retouch: [
+    'Change part of a picture.',
+    'Choose Tint, brush over one area and apply your new color.',
+    '#regionEffect',
+  ],
+  moodboards: [
+    'Group photos and find colors.',
+    'Choose Still water from the starter boards and try Find colors.',
+    '#boardPresets button, #showPresets',
+  ],
+  'ad-studio': [
+    'Save a brand for future ads.',
+    'Name your shop Morning Clay. Choose a logo and change the headline.',
+    '.kitName input[name=brand]', 'Morning Clay',
+  ],
+  apps: [
+    'Run a workflow as a simple form.',
+    'Choose a saved app or a starter. For an image filter, pick a photo and run the app.',
+    '.appLibrary [aria-label="App version"]',
+  ],
+  graph: [
+    'Connect tools on a canvas.',
+    'Try changing the blue print to another filter. Drag from a dot to join two steps.',
+    '.graph-print select, .graphActions input',
+  ],
+  '3d': [
+    'Raise bright areas into a surface.',
+    'Try moving Depth to the left to make bright areas sink into the picture.',
+    relief,
+  ],
+  vectorize: [
+    'Trace an image as scalable shapes.',
+    'Open the example and compare a four-color drawing with smooth curves.',
+    '[data-example], #traceMode',
+  ],
+  audio: [
+    'Record, mix or trim sound.',
+    'Start with a travel voiceover. Choose a voice before generating. The first use may download 124 MB.',
+    speech, narration,
+  ],
+  'video-editor': [
+    'Trim, crop and title your clip.',
+    'Choose a short video. Trim the first second, set the frame to Square and add a title.',
+    movie,
+  ],
+  'video-enhancer': [
+    'Improve the detail in a clip.',
+    'Choose a soft shot. Raise Sharpen a little and compare with the original.',
+    movie,
+  ],
+  lipsync: [
+    'Match a speaker to new audio.',
+    'Try a clear shot of one speaker with a short recording. Get consent first. A paid fal key is required.',
+    '.mediaStudio [name=video], #composeMedia',
+  ],
+  recast: [
+    'Change who appears in a clip.',
+    'Try a presenter against a plain wall with a clear portrait. Get consent first. A paid fal key is required.',
+    '.mediaStudio [name=video], #composeMedia',
+  ],
+  'motion-transfer': [
+    'Copy movement from a video.',
+    'Try a full-length photo and a clip of a slow wave. Get consent first. A paid fal key is required.',
+    '.mediaStudio [name=video], #composeMedia, #mediaUpload',
+  ],
+  film: [
+    'Describe a scene to make a clip.',
+    'Try the paper boat. Local video needs a model on your computer. Paid video needs a fal key.',
+    clipDraft, paperBoat,
+  ],
+  animate: [
+    'Give a still photo movement.',
+    'Try a slow pan on the example. Camera moves work in the browser. Paid animation needs a fal key.',
+    '.motionMoves button, #mediaAsset, #composeMedia',
+  ],
+  speech: [
+    'Read a script aloud in English.',
+    'Try a short travel story. Local voices may download 124 MB. Paid speech needs a fal key.',
+    speech, narration,
+  ],
+  mesh: [
+    'Turn a photo into a 3D object.',
+    'Try one object on a plain background. Preview depth for free. Full reconstruction needs a paid fal key.',
+    relief,
+  ],
+  remove: [
+    'Cut a subject out of a picture.',
+    'Try a photo with a plain background. Remove matching edge colors or use a paid fal key for a complex scene.',
+    '[data-example], [data-edge], #composeMedia, #mediaAsset',
+  ],
+  train: [
+    'Teach a model your visual style.',
+    'Choose several drawings in the same ink style that you own. Prepare them here for free. Training needs a paid fal key.',
+    '#composeMedia, [name=dataset]',
+  ],
+  style: [
+    'Create art in a trained style.',
+    'Choose a finished style from training. Add a scene such as a harbor at sunrise after your trigger word. Requires a paid fal key.',
+    '#composeMedia, .mediaStudio textarea',
+  ],
+  hosts: [
+    'Edit a picture for a desktop app.',
+    'Export a texture as a PNG, crop it here, then bring the edited copy back.',
+    '[data-take-file]',
+  ],
+  'motion-studio': [
+    'Move text and shapes over time.',
+    'Play the title card, change the text, then move the playhead and add a key to set another position.',
+    '.motionTimeline [data-play], .motionStudio [data-play], [data-play]',
+  ],
+  agent: [
+    'Draft an idea with a writing model.',
+    'Try planning a short film in three shots. Choose a writing model before sending.',
+    '#brief', 'Plan three shots of a bicycle crossing a city at sunrise.',
+  ],
+}
+
+export function toolStart({ id, $, openAsset, toast, onOpen }) {
+  const settings = toolStarts[id]
+  if (!settings) return
+  const [line, example, selector, sample] = settings
+  const control = document.createElement('button')
+  control.className = 'toolStart'
+  control.innerHTML = '<span></span><b>Example</b>'
+  control.firstChild.textContent = line
+  control.setAttribute('aria-label', line + ' Show an example')
+  let active = true, stop
+  control.onclick = async () => {
+    onOpen()
+    try {
+      const { showExample } = await import('./first-project.js')
+      if (!active) return
+      const container = id === 'realtime' ? $('live') : $('screens')
+      const field = [...container.querySelectorAll(selector)].find(
+        el => !el.matches(':disabled') && !el.closest('[inert]') && el.getClientRects().length,
+      )
+      if (!field) return toast('Wait for the tool to open or finish the current task, then try again.')
+      let action, label
+      if (sample && field.id === 'uploadPhoto') {
+        label = 'Open example'
+        action = () => openAsset(id, sample)
+      } else if (sample && !field.value && field.matches('textarea, input[type=text], input:not([type])')) {
+        label = 'Use this text'
+        action = () => {
+          if (field.value) return field.focus()
+          field.value = sample
+          field.dispatchEvent(new Event('input', { bubbles: true }))
+          field.focus()
+        }
+      }
+      stop = showExample(field, line, example, label, action)
+    } catch {
+      toast('The example could not open. Reload the studio and try again.')
+    }
+  }
+  const compact = control.cloneNode(true)
+  compact.onclick = control.onclick
+  $('sidebar').querySelector('.brand').after(control)
+  $('rail').append(compact)
+  return () => {
+    active = false
+    stop?.()
+    compact.remove()
+    control.remove()
+  }
+}
