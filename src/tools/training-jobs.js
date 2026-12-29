@@ -1,6 +1,7 @@
 import { getMany, update } from 'idb-keyval'
 import { videoPrompt } from './training-video.js'
-import { downloadResult } from './provider-result.js'
+import { downloadResult, receiptId, resultLink, saveProviderAttachment } from './provider-result.js'
+import { rateLabel } from './hosted-images.js'
 
 // Keep the existing image queue key for the style sidebar. Requests are
 // resumed by provider ID. A status check never repeats a paid submission.
@@ -15,7 +16,7 @@ const storeJob = (job, db) => update(keyFor(job.kind), (items = []) => [
 ], db)
 
 export function trainingJobs(ctx, reopen) {
-  const { $, db, signal, runner, openTool, toast, allFiles, filesReady, storeFiles } = ctx
+  const { $, db, signal, runner, openTool, toast } = ctx
   const list = $('mediaJobs')
   let generation = 0
   const checking = new Set()
@@ -40,42 +41,58 @@ export function trainingJobs(ctx, reopen) {
     }
   }
 
-  async function submit(request, recipe) {
+  // Bind the review, transfers and one submission to the same paired runner.
+  // A change of account during packing must require a fresh confirmation.
+  async function review(kind, summary, seconds) {
+    if (!runner.hostedReady('fal')) {
+      runner.pair('fal')
+      return
+    }
+    const { send, pricing } = runner.mediaSession()
+    const price = pricing ? await send({ kind, action: 'rate' }).catch(() => undefined) : undefined
+    const cost = price ? rateLabel(price, seconds) : 'The exact fee is unknown. Check the current price on fal.'
+    if (signal.aborted || !confirm(summary + '\n\nThis is a paid request. ' + cost)) return
+    return { send, price, cost }
+  }
+
+  async function submit(request, recipe, { send, price, cost }) {
+    signal.throwIfAborted()
     let receipt
     try {
-      receipt = await runner.media({ ...request, action: 'submit', confirmed: true })
+      receipt = await send({ ...request, action: 'submit', confirmed: true, price })
     } catch (error) {
       throw Error(error.message + ' Check your fal jobs before submitting again.')
     }
-    const job = { ...receipt, ...recipe, status: 'Submitted', kind: request.kind, created: Date.now() }
+    const job = { ...recipe, requestId: receiptId(receipt), cost, status: 'Submitted', kind: request.kind, created: Date.now() }
     try {
       await storeJob(job, db)
+      await refresh()
     } catch {
       throw Error('fal accepted job ' + receipt.requestId + '. Save this ID and check fal before retrying.')
     }
-    await refresh()
     return receipt
   }
 
   async function saveResult(job) {
     const clip = job.kind === 'style-video'
-    const file = await downloadResult(clip ? job.kind : 'train', job.url, signal)
-    await filesReady
-    signal.throwIfAborted()
-    const id = crypto.randomUUID()
+    const file = await downloadResult(job.kind, job.url, signal)
     if (clip && !['video/mp4', 'application/octet-stream'].includes(file.type))
       throw Error('Open the provider result to download this video.')
-    const row = {
-      id, blobKey: 'attachment-' + id, kind: 'attachment', title: job.trigger + (clip ? '.mp4' : '.safetensors'),
-      created: Date.now(), size: file.size, mime: clip ? 'video/mp4' : file.type, collection: 'Trained styles',
-      provenance: { origin: 'fal', model: modelName(job), trigger: job.trigger, requestId: job.requestId },
-    }
-    await storeFiles([row, ...allFiles()], [[row.blobKey, file]])
+    await saveProviderAttachment(ctx, file, {
+      title: job.trigger + (clip ? '.mp4' : '.safetensors'),
+      mime: clip ? 'video/mp4' : file.type, collection: 'Trained styles',
+      provenance: {
+        origin: 'fal', model: modelName(job), kind: job.kind, trigger: job.trigger, requestId: job.requestId,
+        version: job.version, steps: job.steps, trainer: job.trainer, styleStrength: job.scale,
+      },
+      ...(clip && { recipe: { draft: job.prompt, model: modelName(job), provider: 'fal', aspect: job.ratio, format: 'mp4' } }),
+    })
     toast('Saved to Files.')
   }
 
   function jobRow(entry, versions) {
     const job = { kind: 'train', ...entry }
+    const cancelling = job.cancelRequested || job.status === 'Cancellation requested'
     const row = document.createElement('div')
     row.className = 'studioPanel trainingVersion'
     const title = document.createElement('h3')
@@ -86,7 +103,7 @@ export function trainingJobs(ctx, reopen) {
     status.textContent = (labels[job.status] || job.status) + position
     const details = document.createElement('details')
     details.innerHTML = '<summary>Job details</summary><output></output>'
-    details.lastChild.textContent = job.status + ' · ' + job.requestId
+    details.lastChild.textContent = [job.status, job.requestId, job.cost].filter(Boolean).join(' · ')
     const actions = document.createElement('div')
     actions.className = 'row'
     row.append(title, status, details, actions)
@@ -98,7 +115,7 @@ export function trainingJobs(ctx, reopen) {
       actions.append(button)
     }
     if (job.version && versions.has(job.version)) action('Edit and retrain', () => reopen(job.version))
-    if (/^https:\/\/(?:[\w-]+\.)*fal\.media\//i.test(job.url)) {
+    if (resultLink(job.kind, job.url)) {
       const link = document.createElement('a')
       link.href = job.url
       link.target = '_blank'
@@ -106,15 +123,12 @@ export function trainingJobs(ctx, reopen) {
       link.textContent = 'Open provider result ↗'
       row.append(link)
       action('Save to Files', () => saveResult(job))
+      action('Refresh link', () => run('status'))
       if (job.kind === 'train') {
         action('Generate with this LoRA', () =>
-          openTool('style', { weights: job.url, trigger: job.trigger, trainer: job.requestId }))
+          openTool('style', { weights: job.url, trigger: job.trigger, styleJob: job.requestId }))
       } else if (job.kind === 'train-video') {
-        const prompt = videoPrompt(job, submit, () => {
-          if (runner.hostedReady('fal')) return true
-          runner.pair('fal')
-          return false
-        }, guard)
+        const prompt = videoPrompt(job, submit, review, guard)
         row.append(prompt)
         action('Generate video with this style', (button) => {
           prompt.hidden = !prompt.hidden
@@ -134,7 +148,6 @@ export function trainingJobs(ctx, reopen) {
       status.textContent += ' · Check this job on fal before training again.'
       return row
     }
-    const cancelling = job.cancelRequested || job.status === 'Cancellation requested'
     if (cancelling && job.status !== 'Cancellation requested') status.textContent += ' · Cancellation requested'
     async function run(command, automatic = false) {
       if (!runner.hostedReady('fal')) return runner.pair('fal')
@@ -147,7 +160,10 @@ export function trainingJobs(ctx, reopen) {
         const result = await runner.media({ action: command, requestId: job.requestId, kind: job.kind },
           command === 'status' ? signal : undefined)
         if (automatic && job.status === result.status && job.position === result.position && !result.url) return
-        const next = { ...job, ...result, position: result.position, cancelRequested: cancelling || command === 'cancel' }
+        const next = {
+          ...job, ...result, url: result.url, position: result.position,
+          cancelRequested: cancelling || command === 'cancel',
+        }
         await storeJob(next, db)
         if (signal.aborted || !row.isConnected) return
         // Updating only this job keeps another job's clip prompt and preview intact.
@@ -180,5 +196,5 @@ export function trainingJobs(ctx, reopen) {
     list.replaceChildren(...jobs.map((entry) => jobRow(entry, versions)))
     if (!jobs.length) list.textContent = 'Submitted jobs will appear here. Reopen a saved set to train again.'
   }
-  return { refresh, submit }
+  return { refresh, review, submit }
 }

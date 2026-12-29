@@ -1,5 +1,6 @@
 import { rateLabel } from './hosted-images.js'
 import { providerHistory } from './provider-history.js'
+import { receiptId } from './provider-result.js'
 
 // Share provider polling, cancellation, validated downloads and local copies
 // with the rest of the media tools. Only the review varies between editors.
@@ -16,6 +17,7 @@ export function directedJobs(ctx, list, transfer) {
       try {
         const rate = await send({ kind: body.kind, action: 'rate' })
         price = rateLabel(rate, seconds)
+        if (body.kind === 'style') body.price = rate
       } catch { /* Rates are unavailable for some models. */ }
     }
     if (signal.aborted || !confirm('Send to fal using your account? This is a paid request.\n\n' +
@@ -24,9 +26,8 @@ export function directedJobs(ctx, list, transfer) {
     signal.throwIfAborted()
     const result = await send({ ...body, action: 'submit', confirmed: true })
       .catch(e => { throw Error(e.message + ' Check your fal queue before retrying.') })
-    if (!/^[\w-]{1,128}$/.test(result.requestId))
-      throw Error('No job number came back. Check fal before resubmitting.')
-    const job = { ...details, kind: body.kind, requestId: result.requestId, status: 'Submitted', startedAt: Date.now() }
+    const job = { ...details, kind: body.kind, requestId: receiptId(result), status: 'Submitted', startedAt: Date.now() }
+    if (body.kind === 'style') job.review = price
     await remember(job)
     return job.requestId
   }

@@ -17,6 +17,7 @@ import { del, get, set } from 'idb-keyval'
 import { concepts, categories } from './discover.js'
 import { photos, teapot } from '../photos.js'
 import { providerHistory } from './provider-history.js'
+import { receiptId } from './provider-result.js'
 import { rateLabel } from './hosted-images.js'
 import { transferFields, bindTransfer } from './video-transfer.js'
 import { mountPaidDirection } from './video-direction.js'
@@ -235,7 +236,7 @@ export function media(ctx) {
           request.price = await session.send({ action: 'rate', kind: id })
           rate = priceForReview(request.price, characters)
         }
-        review = model + ' · ' + settings + '\n' + rate
+        review = settings + '\n' + rate
       }
       if (
         signal.aborted ||
@@ -258,10 +259,12 @@ export function media(ctx) {
         return
       sending = true
       const job = await (session ? session.send : runner.media)({ ...request, confirmed: true })
-      toast('Submitted · ' + job.requestId)
+      sending = false
+      const requestId = receiptId(job)
+      toast('Submitted · ' + requestId)
       await remember({
-        ...job, status: 'Submitted', startedAt: Date.now(),
-        ...(review && { review }),
+        requestId, status: 'Submitted', startedAt: Date.now(),
+        ...(review && { model, review }),
         ...(face && { keepSound: request.keepSound }),
         ...(direction && { direction: direction.snapshot() }),
       })

@@ -66,20 +66,31 @@ async function playable(file, tag, signal) {
   }
 }
 
+const reviewed = new Set(['speech', 'mesh', 'remove', 'train', 'train-video', 'style', 'style-video'])
+export function receiptId(receipt) {
+  if (typeof receipt?.requestId !== 'string' || !/^[\w-]{1,128}$/.test(receipt.requestId))
+    throw Error('No job number came back. Check fal before submitting again.')
+  return receipt.requestId
+}
+
+export function resultLink(kind, url) {
+  return typeof url === 'string' && (reviewed.has(kind)
+    ? /^https:\/\/(?:[\w-]+\.)*fal\.media\/[^\s]+$/i.test(url)
+    : /^https:\/\//i.test(url))
+}
+
 export async function downloadResult(kind, url, signal) {
-  const reviewed = ['speech', 'mesh', 'remove'].includes(kind)
-  if (new URL(url).protocol !== 'https:' || (reviewed && !/^https:\/\/(?:[\w-]+\.)*fal\.media\//i.test(url)))
-    throw Error('Ask fal for a secure result link.')
+  if (!resultLink(kind, url)) throw Error('Ask fal for a secure result link.')
   const response = await fetch(url, {
     credentials: 'omit', referrerPolicy: 'no-referrer',
-    ...(reviewed && { redirect: 'error' }),
+    ...(reviewed.has(kind) && { redirect: 'error' }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(240000)]),
   })
   if (!response.ok) throw Error('The download link may have expired.')
   const file = await response.blob()
   signal.throwIfAborted()
   if (!file.size) throw Error('The downloaded file is empty.')
-  if (kind === 'train') await inspectWeights(file)
+  if (kind === 'train' || kind === 'train-video') await inspectWeights(file)
   else if (kind === 'mesh') {
     await inspectMesh(file)
     return file.slice(0, file.size, 'model/gltf-binary')
@@ -95,6 +106,17 @@ export async function downloadResult(kind, url, signal) {
     }
   } else await playable(file, kind === 'speech' ? 'audio' : 'video', signal)
   return file
+}
+
+export async function saveProviderAttachment(ctx, file, metadata) {
+  await ctx.filesReady
+  ctx.signal.throwIfAborted()
+  const id = crypto.randomUUID()
+  const row = {
+    id, blobKey: 'attachment-' + id, kind: 'attachment', created: Date.now(), size: file.size,
+    mime: file.type, ...metadata,
+  }
+  await ctx.storeFiles([row, ...ctx.allFiles()], [[row.blobKey, file]])
 }
 
 export function resultName(kind, blob) {

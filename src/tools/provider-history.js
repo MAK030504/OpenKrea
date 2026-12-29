@@ -1,6 +1,5 @@
 import { get, update } from 'idb-keyval'
-import { saveRecording } from './audio-files.js'
-import { downloadResult, resultName } from './provider-result.js'
+import { downloadResult, resultLink, resultName, saveProviderAttachment } from './provider-result.js'
 
 const finished = new Set(['CANCELED', 'CANCELLED', 'FAILED', 'EXPIRED'])
 const labels = {
@@ -131,7 +130,10 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL, list })
             if (entry.recipe) item.recipe = entry.recipe
             if (entry.generationContext) item.generationContext = entry.generationContext
             await ctx.storeFiles([item, ...ctx.allFiles()])
-          } else await saveRecording(ctx, blob, name)
+          } else await saveProviderAttachment(ctx, blob, {
+            title: name,
+            provenance: { origin: 'fal', kind: id, model: entry.model || heading, requestId: entry.requestId },
+          })
           if (!signal.aborted) go('files')
         } catch {
           toast('Files could not save this result. Download it instead.')
@@ -185,10 +187,7 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL, list })
       link.rel = 'noreferrer'
       link.textContent = 'Open provider result ↗'
       controls.append(link)
-      if (id === 'train') {
-        controls.append(button('Generate with this LoRA', () =>
-          openTool('style', { weights: entry.url, trigger: entry.trigger })))
-      } else if (id !== 'mesh') {
+      if (id !== 'mesh') {
         const preview = document.createElement(clip ? 'video' : id === 'speech' ? 'audio' : 'img')
         if (preview.tagName === 'IMG') preview.alt = heading
         else {
@@ -221,10 +220,11 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL, list })
         return
       }
       controls.append(button('Check status', () => check('status')))
-      if (entry.status !== 'Cancellation requested')
+      if (!entry.cancelRequested && entry.status !== 'Cancellation requested')
         controls.append(button('Request cancellation', () => check('cancel')))
-      note.textContent = runner.hostedReady('fal')
-        ? 'Status updates while this page is open.' : 'Connect fal to check this request.'
+      note.textContent = !runner.hostedReady('fal') ? 'Connect fal to check this request.'
+        : entry.cancelRequested ? 'Cancellation requested. Waiting for fal to confirm.'
+        : 'Status updates while this page is open.'
       schedule()
     }
     async function check(action) {
@@ -238,7 +238,10 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL, list })
         const changes = await runner.media({ kind: entry.kind || id, requestId: entry.requestId, action },
           action === 'status' ? signal : undefined)
         try {
-          await persist({ ...changes, url: changes.url })
+          await persist({
+            ...changes, url: changes.url,
+            cancelRequested: entry.cancelRequested || entry.status === 'Cancellation requested' || action === 'cancel',
+          })
         } catch {
           toast('Could not save the latest status. Keep this fal request ID. ' + entry.requestId)
         }
@@ -248,9 +251,9 @@ export function providerHistory(ctx, { clip, transfer, heading, dataURL, list })
       } finally {
         busy = controls.inert = false
       }
-      if (!signal.aborted) entry.url ? result() : pending()
+      if (!signal.aborted) resultLink(id, entry.url) ? result() : pending()
     }
-    if (entry.url) result()
+    if (resultLink(id, entry.url)) result()
     else pending()
   }
   const ready = get(key, db).then((items = []) => {

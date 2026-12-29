@@ -22,9 +22,9 @@ export async function checkClip(file, signal) {
 
 // Separate the transfer from the billable submission so stopping an upload
 // never queues a training job. Only acknowledged bytes enter the display.
-export async function uploadClips({ runner, dataURL }, blob, signal, say) {
+export async function uploadClips({ runner, dataURL, sendMedia = runner.media }, blob, signal, say) {
   let upload, timer
-  const send = (action, extra) => runner.media({
+  const send = (action, extra) => sendMedia({
     kind: 'train-video', action, upload, confirmed: true, rights: true, ...extra,
   })
   const discard = () => {
@@ -73,7 +73,7 @@ export async function uploadClips({ runner, dataURL }, blob, signal, say) {
   }
 }
 
-export function videoPrompt(job, submit, connected, guard) {
+export function videoPrompt(job, submit, review, guard) {
   const panel = document.createElement('div')
   panel.hidden = true
   panel.className = 'trainingVideoPrompt'
@@ -82,12 +82,12 @@ export function videoPrompt(job, submit, connected, guard) {
     <label>Style strength<input type="number" min="0.1" max="2" step="0.1" value="1" required></label>
     <label>Shape<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
     <label>Length<select name="frames"><option value="73">3 seconds</option><option value="121" selected>5 seconds</option><option value="193">8 seconds</option></select></label>
-    <small>Uses your paid fal account for one silent video. The trigger is added to your prompt.</small>
+    <small>Uses your paid fal account for one silent video. The trigger is added to your prompt.
+      <a href="https://fal.ai/models/fal-ai/ltx-2.3-22b/text-to-video/lora" target="_blank" rel="noreferrer">Check the current price on fal ↗</a></small>
     <button class="primary" type="button">Review paid video →</button>`
   const find = (selector) => panel.querySelector(selector)
   find('[name=ratio]').value = job.ratio || '16:9'
   find('button').onclick = guard(async () => {
-    if (!connected()) return
     const text = find('textarea').value.trim()
     if (!text || !find('input').checkValidity()) throw Error('Describe the clip and choose a strength from 0.1 to 2.')
     const prompt = job.trigger + ', ' + text
@@ -95,10 +95,13 @@ export function videoPrompt(job, submit, connected, guard) {
     const scale = +find('input').value
     const frames = +find('[name=frames]').value
     const trainer = job.requestId
-    if (!confirm('Send “' + prompt + '” to fal with your trained LTX 2.3 style at strength ' + scale +
-        ' for a ' + ratio + ' video of ' + (frames - 1) / 24 + ' seconds? This is one paid request. Check fal for the current cost.')) return
+    const seconds = (frames - 1) / 24
     const request = { trainer, ratio, scale, frames, prompt }
-    await submit({ ...request, kind: 'style-video' }, { ...request, title: job.title, trigger: job.trigger })
+    const approval = await review('style-video', 'Send “' + prompt +
+      '” to fal with your trained LTX 2.3 style at strength ' + scale +
+      ' for a ' + ratio + ' video of ' + seconds + ' seconds?', seconds)
+    if (!approval) return
+    await submit({ ...request, kind: 'style-video' }, { ...request, title: job.title, trigger: job.trigger }, approval)
   })
   return panel
 }

@@ -252,9 +252,14 @@ export function training(ctx) {
       ' · rank ' + project.rank + ' · learning rate ' + project.learningRate : 'FLUX'
     const count = project.items.filter(item => item.caption.trim()).length
     const notes = count ? ', ' + count + (count === 1 ? ' caption' : ' captions') : ''
-    if (!confirm('Send ' + project.items.length + format + notes + ' and trigger “' + trigger +
-        '” to fal for ' + steps + ' training steps with ' + details +
-        '? This is a paid request. Check fal for the current cost.')) return
+    status.textContent = 'Preparing your review…'
+    const approval = await jobs.review(clips ? 'train-video' : 'train',
+      'Send ' + project.items.length + format + notes + ' and trigger “' + trigger +
+      '” to fal for ' + steps + ' training steps with ' + details + '?')
+    if (!approval) {
+      status.textContent = 'Cancelled before sending.'
+      return
+    }
     field('rights').checked = false
     const version = await saveVersion(project)
     signal.throwIfAborted()
@@ -272,7 +277,8 @@ export function training(ctx) {
       let upload
       try {
         const { blob } = await pack(project, false, transfer)
-        upload = await uploadClips(ctx, blob, transfer, (step) => status.textContent = step)
+        upload = await uploadClips({ dataURL, sendMedia: approval.send }, blob, transfer,
+          (step) => status.textContent = step)
       } finally {
         stop.hidden = true
         stop.onclick = null
@@ -282,14 +288,14 @@ export function training(ctx) {
       const { ratio, rank, learningRate, resolution } = project
       receipt = await jobs.submit({
         kind: 'train-video', upload, trigger, steps, rights: true, ratio, rank, learningRate, resolution,
-      }, { version, title, trigger, steps, ratio })
+      }, { version, title, trigger, steps, ratio }, approval)
     } else {
       const { blob, captions } = await pack(project, false)
       const source = await dataURL(blob)
       signal.throwIfAborted()
       status.textContent = 'Sending this set to fal…'
       receipt = await jobs.submit({ kind: 'train', source, captions, trigger, steps, rights: true },
-        { version, title, trigger, steps })
+        { version, title, trigger, steps }, approval)
     }
     status.textContent = 'Submitted · ' + receipt.requestId
   })

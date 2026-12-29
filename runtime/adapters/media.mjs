@@ -1,4 +1,4 @@
-import { trainingTransfer, videoTraining, resultUrl } from './training.mjs'
+import { trainingTransfer, videoTraining, resultUrl, trainVideo, renderVideo } from './training.mjs'
 import { styleSettings } from './direct-controls.mjs'
 import { graphRate, graphQueue, oneSubmission } from './graph-fal.mjs'
 import { runContinuation, continuationEndpoints } from './continuation.mjs'
@@ -19,8 +19,12 @@ export const endpoints = {
 }
 
 const reviewed = new Set(['mesh', 'remove', 'speech'])
+const styleRates = new Map([
+  ['train', endpoints.train], ['style', endpoints.style],
+  ['train-video', trainVideo], ['style-video', renderVideo],
+])
 async function mediaRate(kind, key) {
-  const endpoint = endpoints[kind]
+  const endpoint = styleRates.get(kind) || endpoints[kind]
   try {
     return await graphRate(endpoint, key)
   } catch (error) {
@@ -171,13 +175,15 @@ export async function runMedia(request, client) {
 export default {
   id: 'media',
   contract: 'fal-media/1',
-  version: '1.2.0',
+  version: '1.3.0',
   pricing: true,
   async run(input, env) {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
-    if (input.workflow !== true && reviewed.has(input.kind)) {
+    if (input.workflow !== true && (reviewed.has(input.kind) || styleRates.has(input.kind))) {
       if (input.action === 'rate') return mediaRate(input.kind, env.FAL_KEY)
-      if (input.action === 'submit') {
+      // Some trainers do not publish a fixed rate. If a rate was shown,
+      // recheck it after packing/uploading and before the billable call.
+      if (input.action === 'submit' && (reviewed.has(input.kind) || input.price !== undefined)) {
         if (input.confirmed !== true || !input.price)
           throw Error('Review the fal rate and confirm this paid request first.')
         const live = await mediaRate(input.kind, env.FAL_KEY)
@@ -189,7 +195,7 @@ export default {
     const client = createFalClient({ credentials: env.FAL_KEY, fetch: trainingTransfer(input, oneSubmission()), retry: { maxRetries: 0 } })
     if (input.kind === 'references' || input.kind === 'layout')
       return (await import('./image-references.mjs')).runReferences(input, client, env)
-    if (input.action === 'rate' && (input.kind === 'style' || Object.hasOwn(transferEndpoints, input.kind)))
+    if (input.action === 'rate' && Object.hasOwn(transferEndpoints, input.kind))
       return graphRate(endpoints[input.kind], env.FAL_KEY)
     if (input.workflow === true) return graphQueue(client)(input, env)
     return runMedia(input, client)
