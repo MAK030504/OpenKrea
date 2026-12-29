@@ -10,6 +10,7 @@ import {
   releaseKey,
 } from './pipeline.js'
 import { photos } from '../photos.js'
+import { render } from '../art.js'
 
 const templates = [
   ['Cool blue print', 'print', 'Cyanotype', 12],
@@ -100,23 +101,96 @@ templates.push(
     ]),
   },
 )
+// Examples open the actual pictured source, independent of the user's canvas.
+async function loadExample(row, preview, signal) {
+  const photo = new Image()
+  photo.src = photos[row.photo]
+  await photo.decode()
+  if (signal.aborted || !preview.isConnected) return
+  const side = Math.min(photo.naturalWidth, photo.naturalHeight)
+  const crop = document.createElement('canvas')
+  crop.width = crop.height = 1024
+  crop
+    .getContext('2d')
+    .drawImage(
+      photo,
+      (photo.naturalWidth - side) / 2,
+      (photo.naturalHeight - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      1024,
+      1024,
+    )
+  const output = document.createElement('canvas')
+  output.width = output.height = 240
+  render(crop, output, row.entries[1].value, 0.82)
+  preview.src = output.toDataURL()
+  return {
+    ...row,
+    entries: row.entries.map((entry) =>
+      entry.type === 'input' ? { ...entry, image: crop.toDataURL() } : entry,
+    ),
+  }
+}
+
 export async function projectTabs(ctx, host) {
-  const { db, signal, openTool, go, toast } = ctx
-  const [projects = [], apps = []] = await Promise.all([get(projectsKey, db), get(releaseKey, db)])
+  const { db, signal, openTool, go, params } = ctx
+  const names = ['Projects', 'Apps', 'Examples', 'Templates']
+  const selected = names.find((name) => name.toLowerCase() === params.get('tab')) || 'Projects'
+  host.innerHTML = `<div class="nodeTabs" role="group" aria-label="Workflow library"></div>
+    <div class="nodeSearch">
+      <input type="search" aria-label="Search ${selected.toLowerCase()}" placeholder="Search ${selected.toLowerCase()}">
+      <div role="status"></div>
+    </div>
+    <div class="nodeTiles"></div>`
+  const tabs = host.querySelector('.nodeTabs')
+  const search = host.querySelector('input')
+  const status = host.querySelector('[role=status]')
+  const grid = host.querySelector('.nodeTiles')
+  for (const name of names) {
+    const tab = document.createElement('button')
+    tab.textContent = name
+    tab.setAttribute('aria-pressed', name === selected)
+    tab.onclick = () => go('nodes?tab=' + name.toLowerCase())
+    tabs.append(tab)
+  }
+  const projects = selected === 'Projects'
+  const apps = selected === 'Apps'
+  const rows =
+    projects || apps
+      ? (await get(projects ? projectsKey : releaseKey, db)) || []
+      : selected === 'Examples'
+        ? templates.slice(2, 4)
+        : templates
   if (signal.aborted || !host.isConnected) return
-  host.innerHTML =
-    '<div class="nodeTabs"><button>Projects</button><button>Apps</button><button>Examples</button><button>Templates</button></div><div class="nodeTiles"></div>'
-  const tabs = host.querySelectorAll('button'),
-    grid = host.lastElementChild
-  function display(i) {
-    tabs.forEach((b, k) => b.setAttribute('aria-pressed', k === i))
+  function display() {
+    const term = search.value.trim().toLowerCase()
     grid.replaceChildren()
-    const rows = [projects, apps, templates.slice(2, 4), templates][i]
-    if (!rows.length)
-      grid.textContent = i
-        ? 'Save a graph as an app to reuse it with new inputs.'
-        : 'Your saved freeform graphs will appear here.'
-    for (const row of rows) {
+    const filtered = rows.filter((row) => row.name.toLowerCase().includes(term))
+    status.textContent =
+      filtered.length === 0 && term
+        ? 'No matches'
+        : rows.length
+          ? filtered.length + ' of ' + rows.length
+          : projects
+            ? 'No saved projects yet'
+            : 'Save a graph as an app to reuse it'
+    function action(label, route, id) {
+      const tile = document.createElement('button')
+      tile.className = 'newWorkflowTile'
+      tile.textContent = label
+      if (id) tile.id = id
+      tile.onclick = () => go(route)
+      grid.append(tile)
+    }
+    if (!term && projects) {
+      action('+ New graph', 'graph', 'freeform')
+      action('Quick filters', 'nodes?tab=filters', 'quickFilters')
+    }
+    if (apps) action('Open app library →', 'apps')
+    for (const row of filtered) {
       const el = document.createElement('button')
       el.innerHTML = '<img alt=""><b></b><small></small>'
       el.querySelector('img').src =
@@ -128,19 +202,28 @@ export async function projectTabs(ctx, host) {
         (row.version ? ' · v' + row.version : '') +
         (row.entries.some((n) => modules[n.type].local) ? ' · ComfyUI' : '') +
         (row.entries.some((n) => modules[n.type].hosted) ? ' · Paid images' : '')
-      el.onclick = () => (i === 1 ? openTool('apps', row) : openTool('graph', row))
+      el.onclick = () => (apps ? openTool('apps', row) : openTool('graph', row))
       grid.append(el)
-    }
-    if (i === 0 || i === 1) {
-      const add = document.createElement('button')
-      add.textContent = i ? 'Open app library →' : '+ New graph'
-      add.onclick = () => go(i ? 'apps' : 'graph')
-      grid.append(add)
+      if (selected === 'Examples') {
+        el.disabled = true
+        loadExample(row, el.querySelector('img'), signal)
+          .then((example) => {
+            if (!example) return
+            el.onclick = () => openTool('graph', example)
+            el.disabled = false
+          })
+          .catch(() => {
+            el.querySelector('small').textContent = 'Example unavailable'
+          })
+      }
     }
   }
-  tabs.forEach((b, i) => (b.onclick = () => display(i)))
-  display(0)
+  search.oninput = display
+  display()
+  if (params.has('tab') && matchMedia('(max-width:800px)').matches)
+    tabs.scrollIntoView({ block: 'start' })
 }
+
 export async function apps(ctx) {
   const {
     db,

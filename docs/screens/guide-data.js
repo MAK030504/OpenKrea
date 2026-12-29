@@ -55,6 +55,30 @@ globalThis.screenGuide = [
   ],
   [
     "OpenKrea",
+    "#nodes?tab=apps",
+    "preview/nodes-tab-apps-1440.jpg",
+    "preview/nodes-tab-apps-390.jpg"
+  ],
+  [
+    "OpenKrea",
+    "#nodes?tab=examples",
+    "preview/nodes-tab-examples-1440.jpg",
+    "preview/nodes-tab-examples-390.jpg"
+  ],
+  [
+    "OpenKrea",
+    "#nodes?tab=templates",
+    "preview/nodes-tab-templates-1440.jpg",
+    "preview/nodes-tab-templates-390.jpg"
+  ],
+  [
+    "OpenKrea",
+    "#nodes?tab=filters",
+    "preview/nodes-tab-filters-1440.jpg",
+    "preview/nodes-tab-filters-390.jpg"
+  ],
+  [
+    "OpenKrea",
     "#files",
     "preview/files-1440.jpg",
     "preview/files-390.jpg"

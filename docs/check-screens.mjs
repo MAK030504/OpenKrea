@@ -47,17 +47,21 @@ const browser = await chromium.launch({ channel: process.env.SCREEN_BROWSER || '
 try {
   await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
   const base = 'http://127.0.0.1:' + server.address().port + prefix
-  const page = await browser.newPage({ deviceScaleFactor: 0.72 })
   const issues = []
-  let current
-  page.on('pageerror', (e) => issues.push([current, e.message]))
-  for (const route of routes) {
-    current = route
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
-      if (width === 1440) await page.goto(base + route, { waitUntil: 'domcontentloaded' })
-      await page.waitForTimeout(width === 1440 ? 360 : 160)
-
+  // Navigate at the target width so phone-specific initial layouts and tab links run.
+  async function inspect(width) {
+    const page = await browser.newPage({
+      viewport: { width, height: width === 1440 ? 900 : 844 },
+      deviceScaleFactor: 0.72,
+      isMobile: width === 390,
+      hasTouch: width === 390,
+    })
+    let current
+    page.on('pageerror', (e) => issues.push([current, width, e.message]))
+    for (const route of routes) {
+      current = route
+      await page.goto(base + route, { waitUntil: 'domcontentloaded' })
+      await page.waitForTimeout(360)
       await page.evaluate(() => {
         window.scrollTo(0, 0)
         return document.fonts.ready
@@ -81,6 +85,7 @@ try {
       })
     }
   }
+  await Promise.all([inspect(1440), inspect(390)])
   console.log(routes.length + ' routes at 1440 and 390 pixels. Captures in ' + output)
   if (issues.length) {
     console.error(issues)

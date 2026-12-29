@@ -3,6 +3,12 @@ import { option } from './controls.js'
 import { hostedImages, hostedLabel } from './hosted-images.js'
 import { liveFrame } from './live-frame.js'
 
+export const starterGraph = [
+  { type: 'input', id: 1, x: 35, y: 150, parents: [] },
+  { type: 'print', id: 2, x: 310, y: 150, parents: [[1]], value: 'Cyanotype' },
+  { type: 'output', id: 3, x: 585, y: 150, parents: [[2]] },
+]
+
 const promptInput = `<label>Prompt<textarea aria-label="Prompt" maxlength="1200" rows="3" placeholder="Describe the image"></textarea></label>`
 const promptFields =
   promptInput +

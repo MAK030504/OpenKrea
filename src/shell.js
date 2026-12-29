@@ -48,6 +48,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     screen = $('screens')
   let files = [],
     route = '',
+    routeParams,
     target,
     uploading
   const write = () =>
@@ -160,7 +161,9 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       '</button></div>' +
       (nodes
         ? link('nodes', badge('nodes') + 'Overview') +
-          link('apps', badge('apps') + 'Apps') +
+          '<a href="#nodes?tab=apps" data-tool="apps">' +
+          badge('apps') +
+          'Apps</a>' +
           '<p>Projects</p><button id="newNode">' +
           ico(Plus) +
           'New project</button><div id="projectLinks"></div>'
@@ -381,6 +384,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
       $,
       src,
       routeData: target?.routeData,
+      params: routeParams,
       openTool,
       sourceVideo: target?.video,
       openVideo: (video) => {
@@ -423,7 +427,8 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
   function show() {
     registry.dispose()
     $('auto').checked = false
-    const requested = location.hash.slice(1).replace(/^\//, '')
+    const [requested, query] = location.hash.slice(1).replace(/^\//, '').split('?')
+    routeParams = new URLSearchParams(query)
     const aliases = new Map([
       ['apps/edit/image-to-image', 'image'],
       ['apps/edit/remove-object', 'retouch'],
@@ -448,6 +453,10 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     screen.innerHTML = ''
     $('desk').scrollTop = 0
     menu()
+    if (route === 'nodes' && routeParams.get('tab') === 'apps') {
+      $('sidebar').querySelector('[data-tool=nodes]').classList.remove('active')
+      $('sidebar').querySelector('[data-tool=apps]').classList.add('active')
+    }
     $('sidebar').querySelector('a.active')?.scrollIntoView({ block: 'nearest' })
     mount(target?.id === route ? target.src : undefined)
     target = null

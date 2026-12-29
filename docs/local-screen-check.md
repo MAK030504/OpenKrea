@@ -1,8 +1,8 @@
 # Static build screen check
 
-29 December 2026 · 30 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+29 December 2026 · 34 screen states across 30 tools · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
-Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
+Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The 390 px profile uses mobile layout and touch emulation. Each profile opens the page at its target width, so a phone link to a Nodes tab displays the selected collection. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
 
 ## Search the screenshots
 
@@ -12,7 +12,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-90 checks passed across 58 browser cases, 19 runner tests, ten module tests and three notebook checks. Seven [hosted workflow cases](../tests/hosted-nodes.spec.js) used simulated runner responses to check payment review, caching, app reuse and recovery. Live camera and screen inputs used synthetic media. Real GPU speed remains unmeasured. [See evidence and remaining differences](browser-review.md).
+95 checks passed across 63 browser cases, 19 runner tests, ten module tests and three notebook checks. Five [navigation cases](../tests/node-navigation.spec.js) checked both editors, history, project search, example sources and Agent templates. Seven [hosted workflow cases](../tests/hosted-nodes.spec.js) used simulated runner responses to check payment review, caching, app reuse and recovery. Live camera and screen inputs used synthetic media. Real GPU speed remains unmeasured. [See evidence and remaining differences](browser-review.md).
 
 ### Hardware recommendation
 
@@ -40,6 +40,10 @@ node docs/check-screens.mjs '#realtime'
 | `#motion` | [1440](screens/preview/motion-1440.jpg) | [390](screens/preview/motion-390.jpg) | Rendered |
 | `#realtime` | [1440](screens/preview/realtime-1440.jpg) | [390](screens/preview/realtime-390.jpg) | Rendered |
 | `#nodes` | [1440](screens/preview/nodes-1440.jpg) | [390](screens/preview/nodes-390.jpg) | Rendered |
+| `#nodes?tab=apps` | [1440](screens/preview/nodes-tab-apps-1440.jpg) | [390](screens/preview/nodes-tab-apps-390.jpg) | Rendered |
+| `#nodes?tab=examples` | [1440](screens/preview/nodes-tab-examples-1440.jpg) | [390](screens/preview/nodes-tab-examples-390.jpg) | Rendered |
+| `#nodes?tab=templates` | [1440](screens/preview/nodes-tab-templates-1440.jpg) | [390](screens/preview/nodes-tab-templates-390.jpg) | Rendered |
+| `#nodes?tab=filters` | [1440](screens/preview/nodes-tab-filters-1440.jpg) | [390](screens/preview/nodes-tab-filters-390.jpg) | Rendered |
 | `#files` | [1440](screens/preview/files-1440.jpg) | [390](screens/preview/files-390.jpg) | Rendered |
 | `#retouch` | [1440](screens/preview/retouch-1440.jpg) | [390](screens/preview/retouch-390.jpg) | Rendered |
 | `#moodboards` | [1440](screens/preview/moodboards-1440.jpg) | [390](screens/preview/moodboards-390.jpg) | Rendered |

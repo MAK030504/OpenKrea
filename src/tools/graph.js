@@ -1,6 +1,7 @@
 import Drawflow from 'drawflow'
 import { get, set, update } from 'idb-keyval'
 import {
+  starterGraph,
   modules,
   promptControls,
   readPrompt,
@@ -13,11 +14,6 @@ import {
 export { order } from './pipeline.js'
 import './graph.css'
 
-const initial = [
-  { type: 'input', id: 1, x: 35, y: 150, parents: [] },
-  { type: 'print', id: 2, x: 310, y: 150, parents: [[1]], value: 'Cyanotype' },
-  { type: 'output', id: 3, x: 585, y: 150, parents: [[2]] },
-]
 export async function graph({
   screen,
   runner,
@@ -313,7 +309,7 @@ export async function graph({
   }
   load.onclick = () => restore()
   if (routeData) await restore(routeData)
-  else open(initial)
+  else open(starterGraph)
   if (signal.aborted) return
   const observer = new ResizeObserver(() => fit.click())
   observer.observe(mount)

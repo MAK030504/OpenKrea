@@ -950,7 +950,6 @@ nav a,
   font-size: 12px;
 }
 #freeform {
-  margin-top: 12px;
   color: #9fc7ff;
 }
 #waves {
@@ -2334,4 +2333,168 @@ body[data-tool='enhancer'] .properties {
 }
 .appInputs .localPrompt label {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* The overview previews the same three outputs as a new graph. */
+.projectLanding .banner {
+  background:
+    radial-gradient(#ccd0d6 1px, transparent 1px) 0 0/16px 16px,
+    #e1e4e9;
+  isolation: isolate;
+  overflow: hidden;
+}
+.projectLanding .banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, #080a0ef5, #080a0eb0 30%, transparent 75%),
+    linear-gradient(62deg, #090b0eee, transparent 77%);
+  z-index: -1;
+}
+.nodeDemo {
+  width: min(93%, 920px);
+  right: -1.5%;
+  top: 45%;
+  position: absolute;
+  z-index: -2;
+  transform: translateY(-50%) perspective(1350px) rotateX(24deg) rotateZ(-13deg);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  color: #272934;
+}
+.nodeDemo figure {
+  width: 26%;
+  border-radius: 17px;
+  margin: 0;
+  position: relative;
+  background: #fff;
+  box-shadow: 0 8px 27px #152b4530;
+  padding: 1.6%;
+  font-size: clamp(10px, 1.15vw, 16px);
+}
+.nodeDemo figure + figure::before {
+  content: '';
+  position: absolute;
+  height: 3px;
+  width: 42.31%;
+  right: 100%;
+  top: 50%;
+  background: #2173ff;
+}
+.nodeDemo canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  display: block;
+  margin: 9% 0;
+  border-radius: 9px;
+}
+.nodeDemo figure + figure::after,
+.nodeDemo figure:not(:last-child) b::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 6%;
+  aspect-ratio: 1;
+  background: #2173ff;
+  border: 2px solid white;
+  border-radius: 100%;
+  transform: translate(-50%, -50%);
+}
+.nodeDemo figure:not(:last-child) b::after {
+  left: 100%;
+}
+.nodeDemo figcaption {
+  background: #eeeef2;
+  border-radius: 7px;
+  padding: 4% 6%;
+  font-size: 0.85em;
+}
+.projectLanding .banner #workflow {
+  min-height: 40px;
+}
+.projectLanding .banner h1 {
+  font-weight: 480;
+}
+.projectLanding .library {
+  padding-inline: 40px;
+}
+.nodeSearch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+  font-size: 13px;
+  color: #aaa;
+}
+.nodeSearch input {
+  min-width: 0;
+  width: min(100%, 260px);
+  padding: 9px 15px;
+  border-radius: 20px;
+  background: #1b1b1b;
+}
+.nodeTiles .newWorkflowTile {
+  text-align: center;
+  border: 1px dashed #424242;
+  border-radius: 14px;
+  background: #171717;
+}
+.nodeTiles .newWorkflowTile:hover {
+  background: #232323;
+  border-color: #7d7d7d;
+}
+@media (max-width: 800px) {
+  body[data-tool='nodes'] .projectLanding .banner {
+    height: 490px;
+    padding: 19px;
+  }
+  .projectLanding .library {
+    padding-inline: 0;
+  }
+  .nodeDemo {
+    top: 23%;
+    right: -16%;
+    width: 132%;
+    transform: translateY(-50%) rotateZ(-12deg);
+  }
+  .nodeDemo figure {
+    border-radius: 10px;
+  }
+  .nodeDemo canvas {
+    border-radius: 5px;
+  }
+  .projectLanding .banner::after {
+    background: linear-gradient(0deg, #080a0efa, #080a0edb 37%, #080a0e16 86%);
+  }
+  .nodeSearch input {
+    flex: 1;
+  }
+}
+
+.agentView.empty #conversation {
+  font-weight: 460;
+  letter-spacing: -0.02em;
+}
+.agentView.empty #conversation img {
+  width: min(100%, 382px);
+  height: min(166px, 19dvh);
+  object-fit: cover;
+  border-radius: 14px;
+  flex-shrink: 1;
+  min-height: 0;
+}
+.agentFilters svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 800px) {
+  .agentView.empty #conversation img {
+    width: calc(100% + 52px);
+    max-width: calc(100% + 52px);
+    height: min(150px, 19dvh);
+  }
 }

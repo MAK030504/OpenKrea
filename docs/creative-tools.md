@@ -34,6 +34,22 @@ In **Agent**, filter templates by category, edit the draft and send it to a pair
 
 In **Enhancer**, choose the **Creative details** model or open the details section after selecting a picture. Write a prompt and set **AI strength** before choosing **Generate details**. This sends a padded, checkpoint-sized image and prompt to local ComfyUI. Apply a checkpoint and click again if prompted. **Resemblance** blends with the original or upscaled source, while **Match color** combines source hue and saturation with generated luminosity. **Clear details** removes this layer. The generated layer may change content and is resized to the editor output. The 4096 px maximum output edge still applies. The separate browser RDN model works without ComfyUI.
 
+## Node Editor
+
+**New Workflow** opens the freeform graph editor at `#graph`. The three cards in the banner come from your current canvas, the Cyanotype filter and its output. They use the same starter graph and local rendering code as the editor. Change the input or print effect and choose **Save image** on the output to keep the result in Files.
+
+Use the tab addresses below to return directly to a collection. Each tab has a search field. Reloading or using browser Back restores the tab. A link shares the view, while projects and app versions stay in this browser.
+
+| View | Address | What opens |
+| --- | --- | --- |
+| Projects | `#nodes` or `#nodes?tab=projects` | Named local graphs, **New graph** and **Quick filters** |
+| Apps | `#nodes?tab=apps` | Saved app versions and a link to the full library at `#apps` |
+| Examples | `#nodes?tab=examples` | Two editable graphs with their original bundled photographs. The cards preview the actual filters. |
+| Templates | `#nodes?tab=templates` | Nine starting points with labels for ComfyUI and paid image nodes. Image input nodes start with your current canvas. |
+| Quick filters | `#nodes?tab=filters` | The linear filter editor. Add or remove effects and select a look for each step. **Save workflow** stores the filter list. **Reset filters** restores the default pair in the editor. **Back to overview** returns to Projects. |
+
+**Quick filters** reopens the last saved list and starts with the current canvas. Save the processed picture separately with **Save output to Files**. For multiple named projects with saved inputs, use **New Workflow** and **Save graph**.
+
 ## Hosted images in workflows
 
 1. Configure your own [provider keys on the local runner](../README.md#generate-from-text-with-your-own-api-key). For a single fal image, open **Node Editor → Templates → Hosted print**. For two independent outputs, choose **Provider comparison**. The comparison starts with Replicate and ImagineArt. Look for the **Paid images** label.

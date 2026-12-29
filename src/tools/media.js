@@ -1,3 +1,4 @@
+import { Grid2X2, Megaphone, Smartphone, Palette, Film, Presentation } from 'lucide'
 import { zipSync } from 'fflate'
 import { del, get, set, update } from 'idb-keyval'
 import { concepts, categories } from './discover.js'
@@ -354,6 +355,7 @@ export function media({
 
 export async function agent({
   screen,
+  ico,
   $,
   runner,
   db,
@@ -403,6 +405,8 @@ export async function agent({
         categories[i] +
         ' ↗</small>'
       card.onclick = () => {
+        const cover = $('conversation').querySelector('img')
+        if (cover) cover.src = photos[index]
         brief.value = state.draft = text
         brief.focus()
         brief.scrollIntoView({ block: 'center' })
@@ -410,9 +414,17 @@ export async function agent({
       grid.append(card)
     })
   }
-  for (const label of ['All', ...new Set(categories)]) {
+  const groupIcons = {
+    All: Grid2X2,
+    Marketing: Megaphone,
+    UGC: Smartphone,
+    Branding: Palette,
+    Film,
+    'Explainer videos': Presentation,
+  }
+  for (const [label, icon] of Object.entries(groupIcons)) {
     const b = document.createElement('button')
-    b.textContent = label
+    b.innerHTML = ico(icon) + label
     b.onclick = () => showTemplates(label)
     screen.querySelector('.agentFilters').append(b)
   }
@@ -455,7 +467,12 @@ export async function agent({
       row.textContent = m.content
       list.append(row)
     }
-    if (!history.length) list.textContent = 'What would you like to create?'
+    if (!history.length) {
+      const cover = new Image()
+      cover.alt = ''
+      cover.src = photos[1]
+      list.append(cover, 'What would you like to create?')
+    }
     screen.querySelector('.agentView').classList.toggle('empty', !history.length)
     screen.querySelector('.agentTemplates').hidden = !!history.length
     $('chatActions').hidden = !history.length

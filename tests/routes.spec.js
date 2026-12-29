@@ -17,9 +17,9 @@ test('Home navigation, asset selection, browser editor and saved files', async (
   await page.locator('#send').click()
   await expect(page.locator('#drawing')).toBeVisible()
 })
-test('Workflow runs and saves to Files', async ({ page }) => {
+test('Quick filters runs and saves to Files', async ({ page }) => {
   await page.goto('./#nodes')
-  await page.locator('#workflow').click()
+  await page.getByRole('button', { name: 'Quick filters' }).click()
   await page.locator('#addStep').click()
   await page.locator('#step2').selectOption('Original')
   await page.locator('#storeSteps').click()

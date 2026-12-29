@@ -37,9 +37,13 @@
 | [Creative agent](docs/creative-tools.md#choosing-a-model-or-creative-brief) | [Brand kit](docs/creative-tools.md#website-and-html-brand-import) |
 | ![Local creative briefs with a template gallery](docs/screens/preview/agent-1440.jpg) | ![Product campaign in square, vertical and landscape formats](docs/screens/preview/ad-studio-1440.jpg) |
 
+[![OpenKrea Node Editor showing the current drawing, a cyanotype filter and its output](docs/screens/preview/nodes-1440.jpg)](docs/creative-tools.md#node-editor)
+
+Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the nine templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
+
 Try **Video → Try example** to edit three shots without an account or model download. Change the camera and caption, then choose **Render video**. **Save video** adds the clip to Files. **Edit clip** opens the timeline for trimming and color adjustments.
 
-[Browse all 30 screens on desktop and mobile](docs/local-screen-check.md)
+[Browse 34 screen states on desktop and mobile](docs/local-screen-check.md)
 
 ## Start drawing
 
@@ -156,7 +160,7 @@ The browser suite covers editing, persistence, export, phone layout and simulate
 
 [Desktop and mobile captures](docs/local-screen-check.md) show the static build loaded under a project path. Compare them with the [screen map](docs/screen-map.md) and [GitHub source inventory](docs/reuse-sources.md).
 
-The [tool registry](docs/tool-modules.md) defines how each of the 30 screens loads, accepts media and releases resources. Check the [screen comparisons](docs/browser-review.md) before replacing an editor.
+The [tool registry](docs/tool-modules.md) defines how each of the 30 tools loads, accepts media and releases resources. Check the [screen comparisons](docs/browser-review.md) before replacing an editor.
 
 The [runner guide for developers](docs/runner-modules.md) covers adapter versions, tests and rollback. The [public screen inventory](docs/public-screen-inventory.md) records measured layouts, visible controls and unverified destinations.
 
