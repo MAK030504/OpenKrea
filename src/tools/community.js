@@ -69,7 +69,7 @@ export async function community(ctx) {
     <div id="postReview" hidden></div>
     <div id="galleryControls" hidden>
       <nav class="row" id="communityNav"><button id="communityPosts">Public gallery</button>
-      <button id="communityInbox">Shared with me</button><button id="communitySent">Manage shared files</button></nav>
+      <button id="communityInbox">Received files</button><button id="communitySent">Manage shared files</button></nav>
       <form id="communityFilter" class="row"><input type="search" aria-label="Search public pictures" placeholder="Title or creator">
       <select aria-label="Post type"><option value="">All posts</option><option value="featured">Featured</option><option value="board">Boards</option><option value="image">Pictures</option></select>
       <button>Search</button></form>
