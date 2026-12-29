@@ -11,14 +11,10 @@
 
 <div align="center">
 
-<<<<<<< HEAD
-[Apache-2.0](LICENSE) · [ComfyUI on your GPU](#use-your-own-gpu) · [Join the Discord community](https://discord.gg/ETFn9MzWvG)
-=======
 [![Build](https://img.shields.io/github/actions/workflow/status/imagine-art/OpenKrea/pages.yml?branch=main&label=build&style=flat-square)](https://github.com/imagine-art/OpenKrea/actions/workflows/pages.yml)
 [![Latest release](https://img.shields.io/github/v/release/imagine-art/OpenKrea?display_name=tag&color=1C7DFF&style=flat-square)](https://github.com/imagine-art/OpenKrea/releases/latest)
 [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-1C7DFF?style=flat-square)](LICENSE)
 [![Join Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ETFn9MzWvG)
->>>>>>> 50fbe5c (Show the Realtime canvas and four projects under a theme-aware OpenKrea banner)
 
 [**Open the studio**](https://imagine-art.github.io/OpenKrea/) &nbsp; · &nbsp; [**Download**](https://github.com/imagine-art/OpenKrea/releases/latest) &nbsp; · &nbsp; [**Docs**](docs/)
 
@@ -68,23 +64,7 @@ The [local video setup](docs/runs/local-video/inspect-1440.png) reached the down
 
 ## Inside the studio
 
-<<<<<<< HEAD
-[![OpenKrea Home with creative tools and model discovery](docs/screens/preview/home-1440.jpg)](docs/local-screen-check.md)
-
-**Search the screens.** Open [the offline guide](docs/screens/guide.html) from your checkout to compare desktop and phone views. On the packaged site, open `screen-guide/` to jump straight into a screen.
-
-| [Realtime canvas](docs/creative-tools.md#realtime-inputs-and-output) | [Video sequences](docs/creative-tools.md#video-sequences) |
-| --- | --- |
-| ![Painted flowers next to a live print preview](docs/screens/preview/realtime-1440.jpg) | ![Video composition, camera tools and reusable sequence example](docs/screens/preview/video-1440.jpg) |
-| [Creative agent](docs/creative-tools.md#choosing-a-model-or-creative-brief) | [Brand kit](docs/creative-tools.md#website-and-html-brand-import) |
-| ![Local creative briefs with a template gallery](docs/screens/preview/agent-1440.jpg) | ![Teapot campaign in square, vertical and landscape formats](docs/screens/preview/ad-studio-1440.jpg) |
-
-[![OpenKrea Workflows showing the current drawing, a cyanotype filter and its output](docs/screens/preview/nodes-1440.jpg)](docs/creative-tools.md#node-editor)
-
 Choose **Workflows → Edit this graph** to open the connected cards in the banner. **Demos** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the eleven templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
-=======
-Choose **Node Editor → New Workflow** to edit the connected cards in the banner. **Examples** opens a graph with its source photograph. **Quick filters** keeps a simpler chain of print effects. Both work without a runner. [Explore the eleven templates](https://imagine-art.github.io/OpenKrea/#nodes?tab=templates).
->>>>>>> 50fbe5c (Show the Realtime canvas and four projects under a theme-aware OpenKrea banner)
 
 With a graph open, **Save graph** keeps an editable copy in this browser. Reopen it from **My graphs** and select **Run graph**. Each card shows its progress. [Stop, resume or retry a failed step](docs/creative-tools.md#track-and-resume-a-workflow) to reuse unchanged results.
 
