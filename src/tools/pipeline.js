@@ -219,6 +219,7 @@ export async function renderGraph({
   allowGeneration = false,
   note,
   onUpdate,
+  onStep,
 }) {
   const sorted = order(portableGraph(entries))
   if (sorted.some((n) => n.type === 'input' && !sources.has(n.id)))
@@ -240,8 +241,32 @@ export async function renderGraph({
       throw Error('Choose a local ComfyUI checkpoint before reviewing paid requests.')
     }
   }
-  for (const n of sorted) {
+  const unavailable = new Set()
+  let firstFailure
+  for (const [position, n] of sorted.entries()) {
     signal.throwIfAborted()
+    const report = (state) => onStep?.(n, state, position + 1, sorted.length)
+    if (n.parents.some(([id]) => unavailable.has(id))) {
+      unavailable.add(n.id)
+      report('Skipped')
+      continue
+    }
+    try {
+      await processStep(n, report)
+    } catch (error) {
+      signal.throwIfAborted()
+      report('Failed')
+      // A cancelled review or failed paid request stops before any later charge.
+      // Other independent local branches can finish safely.
+      if (!allowGeneration || paid.length || runner.mode() !== 'comfyui') throw error
+      firstFailure ??= error
+      unavailable.add(n.id)
+    }
+  }
+  if (firstFailure) throw firstFailure
+  return sorted.filter((n) => n.type === 'output').map((n) => cache.get(n.id).canvas)
+
+  async function processStep(n, report) {
     const inputs = n.parents.map(([id]) => cache.get(id).canvas)
     const source = sources.get(n.id)
     const local = modules[n.type].local
@@ -252,7 +277,8 @@ export async function renderGraph({
       previous.source === source &&
       inputs.every((v, i) => previous.inputs[i] === v)
     )
-      continue
+      return report('Reused')
+    report('Running')
     let generated
     if (n.type === 'hosted') {
       if (!allowGeneration)
@@ -279,19 +305,19 @@ export async function renderGraph({
         runner.pair('comfyui')
         throw Error('Choose a local ComfyUI checkpoint, then run again.')
       }
-      note('Rendering ' + modules[n.type].label + ' #' + n.id + ' · ' + checkpoint)
+      note('Rendering ' + modules[n.type].label + ' #' + n.id)
       const edge = runner.localSize()
       const request = { width: edge, height: edge, seed: n.seed, prompt: n.value.trim() }
       if (n.type === 'redraw') {
         request.image = liveFrame(inputs[0], request).toDataURL()
         request.strength = n.strength / 100
       }
-      generated = await runner.local(request)
+      generated = await runner.local({ ...request, signal })
       signal.throwIfAborted()
     }
     const canvas = processNode(n, inputs, generated || source)
     cache.set(n.id, { key, inputs, source, canvas })
     onUpdate?.(n.id, canvas)
+    report('Done')
   }
-  return sorted.filter((n) => n.type === 'output').map((n) => cache.get(n.id).canvas)
 }

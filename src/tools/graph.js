@@ -1,5 +1,6 @@
 import Drawflow from 'drawflow'
 import { get, set, update } from 'idb-keyval'
+import { runProgress } from './run-progress.js'
 import {
   starterGraph,
   modules,
@@ -56,19 +57,27 @@ export async function graph({
         : { value: node(n.id).querySelector('select,input')?.value }),
       parents: Object.values(n.inputs).map((p) => p.connections.map((c) => +c.node)),
     }))
+  const progress = runProgress($('.graphDesk'), signal, () => execute(true), node)
   let running = false
   async function execute(allowGeneration = false) {
     if (running || signal.aborted) return false
-    const desk = $('.graphDesk')
-    if (allowGeneration) desk.inert = running = true
+    const controls = [mount, $('.graphTools'), $('.graphActions')]
+    let job = signal
+    let failed = false
     try {
       const entries = snapshot()
+      if (allowGeneration) {
+        running = true
+        for (const element of controls) element.inert = true
+        job = progress.begin(entries)
+      } else progress.clear()
       await renderGraph({
         entries,
         sources,
         cache,
         runner,
-        signal,
+        signal: job,
+        onStep: allowGeneration ? progress.step : undefined,
         allowGeneration,
         note,
         onUpdate: (id, canvas) => {
@@ -81,10 +90,15 @@ export async function graph({
       note('Rendered ' + entries.length + ' nodes · 1024 × 1024')
       return true
     } catch (e) {
-      note(e.message)
+      failed = true
+      note(job.aborted ? 'Stopped. A submitted request may finish on the service.' : e.message)
       return false
     } finally {
-      if (allowGeneration) desk.inert = running = false
+      if (allowGeneration) {
+        for (const element of controls) element.inert = false
+        progress.finish(failed)
+        running = false
+      }
     }
   }
   run.onclick = () => execute(true)
@@ -174,6 +188,7 @@ export async function graph({
   }
   let loading = false
   function open(entries) {
+    progress.clear(true)
     loading = true
     flow.clear()
     prompts.hidden = true
@@ -311,7 +326,11 @@ export async function graph({
   if (routeData) await restore(routeData)
   else open(starterGraph)
   if (signal.aborted) return
-  const observer = new ResizeObserver(() => fit.click())
+  const observer = new ResizeObserver(() => {
+    $('.runProgress').style.bottom = $('.graphActions').offsetHeight + 70 + 'px'
+    fit.click()
+  })
   observer.observe(mount)
+  observer.observe($('.graphActions'))
   signal.addEventListener('abort', () => observer.disconnect(), { once: true })
 }

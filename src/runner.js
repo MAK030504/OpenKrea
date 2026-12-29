@@ -62,7 +62,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     $(id).addEventListener('input', redraw)
   const chosen = () => $('provider').value
   const setMessage = (text) => ($('connection').textContent = text)
-  async function request(path, data) {
+  async function request(path, data, signal) {
+    const timeout = AbortSignal.timeout(data ? 600000 : 10000)
     const res = await fetch(origin + '/' + path, {
       method: data ? 'POST' : 'GET',
       headers: {
@@ -72,7 +73,7 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
       body: data ? JSON.stringify(data) : undefined,
       credentials: 'omit',
       redirect: 'error',
-      signal: AbortSignal.timeout(data ? 600000 : 10000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     const json = await res.json()
     if (!res.ok || (json.error && path !== 'status'))
@@ -388,7 +389,8 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
   redraw.localSize = () => localEdge(model)
   redraw.localDimensions = (aspect) =>
     dimensions(aspect, localEdge(model), model === 'Z-Image Turbo' ? 16 : 8)
-  redraw.local = async ({ prompt, image, strength, seed, width, height }) => {
+  redraw.local = async ({ prompt, image, strength, seed, width, height, signal }) => {
+    signal?.throwIfAborted()
     if (active !== 'comfyui' || !status || !model)
       throw Error('Choose a local ComfyUI checkpoint first.')
     if (pending) throw Error('Wait for the current job to finish.')
@@ -396,16 +398,20 @@ export function setupEngine({ $, flatten, toast, decode, showResult, changeEngin
     clearTimeout(redrawTimer)
     $('engine').disabled = $('connect').disabled = $('generate').disabled = true
     try {
-      const result = await request('generate', {
-        provider: 'comfyui',
-        model,
-        prompt,
-        image,
-        strength,
-        seed,
-        width,
-        height,
-      })
+      const result = await request(
+        'generate',
+        {
+          provider: 'comfyui',
+          model,
+          prompt,
+          image,
+          strength,
+          seed,
+          width,
+          height,
+        },
+        signal,
+      )
       return await decode(result.image)
     } finally {
       pending = false

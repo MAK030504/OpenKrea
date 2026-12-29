@@ -1,4 +1,5 @@
 import { get, update } from 'idb-keyval'
+import { runProgress } from './run-progress.js'
 import {
   renderGraph,
   modules,
@@ -67,6 +68,33 @@ templates.unshift(
 )
 
 templates.push(
+  {
+    name: 'Botanical variations',
+    photo: 9,
+    entries: [
+      {
+        id: 1,
+        type: 'generate',
+        x: 35,
+        y: 45,
+        parents: [],
+        seed: 72,
+        value: 'A tiny blue wildflower in a terracotta pot on a sunlit studio table',
+      },
+      { id: 2, type: 'tone', x: 310, y: 100, parents: [[1]], value: '112' },
+      {
+        id: 3,
+        type: 'redraw',
+        x: 585,
+        y: 45,
+        parents: [[2]],
+        seed: 82,
+        strength: 62,
+        value: 'An ink and watercolor botanical illustration on off-white textured paper',
+      },
+      { id: 4, type: 'output', x: 860, y: 100, parents: [[3]] },
+    ],
+  },
   {
     name: 'Hosted print',
     photo: 12,
@@ -315,6 +343,8 @@ export async function apps(ctx) {
       inputs = new Map(),
       button = $('[data-run]'),
       result = $('.appOutput')
+    const progress = runProgress(panel, signal, () => button.click())
+    panel.prepend(panel.querySelector('.runProgress'))
     for (const [index, n] of row.entries.filter((n) => n.type === 'input').entries()) {
       const group = document.createElement('div')
       group.innerHTML =
@@ -375,8 +405,10 @@ export async function apps(ctx) {
         'Run app sends the displayed prompts and connected images to local ComfyUI. Edits apply to this run only.'
     button.onclick = async () => {
       const note = (message) => (result.textContent = message)
-      const library = panel.closest('.appLibrary')
-      library.inert = true
+      const controls = [$('.appLibrary > .row'), $('.appInputs'), result]
+      const job = progress.begin(row.entries)
+      for (const element of controls) element.inert = true
+      let failed = false
       try {
         const entries = row.entries.map((n) =>
           fields.has(n.id) ? { ...n, ...readPrompt(fields.get(n.id)) } : n,
@@ -390,7 +422,8 @@ export async function apps(ctx) {
             if (fresh) fresh.disabled = false
           },
           runner,
-          signal,
+          signal: job,
+          onStep: progress.step,
           allowGeneration: true,
           note,
         })
@@ -411,9 +444,11 @@ export async function apps(ctx) {
           result.append(canvas, actions)
         }
       } catch (e) {
-        note(e.message)
+        failed = true
+        note(job.aborted ? 'Stopped. A submitted request may finish on the service.' : e.message)
       } finally {
-        library.inert = false
+        progress.finish(failed)
+        for (const element of controls) element.inert = false
       }
     }
   }

@@ -58,7 +58,10 @@ test('tab addresses survive reload and browser history, and examples open their 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./#nodes?tab=templates')
   await expect(button(page, 'Templates')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.nodeTiles button')).toHaveCount(9)
+  await expect(page.locator('.nodeTiles button')).toHaveCount(10)
+  await expect(
+    page.locator('.nodeTiles button').filter({ hasText: 'Botanical variations' }),
+  ).toContainText('4 nodes')
   await page.getByLabel('Search templates').fill('comparison')
   await expect(page.locator('.nodeTiles button')).toHaveCount(1)
   await button(page, 'Examples').click()
@@ -74,7 +77,7 @@ test('tab addresses survive reload and browser history, and examples open their 
   await expect(button(page, 'Examples')).toHaveAttribute('aria-pressed', 'true')
   await page.goBack()
   await expect(button(page, 'Templates')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.nodeTiles button')).toHaveCount(9)
+  await expect(page.locator('.nodeTiles button')).toHaveCount(10)
   await button(page, 'Projects').click()
   await expect(page).toHaveURL(/#nodes\?tab=projects$/)
   await expect(button(page, 'Quick filters')).toBeVisible()

@@ -1,0 +1,75 @@
+.runProgress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #26272c;
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.runProgress summary {
+  cursor: pointer;
+  font-weight: 540;
+  padding: 6px;
+}
+.runProgress :is(ol, ul) {
+  padding: 0;
+  margin: 8px;
+  list-style: none;
+  max-height: min(240px, 33dvh);
+  overflow-y: auto;
+}
+.runProgress details[open] {
+  max-height: 42dvh;
+  overflow-y: auto;
+}
+.runProgress .runHistory {
+  border-top: 1px solid #666;
+  padding-top: 6px;
+}
+.runProgress .runHistory li {
+  color: #c5c7ce;
+}
+.runProgress li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 5px;
+  font-size: 12px;
+}
+.runProgress span {
+  color: #aeb1b9;
+}
+.runProgress [data-step='Running'] span {
+  color: #afcfff;
+}
+.runProgress [data-step='Failed'] span {
+  color: #ff9a8b;
+}
+.runProgress :is([data-step='Reused'], [data-step='Done']) span {
+  color: #73e6bd;
+}
+.graphDesk .runProgress {
+  position: absolute;
+  z-index: 8;
+  right: 12px;
+  bottom: 112px;
+  max-width: calc(100% - 24px);
+  box-shadow: 0 6px 20px #0003;
+}
+.graphDesk .drawflow-node[data-step='Running'] {
+  outline: 3px solid #2b7fff;
+}
+.graphDesk .drawflow-node[data-step='Failed'] {
+  outline: 3px solid #d34a3d;
+}
+.graphDesk .drawflow-node:is([data-step='Done'], [data-step='Reused']) {
+  outline: 2px solid #3aa581;
+}
+.appLibrary .runProgress {
+  margin-block: 12px;
+  grid-column: 1 / -1;
+}
