@@ -69,3 +69,60 @@ for (const viewport of sizes) {
     await expect(page.locator('#description')).toHaveValue('A copper kettle')
   })
 }
+
+for (const viewport of sizes) {
+  const phone = viewport.width === 390
+  test('Video selector and draft at ' + viewport.width, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./#video')
+    await page.evaluate(() => document.fonts.ready)
+    await landmark(
+      page,
+      '#samplePick',
+      phone ? { x: 106, y: 12, width: 179, height: 40 } : { x: 364, y: 20, width: 179, height: 40 },
+    )
+    await expect(page.locator('#samplePick')).toHaveCSS('white-space', 'nowrap')
+    expect(await page.locator('#samplePick').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+    await page.locator('#samplePick').click()
+    await expect(page.locator('.videoModels')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.videoModels')).toBeHidden()
+    await expect(page.locator('.videoComposer textarea')).toBeInViewport()
+  })
+  test('Enhancer upload and picker at ' + viewport.width, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./#enhancer')
+    await page.evaluate(() => document.fonts.ready)
+    await landmark(
+      page,
+      '#samplePick',
+      phone ? { x: 90, y: 12, width: 210, height: 40 } : { x: 364, y: 20, width: 210, height: 40 },
+    )
+    await landmark(
+      page,
+      '.intro.enhance-photo',
+      phone
+        ? { x: 39, y: 286, width: 312, height: 464 }
+        : { x: 694, y: 182, width: 384, height: 536 },
+    )
+    await landmark(
+      page,
+      '.intro.enhance-photo h1',
+      phone ? { y: 486, height: 40 } : { y: 446, height: 48 },
+    )
+    await landmark(
+      page,
+      '#savedAsset',
+      phone
+        ? { x: 201, y: 638, width: 126, height: 56 }
+        : { x: 892, y: 582, width: 146, height: 56 },
+    )
+    await page.locator('#savedAsset').click()
+    await expect(page.locator('#assets')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#samplePick')).toHaveCSS('white-space', 'nowrap')
+    expect(await page.locator('#samplePick').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+    await page.locator('#samplePick').click()
+    await expect(page.locator('.videoModels')).toBeVisible()
+  })
+}
