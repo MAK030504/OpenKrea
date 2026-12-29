@@ -41,7 +41,9 @@ export async function photoEditor({
   const project = routeData?.project
   const original = project?.source || src || photos[5]
   const img = await loadImage(original)
-  let stored = await get(storage, db).catch(() => null)
+  let stored = await get(storage, db).catch(() => {
+    if (!signal.aborted) toast('Saved edits are unavailable. Check browser storage.')
+  })
   if (signal.aborted) return
   screen.innerHTML = `<div class="editDesk photoLab">
     <section class="photoStage">
@@ -60,7 +62,7 @@ export async function photoEditor({
     <section class="properties photoPanel">
       <div class="row"><h2>Edit</h2><span class="space"></span><button id="keep" class="primary">Save to Files</button></div>
       <label>Crop<select id="aspect" data-edit>${['Original', '1:1', '4:5', '3:2', '2:3', '9:16', '16:9'].map((v) => '<option>' + v + '</option>').join('')}</select></label>
-      <details open><summary>Adjustments</summary>
+      <details id="adjustments" open><summary>Adjustments</summary>
         ${slider('light', 'Brightness', 100, 20, 180)}${slider('contrast', 'Contrast', 100, 20, 180)}
         ${slider('color', 'Saturation', 100, 0, 200)}${slider('temperature', 'Temperature', 0, -100, 100)}
         ${slider('hue', 'Hue', 0, -180, 180)}
@@ -85,7 +87,7 @@ export async function photoEditor({
       </details>
       <details id="photoAI"><summary>Redraw locally</summary>
         <p id="redrawHint"></p>
-        <textarea id="editPrompt" aria-label="Edit instruction" placeholder="Describe the new content" maxlength="1900"></textarea>
+        <textarea id="editPrompt" aria-label="Edit instruction" placeholder="Describe the new content" maxlength="1900" data-edit></textarea>
         ${slider('editStrength', 'Strength', 70, 5, 100)}
         <button id="redrawPhoto">Redraw</button>
         <button id="cancelPhoto" hidden>Stop</button>
@@ -123,17 +125,44 @@ export async function photoEditor({
       }),
     )
   }
-  if (project) {
-    write(project.fields)
-    $('editPrompt').value = project.prompt || ''
-    if (project.layer) layer = await loadImage(project.layer)
-    if (signal.aborted) return
-    key = frameKey(values())
-    status.textContent = 'Saved controls restored. You can keep editing.'
-  }
   const snapshot = () => ({ fields: values(), layer, key, swatches })
   let revisions = [snapshot()],
     index = 0
+  if (project) {
+    // Earlier saves held one frame. Decode each distinct redraw once, even if
+    // many revisions adjust the same layer.
+    const images = new Map()
+    const saved = project.revisions || [
+      { ...project, fields: { ...project.fields, editPrompt: project.prompt || '' } },
+    ]
+    revisions = await Promise.all(
+      saved.map(async ({ fields, layer, swatches }) => {
+        if (layer && !images.has(layer)) images.set(layer, loadImage(layer))
+        return { fields, layer: await images.get(layer), key: frameKey(fields), swatches }
+      }),
+    )
+    if (signal.aborted) return
+    index = project.index ?? 0
+    ;({ layer, key, swatches } = revisions[index])
+    write(revisions[index].fields)
+    if (project.panels)
+      for (const panel of screen.querySelectorAll('.photoPanel details'))
+        panel.open = project.panels.includes(panel.id)
+    $('compare').value = project.compare ?? 0
+    status.textContent = 'Saved controls restored. You can keep editing.'
+  }
+  function redrawLabel() {
+    const setup = runner.mode() !== 'comfyui'
+    $('redrawHint').textContent =
+      (setup ? 'Connect a local model first. ' : '') +
+      (frame.expanded
+        ? 'Redraw the added border. The inner crop stays protected.'
+        : 'Use the current picture as a reference. The entire photo can change.')
+    $('redrawPhoto').textContent = setup
+      ? 'Set up local redraw'
+      : frame.expanded ? 'Generate border' : 'Redraw picture'
+  }
+  window.addEventListener('enginechange', redrawLabel, { signal })
   function preview() {
     const p = values(),
       geometry = frameKey(p)
@@ -151,10 +180,7 @@ export async function photoEditor({
       if (field.type === 'range') field.nextElementSibling.value = field.value
     $('resolutionInfo').textContent =
       (!src && !project ? 'Example · ' : '') + canvas.width + ' × ' + canvas.height
-    $('redrawHint').textContent = frame.expanded
-      ? 'Redraw the added border. The inner crop stays protected.'
-      : 'Use the current picture as a reference. The entire photo can change.'
-    $('redrawPhoto').textContent = frame.expanded ? 'Generate border' : 'Redraw picture'
+    redrawLabel()
     $('photoUndo').disabled = index === 0
     $('photoRedo').disabled = index === revisions.length - 1
   }
@@ -189,6 +215,15 @@ export async function photoEditor({
   }
   $('photoUndo').onclick = () => restore(index - 1)
   $('photoRedo').onclick = () => restore(index + 1)
+  window.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('dialog[open]')) return
+    if (event.target.matches('textarea, [contenteditable]')) return
+    const key = event.key.toLowerCase()
+    if (!['z', 'y', 's'].includes(key)) return
+    event.preventDefault()
+    if (key === 's') $('savePhoto').click()
+    else restore(index + (event.shiftKey || key === 'y' ? 1 : -1))
+  }, { signal })
   for (const reset of screen.querySelectorAll('[data-zero]')) {
     const id = reset.dataset.zero
     reset.onclick = () => {
@@ -209,7 +244,7 @@ export async function photoEditor({
     revise()
   }
   for (const field of fields) {
-    field.oninput = preview
+    if (field.id !== 'editPrompt') field.oninput = preview
     field.onchange = revise
   }
   $('compare').oninput = () => {
@@ -224,6 +259,7 @@ export async function photoEditor({
   }
   for (const button of screen.querySelectorAll('[data-place]'))
     button.onclick = () => activate(selected === button.dataset.place ? null : button.dataset.place)
+  if (project?.selected && $('lighting').open) activate(project.selected)
   $('lighting').ontoggle = () => {
     if (!$('lighting').open) activate(null)
   }
@@ -263,9 +299,9 @@ export async function photoEditor({
   $('cancelPhoto').onclick = () => active?.abort()
   $('redrawPhoto').onclick = async () => {
     if (active) return
+    if (runner.mode() !== 'comfyui') return runner.pair('comfyui')
     const prompt = $('editPrompt').value.trim()
     if (!prompt) return (status.textContent = 'Describe the new content first.')
-    if (runner.mode() !== 'comfyui') return runner.pair('comfyui')
     active = new AbortController()
     const abort = AbortSignal.any([signal, active.signal])
     const controls = [
@@ -306,12 +342,14 @@ export async function photoEditor({
   }
   $('savePhoto').onclick = async () => {
     try {
+      revise()
       const latest = {
         source: original,
-        fields: values(),
-        swatches,
-        prompt: $('editPrompt').value,
-        layer: layer?.src,
+        index,
+        revisions: revisions.map(({ fields, swatches, layer }) => ({ fields, swatches, layer: layer?.src })),
+        compare: $('compare').value,
+        selected,
+        panels: Array.from(screen.querySelectorAll('.photoPanel details[open]'), (panel) => panel.id),
       }
       await set(storage, latest, db)
       if (!signal.aborted) {
