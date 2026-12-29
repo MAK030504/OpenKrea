@@ -206,11 +206,12 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
           '<a href="#nodes?tab=apps" data-tool="apps">' +
           badge('apps') +
           'Apps</a>' +
+          '<a href="#workspace?tab=projects">Shared projects</a><a href="#workspace?tab=publish">Share apps</a>' +
           '<p>Projects</p><button id="newNode">' +
           ico(Plus) +
           'New project</button><div id="projectLinks"></div>'
         : training
-          ? nav('train') + nav('style') + '<p>LoRAs</p><div id="trainedLinks"></div>'
+          ? nav('train') + nav('style') + '<a href="#workspace?tab=styles">Style library</a><p>LoRAs</p><div id="trainedLinks"></div>'
           : registry.ids
               .slice(0, 7)
               .map((id) =>
@@ -237,6 +238,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
             registry.ids.slice(7).map(nav).join('') +
             '</div>') +
       '<div class="sideBottom">' +
+      (route === 'files' ? '<a href="#workspace?tab=teams">Team workspace</a>' : '') +
       link('apps', 'Apps') +
       link('files', 'Files') +
       link('realtime', 'Realtime canvas') +

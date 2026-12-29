@@ -1,0 +1,38 @@
+.workspaceHub {
+  padding: clamp(18px,4vw,54px);
+  width: min(100%,1190px);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.workspaceHub header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.workspaceHub h1 {
+  font-size: clamp(27px,4vw,38px);
+  line-height: 1.15;
+  letter-spacing: -.045em;
+  margin: 0 0 6px;
+}
+.workspaceHub header p, .workspaceHub header span { color: #bbbcc4; margin: 0; }
+.workspaceTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 26px 0;
+  border-bottom: 1px solid #ffffff21;
+  padding-bottom: 14px;
+}
+.workspaceTabs a { padding: 8px 12px; border-radius: 10px; }
+.workspaceTabs a:hover { background: #ffffff12; }
+#desk .workspaceTabs a[aria-current] { color: #161618; background: #f6f6fa; }
+.workspacePane { min-width: 0; }
+.workspaceSetup { max-width: 660px; padding: 22px; border-radius: 16px; background: #ffffff09; }
+.workspaceSetup h2 { margin: 0; }
+.workspaceSetup details { margin-top: 20px; }
+.workspaceSetup pre { white-space: pre-wrap; padding: 12px; background: #141417; border-radius: 10px; }
+.workspaceHub summary { cursor: pointer; }

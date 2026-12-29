@@ -399,6 +399,13 @@ export const builtinTools = {
       if (!context.signal.aborted) return module.motionStudio(context)
     },
   },
+  workspace: {
+    contract: 1, version: '1.0.0', label: 'Workspace', icon: UsersRound, color: '#336add',
+    async mount(ctx) {
+      const { workspace } = await import('./workspace.js')
+      if (!ctx.signal.aborted) return workspace(ctx)
+    },
+  },
   agent: {
     contract: 1,
     version: '1.3.0',
