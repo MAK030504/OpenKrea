@@ -22,7 +22,7 @@ export async function storeVersion(db, canvas, title, data, layers, id = crypto.
     id, title, date: Date.now(), thumb: thumb.toDataURL('image/jpeg'),
     width: canvas.width, height: canvas.height,
   }
-  const contents = { ...data, grid: layers.grid, scene: layers.scene?.src }
+  const contents = { ...data, grid: layers.grid, scene: layers.scene?.getAttribute('src') }
   for (const name of ['ai', 'generated']) {
     const image = layers[name]
     if (!image) continue

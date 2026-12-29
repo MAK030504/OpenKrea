@@ -60,6 +60,7 @@ export async function enhancer(ctx, src) {
   if (!outputSize(image, 2)) scale.value = outputSize(image, 1) ? '1×' : 'Fit'
   $('creativeDetail').open = routeData?.mode === 'details'
   const compare = compareSlider(ctx)
+  const viewport = $('enhanceViewport')
   const fields = [...edit.querySelectorAll('input,select,textarea')]
   const value = (el) => el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value
   const write = (el, v) => {
@@ -225,6 +226,7 @@ export async function enhancer(ctx, src) {
   async function snapshot(title, id) {
     const version = await storeVersion(db, canvas, title, {
       source: src, fields: settings(), pending,
+      scroll: { left: viewport.scrollLeft, top: viewport.scrollTop },
       view: Object.fromEntries([...view.map((el) => [el.id, value(el)]), ...panels.map((el) => [el.id, el.open])]),
     }, layers, id)
     if (!signal.aborted) await showHistory(ctx, shelf)
@@ -300,7 +302,10 @@ export async function enhancer(ctx, src) {
     })
   }
 
-  const media = (action, data = {}) => runner.media({ kind: 'enhance', action, ...data })
+  // Bind each paid session to the same paired runner that the user approved.
+  // Reopening a saved handle asks for pairing again when necessary.
+  let sendPaid
+  const media = (action, data = {}) => sendPaid({ kind: 'enhance', action, ...data })
   async function cancelPaid() {
     const requestId = pending
     if (!requestId) return
@@ -321,7 +326,10 @@ export async function enhancer(ctx, src) {
       active.controller.abort()
       status.textContent = 'Stopping…'
       if (pending && !active.cancelling) active.cancelling = cancelPaid()
-    } else if (pending) cancelPaid()
+    } else if (pending) {
+      sendPaid = runner.graphSession()
+      cancelPaid()
+    }
   }
   async function paidLayer(job, data) {
     if (!pending) {
@@ -337,6 +345,7 @@ export async function enhancer(ctx, src) {
         job.throwIfAborted()
         if (result.status === 'COMPLETED') {
           const generated = await loadImage(result.image)
+          job.throwIfAborted()
           pending = undefined
           return generated
         }
@@ -366,6 +375,7 @@ export async function enhancer(ctx, src) {
           size.width + ' × ' + size.height + ' · Provider rates apply.\n\n' + prompt)) return
       data = { source, prompt, strength, factor: parseInt(opts.scale), likeness: opts.likeness / 100, confirmed: true }
     }
+    if (paid) sendPaid = runner.graphSession()
     detailInfo.textContent = ''
     const tiled = model.value === 'tiles'
     run(paid ? 'Clarity' : tiled ? 'Tiled details' : 'Local details', async (job) => {
@@ -379,5 +389,8 @@ export async function enhancer(ctx, src) {
   }
   draw()
   await showHistory(ctx, shelf)
-  if (!signal.aborted && routeData?.mode === 'rdn') $('superResolution').click()
+  if (signal.aborted) return
+  compare()
+  if (project?.scroll) viewport.scrollTo(project.scroll)
+  if (routeData?.mode === 'rdn') $('superResolution').click()
 }

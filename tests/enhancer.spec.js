@@ -143,3 +143,39 @@ test('tiled jobs use a single seed, blend seams and stop without replacing good 
   await page.locator('#enhanceDetail').click()
   expect(inputs).toHaveLength(3)
 })
+
+test('a reviewed paid enhancement job survives reload and can be cancelled without another upload', async ({ page }) => {
+  const calls = []
+  await start(page, 104, 88)
+  await page.route('http://127.0.0.1:8789/**', async (route) => {
+    if (route.request().url().endsWith('/status')) return route.fulfill({
+      json: { providers: ['comfyui', 'fal'], models: ['Z-Image Turbo'], comfy: true, gpu: 'Test' },
+    })
+    const input = route.request().postDataJSON()
+    calls.push(input)
+    const json = input.action === 'submit' ? { requestId: 'confirmed-1' }
+      : { status: input.action === 'cancel' ? 'Cancellation requested' : 'IN_QUEUE' }
+    return route.fulfill({ json })
+  })
+  await connect(page)
+  await page.locator('#creativeDetail summary').click()
+  await page.locator('#enhanceModel').selectOption('fal')
+  await page.locator('#detailPrompt').fill('Soft linen')
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('Soft linen')
+    await dialog.accept()
+  })
+  await page.locator('#enhanceDetail').click()
+  await expect(page.locator('#enhanceStatus')).toContainText('Queued at fal')
+  await page.reload()
+  await page.locator('#resumeEnhance').click()
+  await page.locator('.enhanceSaved').getByText('Check fal job').click()
+  await expect(page.locator('#enhanceDetail')).toHaveText('Set up fal key')
+  await connect(page)
+  await expect(page.locator('#enhanceDetail')).toHaveText('Check paid job')
+  await page.locator('#stopEnhance').click()
+  await expect(page.locator('#enhanceStatus')).toContainText('Cancellation requested')
+  expect(calls.filter((call) => call.action === 'submit')).toHaveLength(1)
+  expect(calls[0]).toMatchObject({ confirmed: true, factor: 2, prompt: 'Soft linen' })
+  expect(calls.at(-1)).toEqual({ kind: 'enhance', requestId: 'confirmed-1', action: 'cancel' })
+})
