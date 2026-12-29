@@ -72,18 +72,25 @@ export function previewFiles(ctx, draw) {
       row.recipe?.seed != null ? 'Seed ' + row.recipe.seed : null,
     ]
     get('small').textContent = metadata.filter(Boolean).join(' · ')
+    // Start from the record as it is now, which another tab may have changed.
+    async function change(patch, changes) {
+      await storeFiles(
+        allFiles().map((item) => (item.id === row.id ? { ...item, ...patch } : item)),
+        changes,
+      )
+      draw()
+      const next = allFiles().find((item) => item.id === row.id)
+      if (next) open(next)
+      else dialog.close()
+    }
     if (!row.deletedAt) {
       action('Rename', async () => {
         const name = prompt('File name', row.title)?.trim()
         if (!name) return
-        const next = {
-          ...row,
+        await change({
           title: name.slice(0, 255),
           prompt: row.prompt || (row.kind === 'generation' ? row.title : undefined),
-        }
-        await storeFiles(allFiles().map((item) => (item === row ? next : item)))
-        draw()
-        open(next)
+        })
       })
       action('Tags', async () => {
         const input = prompt('Tags, separated by commas', row.tags?.join(', ') || '')
@@ -96,10 +103,7 @@ export function previewFiles(ctx, draw) {
               .filter(Boolean),
           ),
         ].slice(0, 30)
-        const next = { ...row, tags }
-        await storeFiles(allFiles().map((item) => (item === row ? next : item)))
-        draw()
-        open(next)
+        await change({ tags })
       })
     }
     try {
@@ -157,20 +161,15 @@ export function previewFiles(ctx, draw) {
             !confirm('Use ' + file.name + ' to replace ' + row.title + '?')
           )
             return
+          const blobKey = 'attachment-' + row.id
           const next = {
-            ...row,
-            blobKey: 'attachment-' + row.id,
+            blobKey,
             src: undefined,
             kind: 'attachment',
             mime: file.type,
             size: file.size,
           }
-          await storeFiles(
-            allFiles().map((item) => (item === row ? next : item)),
-            [[next.blobKey, file]],
-          )
-          draw()
-          open(next)
+          await change(next, [[blobKey, file]])
         }
         input.click()
       })
