@@ -1,6 +1,7 @@
 // Model IDs are the only configurable part of the URL. A document can never
 // override the host that receives a runner credential or supply an upload URL.
 const menu = new Map([
+  ['interpolate', ['fal-ai/rife/video']],
   ['transfer', ['fal-ai/kling-video/v3/standard/motion-control', 'fal-ai/kling-video/v3/pro/motion-control']],
   ['lipSync', ['fal-ai/sync-lipsync/v2']],
   ['reference', ['fal-ai/flux-pro/kontext', 'fal-ai/flux-kontext/dev']],
@@ -35,7 +36,17 @@ export function graphQueue(client, price = graphRate) {
       const image = () => file(request.image, ['image/png', 'image/jpeg', 'image/webp'])
       const video = () => file(request.video, ['video/mp4', 'video/webm'])
       let input
-      if (kind === 'reference') {
+      if (kind === 'interpolate') {
+        if (![1, 2, 3].includes(request.frames)) throw Error('Choose one to three intermediate frames.')
+        input = {
+          video_url: video(),
+          num_frames: request.frames,
+          fps: 24,
+          use_calculated_fps: false,
+          use_scene_detection: false,
+          loop: false,
+        }
+      } else if (kind === 'reference') {
         if (typeof request.prompt !== 'string' || !request.prompt.trim() || request.prompt.length > 1200)
           throw Error('Enter an edit instruction up to 1200 characters.')
         input = { image_url: image(), prompt: request.prompt }

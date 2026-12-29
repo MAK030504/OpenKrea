@@ -418,3 +418,38 @@
     width: 100%;
   }
 }
+.motionQueue {
+  border: 1px solid #33333b;
+  background: #19191c;
+  border-radius: 14px;
+  padding: 12px;
+  & summary {
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  & p {
+    line-height: 1.5;
+    color: #c4c3ce;
+  }
+  & section > div {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 8px;
+    padding: 8px 0 0;
+    border-top: 1px solid #313136;
+  }
+  & span {
+    overflow-wrap: anywhere;
+    flex: 1 1 175px;
+  }
+  & [data-state='failed'] span {
+    color: #ffb2a0;
+  }
+}
+.motionExport [data-info] {
+  line-height: 1.45;
+  color: #cbbfff;
+}

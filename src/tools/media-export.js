@@ -27,7 +27,7 @@ function encodeSamples(encoder, audio, offset, size) {
   }
 }
 
-export async function encodeFrames({ canvas, total, format, signal, progress, draw, audio }) {
+export async function encodeFrames({ canvas, total, format, signal, progress, draw, audio, frameRate = fps }) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined')
     throw Error('Video encoding needs WebCodecs. Try a current version of Chrome.')
   signal.throwIfAborted()
@@ -38,7 +38,7 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
     codec: webm ? 'vp09.00.10.08' : width * height > 2073600 ? 'avc1.420033' : 'avc1.42002a',
     width,
     height,
-    framerate: fps,
+    framerate: frameRate,
     bitrate: Math.max(1000000, width * height * 4),
     ...(!webm && { avc: { format: 'avc' } }),
   }
@@ -62,7 +62,7 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
   const target = new ArrayBufferTarget()
   const muxer = new Muxer({
     target,
-    video: { codec: webm ? 'V_VP9' : 'avc', width, height, frameRate: fps },
+    video: { codec: webm ? 'V_VP9' : 'avc', width, height, frameRate },
     ...(audio && { audio: { ...track, codec: webm ? 'A_OPUS' : 'aac' } }),
     ...(!webm && { fastStart: 'in-memory' }),
     firstTimestampBehavior: 'offset',
@@ -95,12 +95,12 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
       sound = new AudioEncoder({ output: output(muxer.addAudioChunk), error })
       sound.configure(audioConfig)
     }
-    const count = Math.ceil(total * fps)
+    const count = Math.ceil(total * frameRate)
     let offset = 0
     for (let f = 0; f < count; f++) {
       check()
-      const time = f / fps
-      const end = Math.min(total, (f + 1) / fps)
+      const time = f / frameRate
+      const end = Math.min(total, (f + 1) / frameRate)
       await draw(time)
       check()
       const frame = new VideoFrame(canvas, {
@@ -108,7 +108,7 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
         duration: micros(end) - micros(time),
       })
       try {
-        video.encode(frame, { keyFrame: f % (2 * fps) === 0 })
+        video.encode(frame, { keyFrame: f % (2 * frameRate) === 0 })
       } finally {
         frame.close()
       }

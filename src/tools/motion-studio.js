@@ -3,9 +3,10 @@ import { rigPanel } from './motion-rig-panel.js'
 import { motionSoundtrack } from './motion-soundtrack.js'
 import { soundtrack, assignTracks } from './motion-audio-model.js'
 import { get, set, update } from 'idb-keyval'
-import { zipSync } from 'fflate'
+import { renderQueue, renderList } from './motion-render.js'
+import { captureRender } from './motion-video.js'
 import { loadImage, surface } from './references.js'
-import { fps, dimensions, encodeFrames } from './shot-render.js'
+import { fps, dimensions } from './shot-render.js'
 import {
   curves,
   properties,
@@ -44,6 +45,7 @@ export async function motionStudio({
   signal,
   src,
   routeData,
+  runner,
   state,
   db,
   assets,
@@ -113,11 +115,24 @@ export async function motionStudio({
     <div class="motionFoot"><span role="status"></span><button hidden data-cancel>Cancel render</button>
       <div hidden class="motionReady"><button data-download>Download</button><button data-store>Save video</button><button data-edit>Edit clip</button></div>
     </div>
+    <details class="motionQueue" hidden open>
+      <summary>Render queue</summary>
+      <p>Jobs run one at a time. You can keep editing. Download or save your results before leaving this tool.</p>
+      <button>Cancel all</button>
+      <section></section>
+    </details>
     <dialog class="motionExport" aria-label="Motion export">
       <div class="row"><h2>Export motion</h2><span class="space"></span><button data-close aria-label="Close export">×</button></div>
       <label>Format<select aria-label="Video format"><option value="webm">WebM</option><option value="mp4">MP4</option></select></label>
       <label>Resolution<select aria-label="Export resolution">${options([360, 720, 1080])}</select></label>
       <label data-audio-option hidden>Include audio<input data-include-audio type="checkbox" checked></label>
+      <label>Motion<select aria-label="Frame interpolation">
+        <option value="0">Local · 24 fps</option>
+        <option value="1">AI · 12 to 24 fps · Paid</option>
+        <option value="2">AI · 8 to 24 fps · Paid</option>
+        <option value="3">AI · 6 to 24 fps · Paid</option>
+      </select></label>
+      <p data-info hidden>RIFE creates the in-between frames. Requires your fal key. Review the silent video and current rate before upload. Sound stays here. Use clips under 12 MB.</p>
       <small data-codecs>24 fps · Silent video · Codec support varies by browser.</small>
       <button class="primary" data-render>Render video</button>
       <button data-png>Download frame PNG</button><button data-zip>Keyframe PNGs (ZIP)</button>
@@ -144,7 +159,7 @@ export async function motionStudio({
     zoom = 100,
     raf,
     boxes,
-    job,
+    version = 0,
     result,
     drag,
     editing
@@ -186,6 +201,7 @@ export async function motionStudio({
     btn('play').textContent = 'Play'
   }
   function invalidate() {
+    version++
     result = null
     $('.motionReady').hidden = true
     note(canvas.width + ' × ' + canvas.height + ' · ' + data.seconds + ' seconds · ' + fps + ' fps')
@@ -577,18 +593,25 @@ export async function motionStudio({
     keep(canvas.toDataURL(), stem() + ' · ' + clock(time))
     note('Frame saved in Files.')
   }
+  const interpolation = field('Frame interpolation')
   function codecs() {
+    const paid = +interpolation.value > 0
+    btn('info').hidden = !paid
+    btn('render').textContent = paid
+      ? (runner.hostedReady('fal') ? 'Prepare paid preview' : 'Set up fal')
+      : 'Render video'
     const codec = field('Video format').value === 'webm' ? 'Opus' : 'AAC'
     btn('codecs').textContent =
       '24 fps · ' +
       (data.audio && btn('include-audio').checked ? codec + ' audio' : 'Silent video') +
       ' · Codec support varies by browser.'
   }
-  field('Video format').onchange = btn('include-audio').onchange = codecs
+  interpolation.onchange = field('Video format').onchange = btn('include-audio').onchange = codecs
   btn('export').onclick = () => {
     stop()
     btn('audio-option').hidden = !data.audio
     btn('include-audio').checked = !!data.audio
+    interpolation.value = '0'
     codecs()
     dialog.showModal()
   }
@@ -603,96 +626,72 @@ export async function motionStudio({
     dialog.close()
     canvas.toBlob((blob) => save(blob, stem() + '.png'))
   }
-  async function render(zip) {
-    if (job) return
-    dialog.close()
-    busy(true)
-    job = new AbortController()
-    const abort = job.signal
-    btn('cancel').hidden = false
-    $('.motionReady').hidden = true
-    note('Preparing frames…')
-    try {
-      const out = surface(canvas.width, canvas.height)
-      if (zip) {
-        const times = [...new Set(data.layers.flatMap((l) => l.keys.map((k) => k.t)))].sort(
-          (a, b) => a - b,
-        )
-        if (times.length > 30) throw Error('Use up to 30 distinct key times for a ZIP.')
-        const frames = {}
-        let total = 0
-        for (const t of times) {
-          abort.throwIfAborted()
-          drawMotion(out, data, images, t)
-          const blob = await new Promise((resolve) => out.toBlob(resolve))
-          total += blob.size
-          if (total > 100000000) throw Error('Frames exceed 100 MB. Choose a smaller resolution.')
-          frames['frame-' + String(t).padStart(4, '0') + '-' + clock(t) + '.png'] = new Uint8Array(
-            await blob.arrayBuffer(),
-          )
-          note(Object.keys(frames).length + ' of ' + times.length + ' keyframes')
-        }
-        abort.throwIfAborted()
-        save(
-          new Blob([zipSync(frames, { level: 0 })], { type: 'application/zip' }),
-          stem() + '.zip',
-        )
-        note('Exported ' + times.length + ' keyframes.')
-      } else {
-        const format = field('Video format').value
-        const blob = await encodeFrames({
-          canvas: out,
-          total: data.seconds,
-          audio: btn('include-audio').checked ? audio.mixed() : undefined,
-          format,
-          signal: abort,
-          progress: (p) => note('Rendering ' + p + '%'),
-          draw: (seconds) => drawMotion(out, data, images, (seconds * 1000) / data.seconds),
-        })
-        abort.throwIfAborted()
-        result = { id: crypto.randomUUID(), blob, name: stem() + '.' + format }
+  const showQueue = renderList($('.motionQueue'), { save, store, edit: openVideo })
+  const queue = renderQueue(signal, (job, jobs) => {
+    showQueue(jobs)
+    if (!job && result && !jobs.some((entry) => entry.result === result)) {
+      result = null
+      $('.motionReady').hidden = true
+      note('Render removed from this queue.')
+    }
+    const active = jobs.find((entry) => entry.state === 'running')
+    btn('cancel').hidden = !active
+    btn('cancel').onclick = () => active?.cancel()
+    if (job?.state === 'ready') {
+      job.result.name = job.name
+      if (job.result.clip && job.version === version) {
+        result = job.result
         $('.motionReady').hidden = false
         btn('store').disabled = false
-        note('Ready · ' + format.toUpperCase() + ' · ' + (blob.size / 1e6).toFixed(2) + ' MB')
       }
-    } catch (e) {
-      note(
-        abort.aborted
-          ? 'Render cancelled.'
-          : e.message + (zip || /audio/.test(e.message) ? '' : ' Try WebM or 360p.'),
-      )
-    } finally {
-      job = null
-      if (!signal.aborted) {
-        busy(false)
-        btn('cancel').hidden = true
-      }
+      if (!job.result.clip) save(job.result.blob, job.name)
+    }
+    if (job?.version === version) note(job.detail)
+  })
+  function render(zip) {
+    dialog.close()
+    const frames = zip ? 0 : +interpolation.value
+    if (frames && !runner.hostedReady('fal')) return runner.pair('fal')
+    const format = zip ? 'zip' : field('Video format').value
+    try {
+      const run = captureRender({
+        data: snapshot().data, images, format, frames, runner,
+        audio: !zip && btn('include-audio').checked ? audio.mixed() : undefined,
+      })
+      invalidate()
+      $('.motionQueue').open = true
+      queue.add(stem() + '.' + format, run, version)
+    } catch (error) {
+      note(error.message)
     }
   }
   btn('zip').onclick = () => render(true)
   btn('render').onclick = () => render(false)
-  btn('cancel').onclick = () => job?.abort()
   btn('download').onclick = () => save(result.blob, result.name)
   btn('edit').onclick = () => openVideo(result.blob)
-  btn('store').onclick = async () => {
-    const clip = result
-    btn('store').disabled = true
+  btn('store').onclick = () => store(result, btn('store'))
+  async function store(clip, trigger) {
+    if (clip.stored || clip.saving) return
+    trigger.disabled = true
+    clip.saving = true
     try {
-      await update('video-library-v1', (list = []) => [clip, ...list], db)
-      if (result === clip) note('Saved in Files → Videos.')
+      const { id, name, blob } = clip
+      await update('video-library-v1', (list = []) =>
+        [{ id, name, blob }, ...list.filter((item) => item.id !== id)], db)
+      clip.stored = true
+      if (!signal.aborted) {
+        if (result === clip) btn('store').disabled = true
+        showQueue(queue.jobs)
+        note('Saved in Files → Videos.')
+      }
     } catch {
-      if (!signal.aborted) btn('store').disabled = false
+      trigger.disabled = false
       note('Could not save. Download the clip instead.')
+    } finally {
+      clip.saving = false
     }
   }
-  signal.addEventListener(
-    'abort',
-    () => {
-      cancelAnimationFrame(raf)
-      job?.abort()
-    },
-    { once: true },
-  )
+  signal.addEventListener('abort', () => cancelAnimationFrame(raf), { once: true })
   await task(async () => {
     const source = src || routeData?.image
     const initial = source

@@ -13,7 +13,8 @@ async function preview(n, inputs, signal) {
   const payload = {}
   const info = []
   let seconds
-  for (const [i, kind] of mediaNodes[n.type].ports.entries()) {
+  const ports = n.type === 'interpolate' ? ['video'] : mediaNodes[n.type].ports
+  for (const [i, kind] of ports.entries()) {
     const input = inputs[i]
     if (kind === 'text') {
       info.push(input)
@@ -72,12 +73,14 @@ export async function paidStep({ n, inputs, runner, signal, note, cache }) {
     note('Checking the current fal price…')
     const price = await call('rate')
     await reviewHosted({
-      id: n.id, signal, prompt, endpoint, price: rateLabel(price, seconds),
+      id: n.id, signal, prompt, endpoint,
+      price: rateLabel(price, n.type === 'interpolate' ? undefined : seconds),
       attachments: payload,
     })
     signal.throwIfAborted()
     note('Submitting to fal…')
-    const { requestId } = await call('submit', { ...payload, price, confirmed: true, rights: true })
+    const params = n.type === 'interpolate' ? { frames: n.frames } : {}
+    const { requestId } = await call('submit', { ...payload, ...params, price, confirmed: true, rights: true })
       .catch(error => { throw Error(error.message + ' Check the fal queue before approving another request.') })
     if (!/^[\w-]{1,128}$/.test(requestId || '')) throw Error('Check your fal history before retrying.')
     receipt = { requestId, inputs, endpoint }
