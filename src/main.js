@@ -444,6 +444,9 @@ function view() {
     opacity: toolOpacity,
     selected: selected?.zIndex(),
     layers: !$('liveLayers').hidden,
+    solo: $('live').classList.contains('solo'),
+    target: $('target').value,
+    resolution: $('resolution').value,
   }
 }
 function describe() {
@@ -451,7 +454,7 @@ function describe() {
     format: 'openkrea-1',
     settings: {
       ...Object.fromEntries(controls.map((id) => [id, $(id).value])),
-      liveSize: $('liveSize').dataset.preferred,
+      liveSize: $('liveSize').dataset.preferred ?? (engine === 'comfyui' ? $('liveSize').value : undefined),
       prompt: $('prompt').value,
     },
     paper: paper.fill(),
@@ -467,7 +470,7 @@ function describe() {
     }),
   }
 }
-async function makeNode(item) {
+function makeNode(item, images) {
   // Project files can only recreate explicit drawing primitives.
   const { type, fill, stroke, points, data } = item
   const attrs = {}
@@ -491,6 +494,7 @@ async function makeNode(item) {
   if (typeof stroke === 'string') attrs.stroke = stroke
   switch (type) {
     case 'Path':
+      if (typeof data !== 'string') throw Error('Invalid path in project')
       return new Konva.Path({ ...attrs, data })
     case 'Circle':
       return new Konva.Circle(attrs)
@@ -499,6 +503,8 @@ async function makeNode(item) {
     case 'RegularPolygon':
       return new Konva.RegularPolygon({ ...attrs, sides: 3 })
     case 'Line':
+      if (!Array.isArray(points) || points.length % 2 || !points.every(Number.isFinite))
+        throw Error('Invalid brush stroke in project')
       return new Konva.Line({
         ...attrs,
         points,
@@ -509,13 +515,26 @@ async function makeNode(item) {
       })
     case 'Image':
       if (meshRevision(item.meshRevision)) attrs.meshRevision = item.meshRevision
-      return new Konva.Image({ ...attrs, image: await decode(item.src) })
+      return new Konva.Image({ ...attrs, image: images.get(item.src) })
     default:
       throw new Error('Unsupported project layer')
   }
 }
+async function drawingImages(nodes) {
+  // Reuse images already on the canvas when only their transform or opacity changed.
+  const images = new Map()
+  for (const node of objects.children) {
+    if (node instanceof Konva.Image) images.set(node.image().src, node.image())
+  }
+  const missing = new Set()
+  for (const node of nodes)
+    if (node.type === 'Image' && !images.has(node.src)) missing.add(node.src)
+  await Promise.all([...missing].map(async (src) => images.set(src, await decode(src))))
+  return images
+}
 let history = [],
   cursor = -1,
+  pending,
   restoring = 0,
   writes = 0,
   content = 0,
@@ -528,17 +547,17 @@ try {
 }
 function saveWorkspace() {
   if (cursor < 0) return
+  // Keep the selection from immediately before each edit for local undo.
+  const selection = view()
+  history[cursor].view = selection
   const revision = ++writes
   const message = (text) => {
     if (revision === writes) $('saveState').textContent = text
   }
   if (!store) return message('Export to save')
   const workspace = {
-    view: view(),
+    view: selection,
     frame: pinned,
-    solo: $('live').classList.contains('solo'),
-    target: $('target').value,
-    resolution: $('resolution').value,
     prompt: $('prompt').value,
     seed: $('seed').value,
     strength: $('strength').value,
@@ -556,12 +575,17 @@ function saveWorkspace() {
     })
     .catch(() => message('Export to save'))
 }
+function historyButtons() {
+  const at = pending?.at ?? cursor
+  $('undo').disabled = at <= 0
+  $('redo').disabled = at >= history.length - 1
+}
 function persist() {
+  pending = undefined
   content++
   layers()
   notifyEdit()
-  $('undo').disabled = cursor <= 0
-  $('redo').disabled = cursor >= history.length - 1
+  historyButtons()
   saveWorkspace()
 }
 function commit() {
@@ -577,9 +601,17 @@ function commit() {
 async function restore(doc, at, workspace) {
   if (!doc) return
   const version = ++restoring
-  const nodes = await Promise.all(doc.nodes.map(makeNode))
-  const frame = workspace?.frame ? await decode(workspace.frame) : null
+  const images = await drawingImages(doc.nodes)
+  const frame = workspace?.frame ? await decode(workspace.frame).catch(() => null) : null
   if (version !== restoring) return
+  if (workspace?.frame && !frame) toast('The saved preview could not open. Showing your drawing instead.')
+  const nodes = []
+  try {
+    for (const item of doc.nodes) nodes.push(makeNode(item, images))
+  } catch (error) {
+    for (const node of nodes) node.destroy()
+    throw error
+  }
   select(null)
   const settings = doc.settings
   if (settings && typeof settings === 'object') {
@@ -615,10 +647,22 @@ async function restore(doc, at, workspace) {
     select(nodes[state.selected])
   const aspect = doc.aspect ?? settings?.liveAspect
   $('liveAspect').value = ['1:1', '2:3', '3:2'].includes(aspect) ? aspect : '1:1'
+  if (state || workspace) {
+    // Older sessions stored export options beside the view. Project files
+    // carry only the choices, never the frozen image or capture permissions.
+    for (const id of ['target', 'resolution']) {
+      const value = state?.[id] ?? workspace?.[id]
+      if ([...$(id).options].some((option) => option.value === value)) $(id).value = value
+    }
+    const solo = state?.solo ?? workspace?.solo
+    if (typeof solo === 'boolean' && solo !== $('live').classList.contains('solo')) {
+      if ($('soloPreview').onclick) $('soloPreview').click()
+      else $('live').classList.toggle('solo', solo)
+    }
+  }
   if (workspace) {
-    for (const id of ['prompt', 'seed', 'strength', 'target', 'resolution'])
+    for (const id of ['prompt', 'seed', 'strength'])
       if (workspace[id] !== undefined) $(id).value = workspace[id]
-    $('live').classList.toggle('solo', !!workspace.solo)
     if (frame && engine === 'browser') {
       const preview = $('preview')
       preview.width = frame.width
@@ -645,8 +689,22 @@ for (const id of ['liveAspect', 'liveSize', 'prompt', 'seed', 'strength', 'liveD
     commit()
   })
 }
-$('undo').onclick = () => restore(history[cursor - 1], cursor - 1)
-$('redo').onclick = () => restore(history[cursor + 1], cursor + 1)
+function travel(step) {
+  // Quick successive shortcuts can arrive while a removed photo is decoding.
+  const at = (pending?.at ?? cursor) + step
+  if (!history[at]) return
+  const request = (pending = { at })
+  historyButtons()
+  request.ready = restore(history[at], at).catch(() => {
+    if (pending === request) toast('Could not restore that edit. Your current drawing is still open.')
+  }).finally(() => {
+    if (pending !== request) return
+    pending = undefined
+    historyButtons()
+  })
+}
+$('undo').onclick = () => travel(-1)
+$('redo').onclick = () => travel(1)
 $('clear').onclick = () => restore({ ...describe(), nodes: [] })
 $('blank').onclick = () => {
   $('projectDialog').close()
@@ -659,9 +717,9 @@ for (const example of examples) {
   const ctx = thumbnail.getContext('2d')
   ctx.fillStyle = example.paper
   ctx.fillRect(0, 0, 128, 128)
-  Promise.all(example.nodes.map(makeNode)).then((nodes) => {
+  drawingImages(example.nodes).then((images) => {
     const group = new Konva.Group()
-    for (const node of nodes) group.add(node)
+    for (const item of example.nodes) group.add(makeNode(item, images))
     ctx.drawImage(
       group.toCanvas({ x: 0, y: 0, width: 1024, height: 1024, pixelRatio: 0.125 }),
       0,
@@ -747,22 +805,26 @@ window.addEventListener('paste', (e) => {
 })
 window.addEventListener('keydown', (e) => {
   if (
-    !$('drawing').clientWidth ||
-    document.querySelector('dialog[open]') ||
-    e.target.matches('input,select,textarea')
+    $('live').hidden ||
+    e.defaultPrevented || e.isComposing || e.altKey ||
+    document.querySelector('dialog[open]')
   )
     return
   const key = e.key.toLowerCase()
   if (e.ctrlKey || e.metaKey) {
-    if (key === 'z' || key === 'y') {
+    if (key === 's' && !e.shiftKey) {
+      e.preventDefault()
+      if (!e.repeat) $('saveProject').click()
+    } else if (
+      (key === 'z' || key === 'y') &&
+      !e.target.closest('input:not([type=range],[type=color]), textarea, [contenteditable=true]')
+    ) {
       e.preventDefault()
       $(e.shiftKey || key === 'y' ? 'redo' : 'undo').click()
-    } else if (key === 's') {
-      e.preventDefault()
-      $('saveProject').click()
     }
     return
   }
+  if (!$('drawing').clientWidth || e.target.closest('input,select,textarea,[contenteditable=true]')) return
   if (key === 'delete' || key === 'backspace') $('remove').click()
   if (key === 'i') $('add').click()
   if (key === 'g') $('toCanvas').click()
@@ -781,7 +843,8 @@ function save(blob, name) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
-$('saveProject').onclick = () => {
+$('saveProject').onclick = async () => {
+  while (pending) await pending.ready
   save(new Blob([JSON.stringify(describe())], { type: 'application/json' }), 'project.json')
   $('projectDialog').close()
 }
@@ -827,7 +890,8 @@ $('target').onchange = () => {
 }
 $('resolution').onchange = () => saveWorkspace()
 $('download').addEventListener('click', exportLabels)
-$('savePng').onclick = () => {
+$('savePng').onclick = async () => {
+  while (pending) await pending.ready
   const size = +$('resolution').value,
     target = $('target').value
   const result = document.createElement('canvas')
