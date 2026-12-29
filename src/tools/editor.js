@@ -1,9 +1,7 @@
-import { sharpen } from './frame-detail.js'
 import { ChevronDown, Image as Picture, Plus, Globe } from 'lucide'
 import { get } from 'idb-keyval'
 import { photos } from '../photos.js'
 import { catalog } from './discover.js'
-import { detailLayer, matchColors } from './enhance-detail.js'
 import { localVideo } from './local-video.js'
 import { option } from './controls.js'
 const info = {
@@ -62,7 +60,15 @@ export function assetEditor(context) {
       signal.aborted ? undefined : module.sequence(context),
     )
   const kit = id === 'ads' ? routeData?.kit : null
-  if (id === 'enhancer' && routeData?.image) return editor(id, routeData.image)
+  if (id === 'enhancer') {
+    const source = src || routeData?.image
+    return import('./enhancer.js').then(({ enhancer, startEnhancer }) => {
+      if (signal.aborted) return
+      if (source) return enhancer(context, source)
+      landing(id)
+      return startEnhancer(context, photos[info.enhancer[1]])
+    })
+  }
   if (src || kit?.image) return editor(id, src || kit.image)
   landing(id)
   function landing(id) {
@@ -239,7 +245,6 @@ export function assetEditor(context) {
     }
     if (signal.aborted) return
     const clip = ['motion', 'video'].includes(id),
-      enhance = id === 'enhancer',
       text = ['motion', 'ads'].includes(id)
     screen.innerHTML =
       '<div class="editDesk"><div id="picture"><canvas id="result"></canvas><canvas id="before"></canvas></div><section class="properties"><h2>' +
@@ -250,22 +255,13 @@ export function assetEditor(context) {
         ? option('moves', 'Camera', ['Push in', 'Pull back', 'Pan right', 'Pan left']) +
           slider('duration', 'Seconds', 3, 1, 10)
         : '') +
-      (enhance
-        ? option('scale', 'Scale', ['2×', '1×', '4×']) +
-          slider('compare', 'Compare', 50, 0, 100) +
-          slider('sharp', 'Sharpness', 28, 0, 100) +
-          '<button id="superResolution">AI upscale 2×</button><small id="aiInfo">Local neural model · RGB images up to 2048 px per side.</small>' +
-          '<details id="creativeDetail"><summary>Creative details · ComfyUI</summary><textarea id="detailPrompt" aria-label="Detail prompt" maxlength="1800" placeholder="Describe the detail to recover…"></textarea>' +
-          slider('denoiseDetail', 'AI strength', 33, 5, 100) +
-          slider('resemblance', 'Resemblance', 38, 0, 100) +
-          '<label>Match color<input id="detailColor" type="checkbox" checked></label><button id="enhanceDetail">Generate details</button><button id="clearDetail" hidden>Clear details</button><small id="detailInfo">Local redraw may change the image. Strength affects the next run.</small></details>'
-        : option('aspect', 'Crop', ['Original', '1:1', '4:5', '9:16', '16:9'])) +
+      option('aspect', 'Crop', ['Original', '1:1', '4:5', '9:16', '16:9']) +
       (text
         ? '<input id="headline" placeholder="Headline" value="Into the wild" maxlength="55"><input id="tagline" placeholder="Tagline" value="Explore the collection" maxlength="60"><label>Text color<input type="color" id="letterColor" value="#ffffff"></label>' +
           slider('placement', 'Position', 75, 15, 90)
         : '') +
       slider('light', 'Brightness', 100, 20, 180) +
-      slider('contrast', 'Contrast', enhance ? 115 : 100, 20, 180) +
+      slider('contrast', 'Contrast', 100, 20, 180) +
       slider('color', 'Saturation', 100, 0, 200) +
       '<small id="resolutionInfo"></small>' +
       (clip
@@ -310,86 +306,14 @@ export function assetEditor(context) {
       kitButton.onclick = () => openAsset('ad-studio', src)
       screen.querySelector('.properties').append(kitButton)
     }
-    const ctx = c.getContext('2d'),
-      before = $('before'),
-      box = $('picture')
-    let ai, generated, matched
-    if (enhance) {
-      const action = $('enhanceDetail'),
-        status = $('detailInfo')
-      $('creativeDetail').open = routeData?.mode === 'details'
-      action.onclick = async () => {
-        const prompt = $('detailPrompt').value.trim()
-        if (!prompt) return (status.textContent = 'Write a prompt first.')
-        if (context.runner.mode() !== 'comfyui') return context.runner.pair('comfyui')
-        action.disabled = true
-        status.textContent = 'Redrawing locally…'
-        try {
-          generated = await detailLayer(
-            context.runner,
-            img,
-            prompt,
-            +$('denoiseDetail').value / 100,
-            signal,
-          )
-          matched = matchColors(generated, img)
-          $('clearDetail').hidden = false
-          status.textContent =
-            'Detail layer · ' +
-            generated.width +
-            ' × ' +
-            generated.height +
-            ' px. Adjust resemblance to mix with the source.'
-          draw()
-        } catch (e) {
-          if (!signal.aborted) status.textContent = e.message
-        } finally {
-          action.disabled = false
-        }
-      }
-      $('clearDetail').onclick = () => {
-        generated = matched = null
-        $('clearDetail').hidden = true
-        status.textContent = 'Detail layer removed.'
-        draw()
-      }
-      const button = $('superResolution'),
-        info = $('aiInfo')
-      button.onclick = async () => {
-        if (ai) {
-          ai = null
-          button.textContent = 'AI upscale 2×'
-          info.textContent = 'Local resize'
-          $('scale').disabled = false
-          draw()
-          return
-        }
-        button.disabled = true
-        info.textContent = 'Loading local model…'
-        try {
-          const { upscale } = await import('./upscale.js')
-          ai = await upscale(img, signal, (n) => (info.textContent = 'Processing · ' + n + '%'))
-          if (signal.aborted) return
-          $('scale').value = '2×'
-          $('scale').disabled = true
-          button.textContent = 'Use conventional resize'
-          info.textContent = 'UpscalerJS · RDN 2×'
-          draw()
-        } catch (e) {
-          if (!signal.aborted) info.textContent = e.message
-        } finally {
-          button.disabled = false
-        }
-      }
-    }
-    before.hidden = !enhance
+    const ctx = c.getContext('2d')
+    $('before').hidden = true
     function draw(t = 0) {
       const ratio = ($('aspect')?.value || 'Original').split(':')
       const ar = ratio.length === 2 ? ratio[0] / ratio[1] : img.width / img.height
-      const mult = enhance ? parseInt($('scale').value) : 1
       const w = Math.min(img.width, img.height * ar),
         h = w / ar
-      const m = Math.min(mult, (clip ? 1280 : 4096) / Math.max(w, h))
+      const m = Math.min(1, (clip ? 1280 : 4096) / Math.max(w, h))
       const W = Math.max(2, Math.round((w * m) / 2) * 2),
         H = Math.max(2, Math.round((h * m) / 2) * 2)
       if (c.width !== W || c.height !== H) {
@@ -417,20 +341,8 @@ export function assetEditor(context) {
         $('color').value +
         '%)'
       ctx.imageSmoothingQuality = 'high'
-      if (ai) ctx.drawImage(ai, 0, 0, W, H)
-      else ctx.drawImage(...args)
-      if (generated) {
-        ctx.globalAlpha = 1 - +$('resemblance').value / 100
-        ctx.drawImage($('detailColor').checked ? matched : generated, 0, 0, W, H)
-      }
+      ctx.drawImage(...args)
       ctx.restore()
-      if (enhance) {
-        before.width = W
-        before.height = H
-        before.getContext('2d').drawImage(...args)
-        updateWipe()
-        sharpen(c, +$('sharp').value / 100)
-      }
       if (text) {
         const y = (H * +$('placement').value) / 100
         const x = W * 0.07 + (clip ? 0.04 * W * t : 0)
@@ -464,14 +376,7 @@ export function assetEditor(context) {
         H +
         (clip
           ? ' · ' + $('duration').value + ' s'
-          : enhance
-            ? ai
-              ? ' · Neural super-resolution'
-              : ' · Local resize and sharpening'
-            : ' · Local processing')
-    }
-    function updateWipe() {
-      before.style.clipPath = 'inset(0 ' + (100 - $('compare').value) + '% 0 0)'
+          : ' · Local processing')
     }
     let frame, recorder
     const loop = (ms) => {
@@ -481,11 +386,7 @@ export function assetEditor(context) {
     if (clip) frame = requestAnimationFrame(loop)
     else {
       draw()
-      screen.querySelector('.properties').oninput = (e) => {
-        if (['detailPrompt', 'denoiseDetail'].includes(e.target.id)) return
-        if (e.target.id === 'compare') updateWipe()
-        else draw()
-      }
+      screen.querySelector('.properties').oninput = () => draw()
     }
     signal.addEventListener(
       'abort',
@@ -499,7 +400,6 @@ export function assetEditor(context) {
       },
       { once: true },
     )
-    if (enhance && routeData?.mode === 'rdn') $('superResolution').click()
     $('change').onclick = () => assets((src) => openAsset(id, src))
     $('exportArt').onclick = () => c.toBlob((blob) => save(blob, id + '.png'))
     $('send').onclick = () => {

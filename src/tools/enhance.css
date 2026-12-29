@@ -1,0 +1,85 @@
+body[data-tool='enhancer'] .enhanceDesk #picture {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 66px);
+  gap: 12px;
+  min-width: 0;
+}
+.enhanceDesk .properties { width: min(294px, 100%); }
+.enhanceDesk fieldset {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+  min-width: 0;
+}
+.enhanceDesk details {
+  background: #1c1c1e;
+  padding: 12px;
+  border-radius: 12px;
+}
+.enhanceDesk details[open] > * + * { margin-top: 12px; }
+.enhanceDesk details :is(button, textarea) { width: 100%; }
+.enhanceDesk summary { cursor: pointer; }
+.enhanceDesk small { display: block; line-height: 1.45; overflow-wrap: anywhere; }
+.enhanceDesk .properties label { font-size: 13px; gap: 6px; }
+.enhanceDesk .properties input[type=range] { flex: 1; min-width: 0; }
+.enhanceDesk .properties output { width: 26px; text-align: end; }
+.enhanceDesk select { min-width: 0; max-width: 76%; }
+.enhanceDesk #scenePreview { width: 72px; height: 52px; object-fit: cover; }
+.enhanceToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.enhanceToolbar :is(button,select) { padding: 8px 10px; font-size: 13px; }
+.enhanceToolbar label { display: flex; gap: 6px; align-items: center; }
+.enhanceToolbar input[type=range] { flex: 1; min-width: 60px; }
+#enhanceViewport {
+  flex: 1;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  min-height: 0;
+  background: #181818;
+  border-radius: 14px;
+}
+#enhanceBox { position: relative; flex: none; user-select: none; }
+#enhanceBox[data-view='Split'] { cursor: ew-resize; touch-action: none; }
+#enhanceBox[data-view='Split']::after {
+  content: '';
+  position: absolute;
+  left: var(--split);
+  top: 0;
+  height: 100%;
+  border-left: 2px solid white;
+  box-shadow: 0 0 8px #0008;
+}
+#picture #enhanceBox[data-view='Side by side'] canvas { width: 50%; }
+#picture #enhanceBox[data-view='Side by side'] :is(#result, #tileGuides) { left: 50%; }
+#tileGuides { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#tileGuides i { position: absolute; border: 0 dashed #00e3ed; filter: drop-shadow(1px 1px 1px black); }
+#faceGuide { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 1px dashed white; box-shadow: 0 0 1px black; }
+.enhanceHistory { display: flex; gap: 8px; overflow-x: auto; max-width: 100%; }
+.enhanceHistory > div { display: flex; gap: 3px; flex: none; }
+.enhanceHistory button { padding: 4px 8px; font-size: 12px; }
+.enhanceHistory span { max-width: 125px; }
+.enhanceHistory img { height: 38px; width: 56px; border-radius: 5px; }
+.enhance-photo { position: relative; }
+.enhance-photo #tryEnhance { position: absolute; right: 12px; top: 12px; height: 34px; font-size: 13px; background: #111c; color: white; }
+#resumeEnhance { position: absolute; top: 12px; left: 12px; height: 34px; font-size: 13px; background: #111c; color: white; }
+dialog.enhanceSaved { width: min(720px, 95vw); }
+.enhanceSaved .enhanceHistory { flex-wrap: wrap; }
+@media (max-width: 1060px) {
+  body[data-tool='enhancer'] .enhanceDesk #picture { height: 56dvh; flex: none; }
+  .enhanceDesk .properties { width: 100%; }
+}
+@media (max-width: 800px) {
+  body[data-tool='enhancer'] .enhanceDesk #picture { height: 52dvh; gap: 6px; }
+  .enhanceToolbar { gap: 4px; }
+  .enhanceToolbar :is(button,select) { padding: 6px; }
+}
