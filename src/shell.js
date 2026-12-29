@@ -258,10 +258,12 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
             '</button><div id="secondary" ' +
             (registry.ids.slice(7).includes(route) ? '' : 'hidden') +
             '>' +
-            registry.ids.slice(7).map(nav).join('') +
+            registry.ids.slice(7).filter(id => !['rates', 'imagineart'].includes(id)).map(nav).join('') +
             '</div>') +
       '<div class="sideBottom">' +
       (route === 'files' ? '<a href="#workspace?tab=teams">Team workspace</a>' : '') +
+      link('imagineart', 'ImagineArt') +
+      link('rates', 'Models and rates') +
       link('apps', 'Apps') +
       link('files', 'Files') +
       link('realtime', 'Realtime canvas') +
@@ -291,7 +293,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
           for (const job of rows.filter((row) => row.url).slice(0, 12)) {
             const btn = document.createElement('button')
             btn.textContent = job.trigger || job.requestId
-            btn.onclick = () => openTool('style', { weights: job.url, trigger: job.trigger })
+            btn.onclick = () => openTool('style', { weights: job.url, trigger: job.trigger, styleJob: job.requestId })
             links.append(btn)
           }
           if (!links.children.length) links.textContent = 'Finish training to use a style here.'
