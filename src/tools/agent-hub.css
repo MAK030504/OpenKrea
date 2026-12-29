@@ -1,0 +1,111 @@
+#agentHub {
+  width: min(648px, 94vw);
+  max-height: 89dvh;
+  padding: 0;
+  border: 1px solid #434347;
+  border-radius: 22px;
+  color: #f8f8fa;
+  background: #17171a;
+  line-height: 1.4;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#agentHub::backdrop { background: #0009 }
+#agentHub header, #agentHub nav, #agentHub .agentLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+#agentHub header, #agentHub nav, #agentHub .agentPane { padding: 14px 18px }
+#agentHub header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-content: space-between;
+  background: #17171a;
+  font-size: 18px;
+}
+#agentHub nav {
+  padding-block: 4px;
+  position: static;
+  width: auto;
+  height: auto;
+  background: none;
+  flex-direction: row;
+  border: none;
+  overflow: visible;
+}
+#agentHub button, #agentHub nav button {
+  width: auto;
+  min-height: 34px;
+  height: auto;
+  padding: 7px 13px;
+  font: inherit;
+  color: #f6f6f8;
+  background: #343438;
+  border: 1px solid #444448;
+  border-radius: 18px;
+  white-space: normal;
+}
+#agentHub nav button[aria-pressed=true], #agentHub button.primary {
+  background: #f4f4f5;
+  color: #19191b;
+}
+#agentHub button:hover { border-color: #a6a6b4 }
+#agentHub button:disabled { opacity: .52 }
+#agentHub a { color: #c1d9ff; text-decoration: underline }
+#agentHub section {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  margin: 14px 0;
+  background: #222226;
+  border-radius: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#agentHub label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin: 3px 0;
+  color: #cccdd4;
+  font-size: 13px;
+}
+#agentHub :is(input:not([type=checkbox]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  background: #151518;
+  color: white;
+  border-radius: 10px;
+  border: 1px solid #46464d;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#agentHub textarea { min-height: 92px; resize: vertical }
+#agentHub p { white-space: pre-wrap; margin: 0; color: #d5d5dc }
+#agentHub small { color: #b7b7c1 }
+#agentHub img { max-width: 100%; max-height: 340px; border-radius: 10px }
+#agentHub .agentLine img { width: 62px; height: 62px; object-fit: cover }
+#agentHub audio { max-width: 100% }
+#agentHub [role=status]:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  padding: 14px 18px;
+  color: #f6e3b6;
+  background: #17171a;
+  border-top: 1px solid #383840;
+}
+#agentHub summary { cursor: pointer }
+#agentHub details p { margin-block: 8px }
+#activeAssistant { max-width: 100%; overflow-wrap: anywhere; white-space: normal }
+#agentOptions .row { flex-wrap: wrap }
+@media(max-width: 800px) {
+  #agentHub nav { gap: 5px }
+  #agentHub nav button { padding: 6px 9px; font-size: 12px }
+  #agentHub input, #agentHub textarea { font-size: 16px }
+}

@@ -496,6 +496,7 @@ export function shell({ $, toast, save, flatten, place, resize, runner, tools = 
     const [requested, query] = location.hash.slice(1).replace(/^\//, '').split('?')
     routeParams = new URLSearchParams(query)
     const aliases = new Map([
+      ['bots', 'agent'],
       ['apps/edit/image-to-image', 'image'],
       ['apps/edit/remove-object', 'retouch'],
       ['apps/edit/remove-text', 'retouch'],

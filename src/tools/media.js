@@ -1,4 +1,5 @@
 import {
+  Bot,
   Grid2X2,
   Megaphone,
   Smartphone,
@@ -343,14 +344,21 @@ export async function agent({
   state,
   routeData,
   openTool,
+  keep,
+  save,
+  openAsset,
+  storeFiles,
+  allFiles,
 }) {
   screen.innerHTML = `<div class="agentView">
   <div id="conversation"></div>
   <div class="composer">
+  <button id="activeAssistant" hidden></button>
   <div id="agentPhoto" hidden><img alt="Attached picture"><small></small><button id="agentDetach" aria-label="Remove picture">×</button></div>
   <textarea id="brief" rows="2" maxlength="2000" aria-label="Agent brief" placeholder="Describe your idea for an image or video draft."></textarea>
   <div class="row agentTools">
     <button id="agentAdd" title="Attach a picture or change response length" aria-controls="agentOptions" aria-expanded="false">${ico(Plus)}</button>
+    <button id="agentHubOpen" title="Assistant tools and context" aria-haspopup="dialog">${ico(Bot)}</button>
     <span class="space"></span><button id="agentConnect" title="Connect Ollama">${ico(Cable)}</button>
     <select aria-label="Chat model" id="agentModel"><option value="${writerId}">${writerLabel}</option></select>
     <button id="agentDictate" title="Dictate request" aria-pressed="false">${ico(Mic)}</button>
@@ -361,6 +369,7 @@ export async function agent({
     <div class="row"><button id="agentAssets">Select asset</button><button id="agentFile">Upload image</button>
     <select id="agentLength" aria-label="Draft length"><option value="64">Brief</option><option selected value="128">Standard</option><option value="256">Longer</option></select></div>
     <div class="row" id="localInputActions">
+      <button id="agentBots">Bots</button>
       <button id="agentListen">Dictate locally</button><button id="agentAudio">Audio file</button>
       <input type="file" accept="audio/*" id="agentRecording" hidden>
       <button id="agentRecognize" hidden>Identify picture</button>
@@ -501,6 +510,11 @@ export async function agent({
     navigation()
     $('agentFilm').disabled = $('agentImage').disabled = history.at(-1)?.role !== 'assistant'
   }
+  const { assistantHub } = await import('./agent-hub.js')
+  if (signal.aborted) return
+  const hub = await assistantHub({ $, screen, signal, db, runner, save, keep, openAsset, openTool, storeFiles, allFiles,
+    toast, brief, inputs, currentDraft: () => history.at(-1)?.content || '' })
+  if (signal.aborted) return
   draw()
   $('agentConnect').onclick = async () => {
     if (!runner.connected()) return runner.pair('comfyui')
@@ -533,7 +547,6 @@ export async function agent({
     live.textContent = message
   }
   $('agentModel').onchange = () => {
-    $('agentLength').hidden = $('agentModel').value !== writerId
     say('')
   }
   $('stopAgent').onclick = () => active?.abort()
@@ -556,7 +569,7 @@ export async function agent({
     active = request
     const abort = AbortSignal.any([signal, request.signal])
     function busy(value) {
-      threadsMenu.inert = brief.disabled = value
+      $('activeAssistant').disabled = threadsMenu.inert = brief.disabled = value
       $('askAgent').hidden = value
       $('stopAgent').hidden = !value
       for (const row of rows)
@@ -568,10 +581,13 @@ export async function agent({
     try {
       if (local && !state.writerReady && !(await writerApproval($('writerStart'), abort))) return
       abort.throwIfAborted()
+      const scope = await hub.prepare(content)
+      abort.throwIfAborted()
+      const maxTokens = scope.effort || +$('agentLength').value
       const user = { role: 'user', content, ...(photo && { photo }) }
       const messages = [...history, user].slice(-15).map((entry) => ({
         role: entry.role,
-        content: entry.content + (entry.photo ? '\nReference: ' + entry.photo.text : ''),
+        content: (entry === user ? scope.content : entry.content) + (entry.photo ? '\nReference: ' + entry.photo.text : ''),
       }))
       let text
       if (local) {
@@ -579,7 +595,7 @@ export async function agent({
         text = await draftText({
           messages,
           signal: abort,
-          maxTokens: +$('agentLength').value,
+          maxTokens,
           localFiles: runner.launched(),
           onProgress: (percent, label) =>
             say(percent < 100 ? label + ' · ' + percent + '%' : label),
@@ -588,7 +604,7 @@ export async function agent({
       } else {
         say('Waiting for Ollama…')
         if (photo) messages.at(-1).images = [photo.image.split(',')[1]]
-        text = (await runner.agent({ model, messages }, abort)).text
+        text = (await runner.agent({ model, messages, maxTokens }, abort)).text
       }
       abort.throwIfAborted()
       if (!text?.trim()) throw Error('No draft came back. Try sending your request again.')
@@ -602,7 +618,7 @@ export async function agent({
       draw()
       say('')
       brief.scrollIntoView({ block: 'nearest' })
-      await saveChats().catch(() => say('Storage is full. Copy your draft before leaving.'))
+      await Promise.all([saveChats(), hub.complete(scope, text)]).catch(() => say('Storage is full. Copy your draft before leaving.'))
     } catch (e) {
       if (signal.aborted) return
       say(request.signal.aborted ? 'Stopped. Edit the request or send it again.' : e.message)

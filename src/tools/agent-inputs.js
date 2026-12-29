@@ -164,6 +164,7 @@ export function chatInputs({ $, brief, assets, upload, signal, toast, state }) {
   signal.addEventListener('abort', stop, { once: true })
   return {
     photo: () => picture,
+    restore: item => { stop(); preview(item) },
     stop,
     clear: () => {
       stop()
