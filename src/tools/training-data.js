@@ -2,8 +2,9 @@
 // and paired by stem, even when two camera rolls use the same filenames.
 import { Zip, ZipPassThrough, strToU8 } from 'fflate'
 
-export const freshSet = () => ({
-  model: 'flux',
+export const freshSet = (model = 'flux') => ({
+  model,
+  ...(model === 'ltx' && { rank: 32, learningRate: 0.0002, ratio: '16:9', resolution: 'medium' }),
   title: 'My style',
   trigger: 'MY_STYLE',
   steps: 500,
@@ -12,15 +13,19 @@ export const freshSet = () => ({
 
 export function validateSet(project, partial = false) {
   const { model, title, trigger, steps, items } = project
-  if (model !== 'flux') throw Error('Choose the image trainer.')
+  if (!['flux', 'ltx'].includes(model)) throw Error('Choose the image or video trainer.')
+  const video = model === 'ltx'
   if (!partial && (!title.trim() || !/^[a-zA-Z0-9_]{2,32}$/.test(trigger)))
     throw Error('Give the style a name and use 2–32 letters, numbers or underscores for the trigger.')
-  if (![500, 1000, 1500].includes(steps)) throw Error('Choose a training length.')
+  if (!(video ? [500, 1000, 1500, 2000] : [500, 1000, 1500]).includes(steps)) throw Error('Choose a training length.')
   if ((!partial && items.length < 3) || items.length > 30 ||
-      items.reduce((sum, row) => sum + row.file.size, 0) > 10_000_000)
-    throw Error('Select 3–30 images totalling up to 10 MB.')
+      items.reduce((sum, row) => sum + row.file.size, 0) > (video ? 125_000_000 : 10_000_000))
+    throw Error(video ? 'Select 3–30 video clips totalling up to 125 MB.' : 'Select 3–30 images totalling up to 10 MB.')
   for (const { file, caption } of items) {
-    if (!file.size || !/^image\/(png|jpeg|webp)$/.test(file.type))
+    if (video) {
+      if (!file.size || !['video/mp4', 'video/quicktime'].includes(file.type))
+        throw Error('Choose non-empty MP4 or MOV clips only.')
+    } else if (!file.size || !/^image\/(png|jpeg|webp)$/.test(file.type))
       throw Error('Choose non-empty PNG, JPEG or WebP pictures.')
     if (caption.length > 500) throw Error('Keep each caption within 500 characters.')
   }
@@ -42,7 +47,7 @@ export async function datasetZip(project, { exporting = false, signal, progress 
   const captions = items.some(({ caption }) => caption.trim())
   const files = []
   for (const [index, { file, caption }] of items.entries()) {
-    const path = index + '.' + file.type.split('/')[1]
+    const path = index + '.' + (file.type === 'video/quicktime' ? 'mov' : file.type.split('/')[1])
     files.push({ path, caption })
     const entry = new ZipPassThrough(path)
     zip.add(entry)
@@ -52,7 +57,10 @@ export async function datasetZip(project, { exporting = false, signal, progress 
       entry.push(new Uint8Array(await file.slice(offset, end).arrayBuffer()), end >= file.size)
     }
     // FLUX does not prepend trigger_word when the input has a caption.
-    if (captions) text(index + '.txt', [settings.trigger, caption.trim()].filter(Boolean).join(', '))
+    // The video trainer always prepends trigger_phrase itself.
+    if (settings.model === 'ltx') {
+      if (caption.trim()) text(index + '.txt', caption.trim())
+    } else if (captions) text(index + '.txt', [settings.trigger, caption.trim()].filter(Boolean).join(', '))
     progress?.(index + 1, items.length)
   }
   if (exporting) text('openkrea.json', JSON.stringify({ ...settings, files }, null, 2))

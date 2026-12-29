@@ -2,6 +2,7 @@ import './training.css'
 import { del, get, set, update } from 'idb-keyval'
 import { sceneHistory } from './scene-history.js'
 import { datasetZip, freshSet, validateSet } from './training-data.js'
+import { checkClip, uploadClips } from './training-video.js'
 import { trainingJobs } from './training-jobs.js'
 
 const versionsKey = 'training-versions-v1'
@@ -11,17 +12,25 @@ export function training(ctx) {
   const { $, form, open, db, runner, toast, save, signal, dataURL } = ctx
   form.classList.add('trainingEditor')
   form.innerHTML = `<fieldset>
-    <div class="row"><b>FLUX · Image style</b><span class="space"></span>
+    <div class="row"><label>Train<select name="model"><option value="flux">Image style · FLUX</option>
+      <option value="ltx">Video style · LTX 2.3</option></select></label><span class="space"></span>
       <button type="button" id="undoTraining">Undo</button><button type="button" id="redoTraining">Redo</button></div>
     <label>Style name<input name="title" required maxlength="64"></label>
     <label>Trigger word<input required name="trigger" pattern="[a-zA-Z0-9_]{2,32}" maxlength="32"></label>
     <small>Choose a short, unique word to bring this style into future prompts.</small>
-    <b>Training pictures</b>
-    <small>3–30 PNG, JPEG or WebP pictures · 10 MB total. Each new selection replaces the set.</small>
+    <b>Training files</b>
+    <small id="trainingLimits"></small>
     <input type="file" name="dataset" aria-label="Choose training pictures" accept="image/png,image/jpeg,image/webp" multiple>
     <output id="trainingCount"></output><div class="trainingSet"></div>
     <details><summary>Advanced</summary>
-      <label>Training steps<select name="steps"><option>500</option><option>1000</option><option>1500</option></select></label>
+      <label>Training steps<select name="steps"><option>500</option><option>1000</option><option>1500</option><option id="videoSteps">2000</option></select></label>
+      <div id="videoTrainingOptions" hidden>
+        <label>Shape<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
+        <label>Resolution<select name="resolution"><option>low</option><option>medium</option><option>high</option></select></label>
+        <label>Learning rate<select name="learningRate"><option>0.0001</option><option>0.0002</option><option>0.0004</option></select></label>
+        <label>Rank<select name="rank"><option>8</option><option>16</option><option>32</option><option>64</option><option>128</option></select></label>
+        <small>Clips fit 89 frames at 24 fps. Original audio is uploaded but excluded from training.</small>
+      </div>
       <small>More steps can raise the cost. Leave captions empty to teach the style with the trigger word alone.</small>
     </details>
     <div class="row"><button type="button" id="saveTraining">Save version</button>
@@ -32,7 +41,7 @@ export function training(ctx) {
     <small>Training needs your paid fal account. The files and captions leave this device only after confirmation.</small>
     <button class="primary" type="submit">Review paid training →</button>
     <button type="button" id="pairMedia">Set up fal</button>
-    </fieldset><output role="status" id="trainingStatus"></output>`
+    </fieldset><button type="button" id="stopTrainingUpload" hidden>Stop upload</button><output role="status" id="trainingStatus"></output>`
   const field = (name) => form.elements.namedItem(name)
   const grid = form.querySelector('.trainingSet')
   const status = $('trainingStatus')
@@ -43,9 +52,15 @@ export function training(ctx) {
   const urls = []
   const clearPreviews = () => urls.splice(0).forEach((url) => URL.revokeObjectURL(url))
   signal.addEventListener('abort', clearPreviews, { once: true })
+  const video = () => field('model').value === 'ltx'
+  const videoSettings = ['ratio', 'resolution', 'rank', 'learningRate']
   function read() {
     return {
-      model: 'flux',
+      model: field('model').value,
+      ...(video() && {
+        ratio: field('ratio').value, resolution: field('resolution').value,
+        rank: +field('rank').value, learningRate: +field('learningRate').value,
+      }),
       title: field('title').value,
       trigger: field('trigger').value,
       steps: +field('steps').value,
@@ -53,7 +68,15 @@ export function training(ctx) {
     }
   }
   function restore(project) {
-    for (const key of ['title', 'trigger', 'steps']) field(key).value = project[key]
+    field('model').value = project.model
+    $('videoTrainingOptions').hidden = $('videoSteps').hidden = $('videoSteps').disabled = !video()
+    field('dataset').accept = video() ? 'video/mp4,video/quicktime' : 'image/png,image/jpeg,image/webp'
+    field('dataset').setAttribute('aria-label', video() ? 'Choose training clips' : 'Choose training pictures')
+    $('trainingLimits').textContent = (video()
+      ? '3–30 MP4 or MOV clips · 125 MB total. Aim for at least ten clips. Sound will also be uploaded.'
+      : '3–30 PNG, JPEG or WebP pictures · 10 MB total.') + ' Each new selection replaces the set.'
+    for (const key of ['title', 'trigger', 'steps', ...videoSettings])
+      if (key in project) field(key).value = project[key]
     items = project.items
     field('dataset').value = ''
     field('rights').checked = false
@@ -67,8 +90,13 @@ export function training(ctx) {
     $('trainingCount').textContent = items.length + ' files · ' + (bytes / 1e6).toFixed(2) + ' MB'
     items.forEach(({ file, caption }, index) => {
       const figure = document.createElement('figure')
-      const preview = document.createElement('img')
-      preview.alt = 'Training picture ' + (index + 1)
+      const preview = document.createElement(video() ? 'video' : 'img')
+      if (video()) {
+        preview.controls = true
+        preview.playsInline = true
+        preview.preload = 'metadata'
+        preview.setAttribute('aria-label', 'Training clip ' + (index + 1))
+      } else preview.alt = 'Training picture ' + (index + 1)
       preview.src = URL.createObjectURL(file)
       urls.push(preview.src)
       const label = document.createElement('figcaption')
@@ -96,8 +124,9 @@ export function training(ctx) {
     restore(project)
     history.remember()
   }
-  for (const name of ['title', 'trigger', 'steps']) field(name).onchange = () => history.remember()
-  $('clearTraining').onclick = () => replace(freshSet())
+  field('model').onchange = () => replace(freshSet(field('model').value))
+  for (const name of ['title', 'trigger', 'steps', ...videoSettings]) field(name).onchange = () => history.remember()
+  $('clearTraining').onclick = () => replace(freshSet(field('model').value))
   $('pairMedia').onclick = () => runner.pair('fal')
 
   function guard(fn) {
@@ -122,9 +151,13 @@ export function training(ctx) {
     if (!files.length) return
     const next = { ...read(), items: files.map((file) => ({ file, caption: '' })) }
     validateSet(next, true)
-    status.textContent = 'Checking pictures…'
+    status.textContent = video() ? 'Checking clips…' : 'Checking pictures…'
     for (const file of files) {
       signal.throwIfAborted()
+      if (video()) {
+        await checkClip(file, signal)
+        continue
+      }
       const bitmap = await createImageBitmap(file).catch(() => {
         throw Error('Cannot read ' + file.name + '. Choose another file.')
       })
@@ -145,7 +178,7 @@ export function training(ctx) {
       const row = document.createElement('div')
       row.className = 'row'
       const title = document.createElement('small')
-      title.textContent = [entry.title, entry.count + ' files', new Date(entry.created).toLocaleString()].join(' · ')
+      title.textContent = [entry.title, entry.model === 'ltx' ? 'Video' : 'Image', entry.count + ' files', new Date(entry.created).toLocaleString()].join(' · ')
       const load = document.createElement('button')
       load.textContent = 'Reopen'
       load.onclick = guard(() => reopen(entry.id))
@@ -155,7 +188,7 @@ export function training(ctx) {
         if (!confirm('Remove this saved version and its files? Jobs remain in history.')) return
         await del(versionKey(entry.id), db)
         await update(versionsKey, (all) => all.filter((v) => v.id !== entry.id), db)
-        await showVersions()
+        await Promise.all([showVersions(), jobs.refresh()])
       })
       row.append(title, load, remove)
       panel.append(row)
@@ -173,7 +206,7 @@ export function training(ctx) {
   }
   async function saveVersion(project) {
     const id = crypto.randomUUID()
-    const entry = { id, title: project.title, count: project.items.length, created: Date.now() }
+    const entry = { id, model: project.model, title: project.title, count: project.items.length, created: Date.now() }
     try {
       await set(versionKey(id), project, db)
       await update(versionsKey, (all = []) => [entry, ...all], db)
@@ -184,15 +217,18 @@ export function training(ctx) {
     await showVersions()
     return id
   }
-  const jobs = trainingJobs(ctx, reopen)
+  const jobs = trainingJobs(ctx, (id) => {
+    if (form.querySelector('fieldset').disabled) throw Error('Wait for your current operation to finish.')
+    return reopen(id)
+  })
   $('saveTraining').onclick = guard(async () => {
     const project = read()
     validateSet(project, true)
     await saveVersion(project)
     status.textContent = 'Version saved in this browser.'
   })
-  const pack = (project, exporting) => datasetZip(project, {
-    signal, exporting,
+  const pack = (project, exporting, transfer = signal) => datasetZip(project, {
+    signal: transfer, exporting,
     progress: (index, total) => status.textContent = 'Packing file ' + index + ' of ' + total,
   })
   $('zipDataset').onclick = guard(async () => {
@@ -205,16 +241,48 @@ export function training(ctx) {
     validateSet(project)
     if (!runner.hostedReady('fal')) return runner.pair('fal')
     if (!field('rights').checked) throw Error('Confirm permission to train on this set.')
-    if (!confirm('Send ' + project.items.length + ' pictures, captions and trigger “' + project.trigger +
-        '” to fal for ' + project.steps + ' FLUX training steps? This is a paid request. The exact fee is unknown.')) return
-    const version = await saveVersion(project)
-    const { blob, captions } = await pack(project, false)
-    const source = await dataURL(blob)
-    signal.throwIfAborted()
-    status.textContent = 'Sending this set to fal…'
+    const clips = project.model === 'ltx'
     const { trigger, steps, title } = project
-    const receipt = await jobs.submit({ kind: 'train', source, captions, trigger, steps, rights: true },
-      { version, title, trigger, steps })
+    const format = clips ? ' clips including their audio' : ' pictures'
+    const details = clips ? 'LTX 2.3 · ' + project.ratio + ' · ' + project.resolution +
+      ' · rank ' + project.rank + ' · learning rate ' + project.learningRate : 'FLUX'
+    if (!confirm('Send ' + project.items.length + format + ', captions and trigger “' + trigger +
+        '” to fal for ' + steps + ' training steps with ' + details +
+        '? This is a paid request. Check fal for the current cost.')) return
+    const version = await saveVersion(project)
+    let receipt
+    if (clips) {
+      const controller = new AbortController()
+      const stop = $('stopTrainingUpload')
+      stop.hidden = false
+      stop.onclick = () => {
+        controller.abort(Error('Stopped. Training did not start.'))
+        stop.hidden = true
+        status.textContent = 'Stopping before training starts…'
+      }
+      const transfer = AbortSignal.any([controller.signal, signal])
+      let upload
+      try {
+        const { blob } = await pack(project, false, transfer)
+        upload = await uploadClips(ctx, blob, transfer, (step) => status.textContent = step)
+      } finally {
+        stop.hidden = true
+        stop.onclick = null
+      }
+      transfer.throwIfAborted()
+      status.textContent = 'Submitting training to fal…'
+      const { ratio, rank, learningRate, resolution } = project
+      receipt = await jobs.submit({
+        kind: 'train-video', upload, trigger, steps, rights: true, ratio, rank, learningRate, resolution,
+      }, { version, title, trigger, steps, ratio })
+    } else {
+      const { blob, captions } = await pack(project, false)
+      const source = await dataURL(blob)
+      signal.throwIfAborted()
+      status.textContent = 'Sending this set to fal…'
+      receipt = await jobs.submit({ kind: 'train', source, captions, trigger, steps, rights: true },
+        { version, title, trigger, steps })
+    }
     status.textContent = 'Submitted · ' + receipt.requestId
     field('rights').checked = false
   })

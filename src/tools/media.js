@@ -103,12 +103,12 @@ export function media({
   if (train) {
     banner.querySelector('h1').insertAdjacentHTML('afterbegin', badge('train'))
     banner.querySelector('p').textContent =
-      'Teach a style from your pictures. Prepare examples here for free, then train with your paid fal account.'
+      'Teach a style from pictures or clips. Prepare examples here for free, then train with your paid fal account.'
     const how = document.createElement('button')
     how.className = 'learnTraining'
     how.textContent = 'Learn more'
     const guide = document.createElement('dialog')
-    guide.innerHTML = `<h2>Training a style LoRA</h2><p>Choose 3–30 authorized images with a consistent style and a variety of subjects. Keep the set under 10 MB.</p><p>Choose a unique word to use in future prompts. Describe each picture to separate the subject from the style. For example, try a blue teapot in morning light. Save a version or export the pictures and captions as a ZIP.</p><p>For hosted training, pair a runner with a fal key, choose steps and review the upload. Charges apply after confirmation. Check the job status here, then choose Generate with this LoRA to reuse the weights.</p><button>Close</button>`
+    guide.innerHTML = `<h2>Training a style LoRA</h2><p>Choose 3–30 authorized images with a consistent style and a variety of subjects. Keep pictures under 10 MB in total. For a video style, use MP4 or MOV clips totalling up to 125 MB.</p><p>Choose a unique word to use in future prompts. Describe each picture to separate the subject from the style. For example, try a blue teapot in morning light. Save a version or export the pictures and captions as a ZIP.</p><p>For hosted training, pair a runner with a fal key, choose steps and review the upload. Charges apply after confirmation. Check the job status here, then choose Generate with this LoRA to reuse the weights.</p><button>Close</button>`
     guide.querySelector('button').onclick = () => guide.close()
     banner.append(guide)
     how.onclick = () => guide.showModal()

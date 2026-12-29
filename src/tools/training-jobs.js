@@ -1,8 +1,10 @@
-import { get, update } from 'idb-keyval'
+import { getMany, update } from 'idb-keyval'
+import { videoPrompt } from './training-video.js'
 
 // Keep the existing image queue key for the style sidebar. Requests are
 // resumed by provider ID. A status check never repeats a paid submission.
-const keyFor = () => 'jobs-train'
+const keyFor = (kind) => kind === 'train' ? 'jobs-train' : 'jobs-video-styles'
+const modelName = (job) => job.kind === 'train' ? 'FLUX' : 'LTX 2.3'
 const storeJob = (job, db) => update(keyFor(job.kind), (items = []) => [
   job, ...items.filter((old) => old.requestId !== job.requestId),
 ], db)
@@ -25,7 +27,12 @@ export function trainingJobs(ctx, reopen) {
   }
 
   async function submit(request, recipe) {
-    const receipt = await runner.media({ ...request, action: 'submit', confirmed: true })
+    let receipt
+    try {
+      receipt = await runner.media({ ...request, action: 'submit', confirmed: true })
+    } catch (error) {
+      throw Error(error.message + ' Check your fal jobs before submitting again.')
+    }
     const job = { ...receipt, ...recipe, status: 'Submitted', kind: request.kind, created: Date.now() }
     try {
       await storeJob(job, db)
@@ -45,23 +52,27 @@ export function trainingJobs(ctx, reopen) {
     await filesReady
     signal.throwIfAborted()
     const id = crypto.randomUUID()
+    const clip = job.kind === 'style-video'
+    if (clip && !['video/mp4', 'application/octet-stream'].includes(file.type))
+      throw Error('Open the provider result to download this video.')
     const row = {
-      id, blobKey: 'attachment-' + id, kind: 'attachment', title: job.trigger + '.safetensors',
-      created: Date.now(), size: file.size, mime: file.type, collection: 'Trained styles',
-      provenance: { origin: 'fal', model: 'FLUX', trigger: job.trigger, requestId: job.requestId },
+      id, blobKey: 'attachment-' + id, kind: 'attachment', title: job.trigger + (clip ? '.mp4' : '.safetensors'),
+      created: Date.now(), size: file.size, mime: clip ? 'video/mp4' : file.type, collection: 'Trained styles',
+      provenance: { origin: 'fal', model: modelName(job), trigger: job.trigger, requestId: job.requestId },
     }
     await storeFiles([row, ...allFiles()], [[row.blobKey, file]])
     toast('Saved to Files.')
   }
 
-  function jobRow(entry) {
+  function jobRow(entry, versions) {
     const job = { kind: 'train', ...entry }
     const row = document.createElement('div')
     row.className = 'studioPanel trainingVersion'
     const title = document.createElement('h3')
-    title.textContent = [job.title, 'FLUX', job.trigger, job.steps && job.steps + ' steps'].filter(Boolean).join(' · ')
+    title.textContent = [job.title, modelName(job), job.trigger, job.steps ? job.steps + ' steps' : job.prompt].filter(Boolean).join(' · ')
     const status = document.createElement('output')
-    status.textContent = job.status + ' · ' + job.requestId
+    const position = Number.isInteger(job.position) ? ' · Queue position ' + job.position : ''
+    status.textContent = job.status + position + ' · ' + job.requestId
     const actions = document.createElement('div')
     actions.className = 'row'
     row.append(title, status, actions)
@@ -72,7 +83,7 @@ export function trainingJobs(ctx, reopen) {
       button.onclick = guard(fn)
       actions.append(button)
     }
-    if (job.version) action('Edit and retrain', () => reopen(job.version))
+    if (job.version && versions.has(job.version)) action('Edit and retrain', () => reopen(job.version))
     if (job.url) {
       const link = document.createElement('a')
       link.href = job.url
@@ -81,8 +92,28 @@ export function trainingJobs(ctx, reopen) {
       link.textContent = 'Open provider result ↗'
       row.append(link)
       action('Save to Files', () => saveResult(job))
-      action('Generate with this LoRA', () =>
-        openTool('style', { weights: job.url, trigger: job.trigger }))
+      if (job.kind === 'train') {
+        action('Generate with this LoRA', () =>
+          openTool('style', { weights: job.url, trigger: job.trigger }))
+      } else if (job.kind === 'train-video') {
+        const prompt = videoPrompt(job, submit, () => {
+          if (runner.hostedReady('fal')) return true
+          runner.pair('fal')
+          return false
+        }, guard)
+        row.append(prompt)
+        action('Generate video with this style', (button) => {
+          prompt.hidden = !prompt.hidden
+          button.setAttribute('aria-expanded', String(!prompt.hidden))
+          if (!prompt.hidden) prompt.querySelector('textarea').focus()
+        })
+      } else {
+        const player = document.createElement('video')
+        player.src = job.url
+        player.controls = player.playsInline = true
+        player.preload = 'none'
+        row.append(player)
+      }
       return row
     }
     async function run(command) {
@@ -107,9 +138,12 @@ export function trainingJobs(ctx, reopen) {
   }
   async function refresh() {
     const revision = ++generation
-    const jobs = await get('jobs-train', db) || []
+    const [images = [], video = [], saved = []] = await getMany(
+      ['jobs-train', 'jobs-video-styles', 'training-versions-v1'], db)
+    const versions = new Set(saved.map((entry) => entry.id))
+    const jobs = [...images, ...video].sort((a, b) => (b.created || 0) - (a.created || 0))
     if (signal.aborted || generation !== revision) return
-    list.replaceChildren(...jobs.map(jobRow))
+    list.replaceChildren(...jobs.map((entry) => jobRow(entry, versions)))
     if (!jobs.length) list.textContent = 'Submitted jobs will appear here. Reopen a saved set to train again.'
   }
   return { refresh, submit }

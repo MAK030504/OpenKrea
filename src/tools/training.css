@@ -45,3 +45,12 @@
 .trainingVersion video { width: 100%; }
 .trainingVersion h3 { margin: 0; }
 .trainingVersion output { overflow-wrap: anywhere; }
+.trainingVideoPrompt, #videoTrainingOptions {
+  display: grid;
+  gap: 14px;
+}
+.trainingVideoPrompt label, #videoTrainingOptions label {
+  justify-content: space-between;
+  gap: 8px;
+}
+.trainingVideoPrompt[hidden], #videoTrainingOptions[hidden] { display: none; }

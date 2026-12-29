@@ -1,3 +1,4 @@
+import { trainingTransfer, videoTraining } from './training.mjs'
 import { graphQueue, oneSubmission } from './graph-fal.mjs'
 // Only these reviewed operations can be submitted. Keep endpoint IDs and provider credentials server-side.
 export const endpoints = {
@@ -107,6 +108,9 @@ export async function runMedia(request, client) {
     return runAudio(request, client, dataFile)
   }
   if (request.kind === 'enhance') return (await import('./enhance.mjs')).clarity(request, client)
+  if (request.kind === 'train-video' || request.kind === 'style-video') {
+    return videoTraining(request, client)
+  }
   const { kind, action, requestId } = request
   if (!Object.hasOwn(endpoints, kind) || typeof kind !== 'string') throw Error('Unsupported media task.')
   const endpoint = endpoints[kind]
@@ -147,7 +151,7 @@ export default {
   async run(input, env) {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
     const { createFalClient } = await import('@fal-ai/client')
-    const client = createFalClient({ credentials: env.FAL_KEY, fetch: oneSubmission(), retry: { maxRetries: 0 } })
+    const client = createFalClient({ credentials: env.FAL_KEY, fetch: trainingTransfer(input, oneSubmission()), retry: { maxRetries: 0 } })
     if (input.workflow === true) return graphQueue(client)(input, env)
     return runMedia(input, client)
   },
