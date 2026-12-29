@@ -1,5 +1,5 @@
 import { showSource } from './asset-source.js'
-import { filename, payload, archive } from './file-import.js'
+import { filename, payload, archive, MissingFile } from './file-import.js'
 
 export async function shareFiles(rows, db, save, toast) {
   try {
@@ -161,8 +161,13 @@ export function previewFiles(ctx, draw) {
         ])
           action(label, () => openAsset(id, row.src, row.id))
       } else if (kind === 'video') action('Video Editor', () => openVideo(file))
-    } catch {
+    } catch (error) {
       if (current.aborted) return
+      if (!(error instanceof MissingFile)) {
+        note('Could not open this file. Check browser storage and try again.')
+        action('Try again', () => open(row, showDetails))
+        return
+      }
       note('This file is missing. Reconnect it by choosing the original.')
       action('Reconnect file', () => {
         const input = document.createElement('input')

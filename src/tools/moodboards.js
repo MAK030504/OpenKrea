@@ -56,9 +56,14 @@ export async function moodboards(context) {
     routeData,
   } = context
   await filesReady
-  const history = await revisions(db)
-  const boards = history.boards
+  const history = await revisions(db).catch(() => null)
   if (signal.aborted) return
+  if (!history) {
+    screen.innerHTML = '<div class="boardStudio"><h2>Photo boards</h2><p role="alert">Could not load your boards. Allow browser storage and try again.</p><button>Try again</button></div>'
+    screen.querySelector('button').onclick = () => moodboards(context)
+    return
+  }
+  const boards = history.boards
   const gallery = [...listFiles(), ...examples]
   const find = (id) => gallery.find((item) => item.id === id)
   let board = boards.find((row) => row.id === (history.activeId || state.id)) || boards[0]
@@ -345,6 +350,7 @@ export async function moodboards(context) {
       if (job.aborted) return
       results = ranked
       method = input.query ? 'Best matches for “' + input.query + '” first' : 'Similar subjects first'
+      if (ranked.length < gallery.length) method += ' · Could not read ' + (gallery.length - ranked.length) + ' pictures'
       search.value = ''
       draw()
     } catch (error) {

@@ -5,6 +5,9 @@ import { zipSync, strToU8 } from 'fflate'
 const queue = 'pending-imports-v1'
 const canEdit = /^(image\/(jpeg|webp|png))$/
 const unavailable = 'File missing from this browser. Choose the original again.'
+export class MissingFile extends Error {
+  constructor() { super(unavailable) }
+}
 const dataURL = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -15,10 +18,10 @@ const dataURL = (file) =>
 export async function payload(row, db) {
   if (row.blobKey) {
     const file = await get(row.blobKey, db)
-    if (!(file instanceof Blob)) throw Error(unavailable)
+    if (!(file instanceof Blob)) throw new MissingFile()
     return file
   }
-  if (!/^data:image\/(png|jpeg|webp);base64,/i.test(row.src)) throw Error(unavailable)
+  if (!/^data:image\/(png|jpeg|webp);base64,/i.test(row.src)) throw new MissingFile()
   return (await fetch(row.src)).blob()
 }
 

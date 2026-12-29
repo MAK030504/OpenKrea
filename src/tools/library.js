@@ -1,4 +1,4 @@
-import { delMany, get, getMany, set, update } from 'idb-keyval'
+import { delMany, getMany, set, update } from 'idb-keyval'
 import {
   Plus,
   Folder,
@@ -50,8 +50,14 @@ export async function library(ctx) {
     routeData,
   } = ctx
   await filesReady
-  const [saved, previousLayout] = await Promise.all([get(foldersKey, db), get(layoutKey, db)])
+  const settings = await getMany([foldersKey, layoutKey], db).catch(() => null)
   if (signal.aborted) return
+  if (!settings) {
+    screen.innerHTML = '<div class="library"><h2>Files</h2><p role="alert">Could not open your folders. Allow browser storage and try again.</p><button>Try again</button></div>'
+    screen.querySelector('button').onclick = () => library(ctx)
+    return
+  }
+  const [saved, previousLayout] = settings
   let preferences = previousLayout
   try {
     const stored = JSON.parse(localStorage.getItem(layoutKey))
@@ -439,9 +445,15 @@ export async function library(ctx) {
   if (routeData?.preview) {
     const item = allFiles().find((f) => f.id === routeData.preview && !f.deletedAt)
     if (item) preview(item)
+    else toast('This file is no longer available. Check Trash in Files.')
   }
-  await importFiles(ctx, () => folder, draw)
-  refreshClips = await videoLibrary(ctx, draw)
+  await importFiles(ctx, () => folder, draw).catch(() => {
+    if (!signal.aborted) toast('Could not open pending imports. Check browser storage and reopen Files.')
+  })
+  if (signal.aborted) return
+  refreshClips = await videoLibrary(ctx, draw).catch(() => {
+    if (!signal.aborted) toast('Could not load saved videos. Check browser storage and reopen Files.')
+  })
   draw()
 }
 
